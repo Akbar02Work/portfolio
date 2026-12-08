@@ -10,6 +10,7 @@ import {
 import type { ProjectPlatformId } from "@/data/projectCatalog";
 import { buildProjectUrl } from "@/constants/routes";
 import ProjectCardMedia from "@/components/project/ProjectCardMedia";
+import ComingSoonMedia from "@/components/project/ComingSoonMedia";
 import { ViewTransitionLink } from "@/hooks/usePageTransition";
 import { useI18n } from "@/i18n/useI18n";
 
@@ -18,17 +19,19 @@ interface EditorialCardProps {
     index: number;
     reversed?: boolean;
     style: ProjectStyle;
+    /** Unreleased project: same layout, but no links and a "coming soon" status. */
+    comingSoon?: boolean;
 }
 
-const EditorialCard = ({ project, index, reversed = false, style }: EditorialCardProps) => {
-    const { localize } = useI18n();
+const EditorialCard = ({ project, index, reversed = false, style, comingSoon = false }: EditorialCardProps) => {
+    const { localize, t } = useI18n();
     const number = String(index + 1).padStart(2, "0");
     const firstPlatform = project.platformPreviews[0];
     const [activePlatform, setActivePlatform] = useState<ProjectPlatformId>(
         firstPlatform?.id ?? "android"
     );
     const activeProject = resolveProjectSummaryPlatform(project, activePlatform);
-    const isSinglePhone = !firstPlatform && project.media.type === "phone";
+    const isSinglePhone = comingSoon || (!firstPlatform && project.media.type === "phone");
     const href = localize(buildProjectUrl(
         project.slug,
         firstPlatform ? activePlatform : undefined
@@ -46,6 +49,9 @@ const EditorialCard = ({ project, index, reversed = false, style }: EditorialCar
                     </div>
 
                     <h3 className="text-[clamp(1.75rem,2.4vw+0.75rem,2.75rem)] leading-[1.15] tracking-[-0.02em] font-bold text-gray-900 dark:text-white">
+                        {comingSoon ? (
+                            <LocalizedText>{(_, locale) => getLocalizedProjectSummary(project, locale).title}</LocalizedText>
+                        ) : (
                         <ViewTransitionLink
                             to={href}
                             className="inline-flex items-baseline gap-2 transition-colors hover:text-volt-ink group-hover/card:text-volt-ink dark:hover:text-volt dark:group-hover/card:text-volt"
@@ -57,12 +63,20 @@ const EditorialCard = ({ project, index, reversed = false, style }: EditorialCar
                                 aria-hidden="true"
                             />
                         </ViewTransitionLink>
+                        )}
                     </h3>
 
                     <p className="text-body-lg md:text-[1.375rem] leading-[1.75] text-gray-600 dark:text-slate-300 max-w-xl">
-                        <LocalizedText>{(_, locale) => getLocalizedProjectSummary(activeProject, locale).summary}</LocalizedText>
+                        {/* A teaser keeps the author-focused card copy instead of a platform summary. */}
+                        <LocalizedText>{(_, locale) => getLocalizedProjectSummary(comingSoon ? project : activeProject, locale).summary}</LocalizedText>
                     </p>
 
+                    {comingSoon ? (
+                        <p className="mt-1 inline-flex w-fit items-center gap-2.5 rounded-full border border-neutral-300 px-4 py-2 font-mono text-caption uppercase tracking-[0.14em] text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-volt-ink animate-pulse motion-reduce:animate-none dark:bg-volt" aria-hidden="true" />
+                            {t.projects.comingSoon}
+                        </p>
+                    ) : (
                     <ViewTransitionLink
                         to={href}
                         className="group/cta mt-1 inline-flex w-fit items-center gap-2 border-b border-volt-ink pb-1.5 text-base font-medium text-volt-ink transition-opacity hover:opacity-75 dark:border-volt dark:text-volt"
@@ -74,17 +88,22 @@ const EditorialCard = ({ project, index, reversed = false, style }: EditorialCar
                             aria-hidden="true"
                         />
                     </ViewTransitionLink>
+                    )}
                 </div>
 
                 {/* Media block */}
                 <div className={`relative md:col-span-6 ${reversed ? "md:order-1" : ""}`}>
-                    <ProjectCardMedia
-                        project={project}
-                        style={style}
-                        href={href}
-                        activePlatform={activePlatform}
-                        onPlatformChange={setActivePlatform}
-                    />
+                    {comingSoon ? (
+                        <ComingSoonMedia project={project} style={style} />
+                    ) : (
+                        <ProjectCardMedia
+                            project={project}
+                            style={style}
+                            href={href}
+                            activePlatform={activePlatform}
+                            onPlatformChange={setActivePlatform}
+                        />
+                    )}
                 </div>
             </div>
         </article>

@@ -7,9 +7,11 @@ import type { ProjectSummary } from "@/data/projectsSummary";
 
 type ProjectsProps = {
     projects: ProjectSummary[];
+    /** Unreleased projects listed after the published ones, without links. */
+    comingSoon?: ProjectSummary[];
 };
 
-export const Projects = ({ projects }: ProjectsProps) => {
+export const Projects = ({ projects, comingSoon = [] }: ProjectsProps) => {
     return (
         <AnimatedSection delay={ANIMATION_DELAYS.PROJECTS_SECTION}>
             <section id="projects" className="pt-24 pb-12 bg-background">
@@ -33,6 +35,19 @@ export const Projects = ({ projects }: ProjectsProps) => {
                                 style={projectStylesBySlug[project.slug] ?? fallbackProjectStyle}
                             />
                         ))}
+                        {comingSoon.map((project, offset) => {
+                            const index = projects.length + offset;
+                            return (
+                                <EditorialCard
+                                    key={project.id}
+                                    project={project}
+                                    index={index}
+                                    reversed={index % 2 === 1}
+                                    style={projectStylesBySlug[project.slug] ?? fallbackProjectStyle}
+                                    comingSoon
+                                />
+                            );
+                        })}
                     </div>
                 </div>
             </section>

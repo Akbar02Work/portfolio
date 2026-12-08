@@ -42,7 +42,7 @@ const TimelineRow = ({ kind, index }: { kind: "experience" | "education"; index:
 
 export const About = () => {
     const { locale } = useI18n();
-    const { bio: aboutBio, principles: aboutPrinciples, experience, education, meta: aboutMeta } = aboutContent[locale];
+    const { principles: aboutPrinciples, experience, education, meta: aboutMeta } = aboutContent[locale];
     return (
         <AnimatedSection delay={ANIMATION_DELAYS.ABOUT_SECTION}>
             <section id="about" className="pt-10 pb-16 md:pt-12 md:pb-20 bg-background border-t border-neutral-200 dark:border-neutral-800">
@@ -65,10 +65,16 @@ export const About = () => {
                                         </span>
                                     ))}
                                 </p>
-                                <div className="space-y-6 text-body-lg md:text-xl leading-[1.7] font-light text-gray-700 dark:text-slate-300">
-                                    {aboutBio.map((paragraph, index) => (
-                                        <p key={index}><LocalizedText>{(_, language) => aboutContent[language].bio[index] ?? paragraph}</LocalizedText></p>
-                                    ))}
+                                {/* One sizing cell for the whole bio: the longer translation's extra
+                                    height collects below the last paragraph, not between paragraphs. */}
+                                <div className="text-body-lg md:text-xl leading-[1.7] font-light text-gray-700 dark:text-slate-300">
+                                    <LocalizedText className="w-full">{(_, language) => (
+                                        <span className="block space-y-6">
+                                            {aboutContent[language].bio.map((paragraph, index) => (
+                                                <span key={index} className="block">{paragraph}</span>
+                                            ))}
+                                        </span>
+                                    )}</LocalizedText>
                                 </div>
                             </div>
 

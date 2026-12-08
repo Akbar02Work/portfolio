@@ -39,6 +39,8 @@ export interface ProjectPlatformContent extends ProjectPlatform {
 
 export interface ProjectData {
   published: boolean;
+  /** Unpublished only: show a non-clickable "coming soon" card on the home page. */
+  comingSoon?: boolean;
   /** Stable public identifier when the display title changes. */
   slug?: string;
   title: string;
@@ -56,6 +58,8 @@ export interface ProjectData {
   links: {
     github?: string;
     website?: string;
+    /** Store listing URL; `null` shows a disabled "coming soon" button until it exists. */
+    googlePlay?: string | null;
   };
   gallery: Array<{
     imageUrl: string;
@@ -158,6 +162,9 @@ const projectDefinitions = [
     socialImage: "/projects/voicenotes/promo-v3-social.png",
     links: {
       github: "https://github.com/Akbar02Work/AI-Voice-Notes",
+      // Replace null with the listing URL (https://play.google.com/store/apps/details?id=…)
+      // once the app is published; the button then becomes a link.
+      googlePlay: null,
     },
     gallery: [
       {
@@ -236,6 +243,7 @@ const projectDefinitions = [
   createProject({
     title: "Lumingo",
     published: false,
+    comingSoon: true,
     description:
       "Language learning built around your goal, level, and available time — with a personal learning path and guidance from Lumi.",
     role: "Founder · Product direction · Android & Web development",
@@ -509,6 +517,13 @@ export const projectsCatalog: CatalogProject[] = projectDefinitions
 
 export const publicProjectsCatalog = projectsCatalog.filter(
   (project) => project.published
+);
+
+/** Teased on the home page only: no case route, menu entry, sitemap or Creative card. */
+export const comingSoonProjectSlugs: ReadonlySet<string> = new Set(
+  projectsCatalog
+    .filter((project) => !project.published && project.comingSoon)
+    .map((project) => project.slug)
 );
 
 const translationsByLocale: Record<Locale, Record<string, ProjectTranslation>> = {

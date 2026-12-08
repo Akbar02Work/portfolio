@@ -69,6 +69,7 @@ export interface Project {
   links: {
     github?: string;
     website?: string;
+    googlePlay?: string | null;
   };
   engineeringNote: string;
 }
@@ -118,6 +119,7 @@ const toProject = (project: (typeof projectsCatalog)[number]): Project => ({
   links: {
     github: project.links.github,
     website: project.links.website,
+    googlePlay: project.links.googlePlay,
   },
   engineeringNote: project.engineeringNote,
 });

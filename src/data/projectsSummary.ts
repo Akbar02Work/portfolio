@@ -1,6 +1,7 @@
 import type { Locale } from "@/i18n/locales";
 import { allProjects, allProjectsByLocale, projects, projectsByLocale } from "./projects";
 import type { ProjectPlatformView } from "./projects";
+import { comingSoonProjectSlugs } from "./projectCatalog";
 import type {
   ProjectMediaType,
   ProjectMetric,
@@ -21,9 +22,11 @@ const toWebpPath = (imagePath: string): string =>
 const cardDescriptions: Record<Locale, Partial<Record<string, string>>> = {
   en: {
     voicenotes: "I independently designed and built an Android voice notes app, from the Compose interface to cloud and local AI processing.",
+    lumingo: "I'm building Lumingo — a language-learning product for Web and Android with a personal learning path and guidance from Lumi.",
   },
   ru: {
     voicenotes: "Самостоятельно спроектировал и разработал Android-приложение для голосовых заметок: от интерфейса на Compose до облачной и локальной AI-обработки.",
+    lumingo: "Создаю Lumingo — продукт для изучения языков на Web и Android с персональным планом обучения и подсказками от Lumi.",
   },
 };
 
@@ -78,6 +81,16 @@ export const projectsSummary: ProjectSummary[] = projects.map((project) => toPro
 export const projectsSummaryByLocale: Record<Locale, ProjectSummary[]> = {
   en: projectsSummary,
   ru: projectsByLocale.ru.map((project) => toProjectSummary(project, "ru")),
+};
+
+/** Unpublished projects teased on the home page, after the published ones. */
+export const comingSoonProjectsSummaryByLocale: Record<Locale, ProjectSummary[]> = {
+  en: allProjectsByLocale.en
+    .filter(({ slug }) => comingSoonProjectSlugs.has(slug))
+    .map((project) => toProjectSummary(project, "en")),
+  ru: allProjectsByLocale.ru
+    .filter(({ slug }) => comingSoonProjectSlugs.has(slug))
+    .map((project) => toProjectSummary(project, "ru")),
 };
 
 export const resolveProjectSummaryPlatform = (

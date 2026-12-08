@@ -15,8 +15,12 @@ describe("smoke", () => {
     expect(screen.getByRole("heading", { level: 1, name: /android engineer/i })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: /about me/i })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Selected Projects" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Lumingo", level: 3 })).toBeNull();
-    expect(screen.getAllByRole("link", { name: "Open case study" }).length).toBeGreaterThan(0);
+    // Lumingo is teased as "coming soon" but has no public case to link to.
+    const lumingo = screen.getByRole("heading", { name: "Lumingo", level: 3 }).closest("article")!;
+    expect(lumingo.querySelector("a")).toBeNull();
+    expect(lumingo.textContent).toContain("Coming soon");
+    expect(screen.getAllByRole("link", { name: "Open case study" })).toHaveLength(1);
+    expect(document.querySelector('a[href*="lumingo"]')).toBeNull();
   });
 
   it("renders the project detail flow", async () => {
@@ -28,5 +32,8 @@ describe("smoke", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Engineering note" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Overview" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Key Features" })).toBeTruthy();
+    // No store listing yet: a disabled "coming soon" badge, not a link.
+    expect(screen.getByRole("note", { name: "Google Play — coming soon" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /google play/i })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ const ALLOWED_DOMAINS = [
   "www.linkedin.com",
   "t.me",
   "lumingo.me",
+  "play.google.com",
 ];
 
 export const isAllowedExternalUrl = (url: string): boolean => {

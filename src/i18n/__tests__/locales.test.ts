@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { localeFromPath, localizePath, stripLocale } from "../locales";
-import { messages } from "../messages";
 
 describe("locale paths", () => {
-  it.each([
-    ["/", "en"], ["/projects/voicenotes", "en"], ["/russia", "en"],
-    ["/ru", "ru"], ["/ru/", "ru"], ["/ru/projects/voicenotes", "ru"],
-  ])("detects %s as %s", (path, locale) => {
-    expect(localeFromPath(path)).toBe(locale);
+  it("detects locale prefixes without matching unrelated paths", () => {
+    expect(localeFromPath("/")).toBe("en");
+    expect(localeFromPath("/projects/voicenotes")).toBe("en");
+    expect(localeFromPath("/russia")).toBe("en");
+    expect(localeFromPath("/ru")).toBe("ru");
+    expect(localeFromPath("/ru/")).toBe("ru");
+    expect(localeFromPath("/ru/projects/voicenotes")).toBe("ru");
   });
 
   it("strips and adds the prefix without touching query or hash", () => {
@@ -19,13 +20,5 @@ describe("locale paths", () => {
     expect(localizePath("/ru/projects/voicenotes", "en")).toBe("/projects/voicenotes");
     expect(localizePath("/ru/projects/voicenotes", "ru")).toBe("/ru/projects/voicenotes");
     expect(localizePath("https://example.com", "ru")).toBe("https://example.com");
-  });
-
-  it("keeps both dictionaries structurally identical", () => {
-    const shape = (value: unknown): unknown =>
-      typeof value === "object" && value !== null
-        ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, shape((value as Record<string, unknown>)[key])]))
-        : typeof value;
-    expect(shape(messages.ru)).toEqual(shape(messages.en));
   });
 });

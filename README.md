@@ -19,6 +19,11 @@ desktop content is English; below 901 px it shows a Russian gate and a Business 
 
 The public case is **AI Voice Notes** (`voicenotes`). **Lumingo is in development
 and unpublished** (`published: false`); its DEV-only preview uses `?preview=1`.
+With `comingSoon: true` the home page shows it after the published cases as a
+non-clickable "Coming soon" card; it still has no route, menu entry or sitemap URL.
+A case header shows GitHub (or Website) as a button; AI Voice Notes'
+`links.googlePlay: null` adds a grey, inactive Google Play button beside it. Set the
+listing URL to turn it into a link.
 The catalog controls public routes, cards, navigation, sitemap and Creative
 visibility. Both EN/RU CV files are available; their links to the hidden Lumingo
 case are intentionally retained by the owner.

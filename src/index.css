@@ -19,10 +19,16 @@
   min-inline-size: 0;
 }
 
+/* Language switch: the old copy dissolves first, then the new one resolves out of a
+   soft blur, so the two never sit on top of each other as a double exposure. */
 .locale-text__value {
   opacity: 0;
   visibility: hidden;
-  transition: opacity 220ms ease, visibility 0s 220ms;
+  filter: blur(3px);
+  transition:
+    opacity 160ms cubic-bezier(0.4, 0, 1, 1),
+    filter 160ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s 160ms;
 }
 
 .locale-text__value[aria-hidden="true"] {
@@ -33,7 +39,10 @@
 .locale-text__value[data-active="true"] {
   opacity: 1;
   visibility: visible;
-  transition: opacity 220ms ease;
+  filter: none;
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1) 110ms,
+    filter 340ms cubic-bezier(0.22, 1, 0.36, 1) 110ms;
 }
 
 .locale-text[data-scramble] > .locale-text__value {
@@ -746,4 +755,27 @@ html.dark {
   .page-transition-overlay {
     display: none;
   }
+}
+
+/* The promo is a 9:19 phone recording: full screen letterboxes it instead of cropping. */
+.promo-player:fullscreen {
+    background: #000;
+}
+
+.promo-player:fullscreen video {
+    object-fit: contain;
+}
+
+.promo-player:fullscreen [data-duration] {
+    display: inline;
+}
+
+.promo-player:-webkit-full-screen {
+    width: 100%;
+    height: 100%;
+    background: #000;
+}
+
+.promo-player:-webkit-full-screen video {
+    object-fit: contain;
 }

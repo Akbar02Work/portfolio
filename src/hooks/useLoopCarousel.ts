@@ -4,14 +4,27 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 export const LOOP_COPIES = 3;
 
 /**
- * Ease-out cubic: starts at ~3× average speed (expo started at ~7×, which read
- * as a jolt) and lands softly; also keeps motion continuous when a new step
- * re-targets an animation that is still running.
+ * Critically damped spring (no overshoot), settling in roughly 0.45 s. Unlike a
+ * fixed-duration ease, a new target keeps the current velocity, so rapid
+ * presses speed the strip up smoothly instead of restarting it with a jolt.
  */
-const easeOutCubic = (t: number) => (t >= 1 ? 1 : 1 - (1 - t) ** 3);
+const SPRING_OMEGA = 12;
+/** Integration sub-step (s): keeps the spring stable on slow or dropped frames. */
+const SPRING_STEP = 1 / 240;
+const REST_DISTANCE = 0.5;
+const REST_SPEED = 12;
 
-/** Duration grows gently with distance so long hops don't feel rushed. */
-const stepDuration = (distance: number) => Math.min(780, Math.max(460, 380 + distance * 0.55));
+type ScrollMotion = {
+    frame: number | null;
+    pos: number;
+    /** px/s */
+    vel: number;
+    target: number;
+    lastTime: number;
+    /** scrollLeft as last written, to notice teleports made between frames. */
+    written: number;
+    onDone?: () => void;
+};
 
 const getNodes = (el: HTMLElement) =>
     Array.from(el.querySelectorAll<HTMLElement>("[data-loop-index]"));
@@ -37,14 +50,20 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
     const scrollAnimFrameRef = useRef<number | null>(null);
     const settleTimerRef = useRef(0);
     const settleRafRef = useRef(0);
+    const motionRef = useRef<ScrollMotion>({
+        frame: null, pos: 0, vel: 0, target: 0, lastTime: 0, written: 0,
+    });
     const [activeIndex, setActiveIndex] = useState(0);
     const [activeLoopIndex, setActiveLoopIndex] = useState(0);
 
+    /** Stops the strip dead (the user took over); `retarget` keeps its momentum. */
     const cancelScrollAnimation = useCallback(() => {
-        if (scrollAnimFrameRef.current != null) {
-            cancelAnimationFrame(scrollAnimFrameRef.current);
-            scrollAnimFrameRef.current = null;
-        }
+        const motion = motionRef.current;
+        if (motion.frame != null) cancelAnimationFrame(motion.frame);
+        motion.frame = null;
+        motion.vel = 0;
+        motion.onDone = undefined;
+        scrollAnimFrameRef.current = null;
         animatingToRef.current = null;
     }, []);
 
@@ -55,47 +74,100 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         settleRafRef.current = 0;
     }, []);
 
+    /**
+     * Springs `el.scrollLeft` to `nextLeft`. Calling it again while it runs only
+     * moves the target; position and velocity carry over.
+     */
     const runEasedScroll = useCallback(
-        (el: HTMLElement, nextLeft: number, duration: number, onDone?: () => void) => {
-            if (scrollAnimFrameRef.current != null) {
-                cancelAnimationFrame(scrollAnimFrameRef.current);
-                scrollAnimFrameRef.current = null;
-            }
+        (el: HTMLElement, nextLeft: number, onDone?: () => void) => {
+            const motion = motionRef.current;
 
             if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                if (motion.frame != null) cancelAnimationFrame(motion.frame);
+                motion.frame = null;
+                motion.vel = 0;
+                scrollAnimFrameRef.current = null;
                 el.scrollLeft = nextLeft;
                 animatingToRef.current = null;
                 onDone?.();
                 return;
             }
 
-            const startLeft = el.scrollLeft;
-            const delta = nextLeft - startLeft;
-            if (Math.abs(delta) < 0.5) {
+            if (motion.frame == null) {
+                motion.pos = el.scrollLeft;
+                motion.written = el.scrollLeft;
+                motion.lastTime = performance.now();
+            }
+            motion.target = nextLeft;
+            motion.onDone = onDone;
+
+            if (Math.abs(nextLeft - motion.pos) < REST_DISTANCE && Math.abs(motion.vel) < REST_SPEED) {
+                if (motion.frame != null) cancelAnimationFrame(motion.frame);
+                motion.frame = null;
+                motion.vel = 0;
+                scrollAnimFrameRef.current = null;
                 el.scrollLeft = nextLeft;
                 animatingToRef.current = null;
+                motion.onDone = undefined;
                 onDone?.();
                 return;
             }
 
-            const startTime = performance.now();
+            if (motion.frame != null) return;
+
             const tick = (now: number) => {
-                const t = Math.min(1, (now - startTime) / duration);
-                el.scrollLeft = startLeft + delta * easeOutCubic(t);
-                if (t < 1) {
-                    scrollAnimFrameRef.current = requestAnimationFrame(tick);
+                // A loop-copy teleport between frames moves the whole strip;
+                // follow it so the spring continues from the visible position.
+                const shift = el.scrollLeft - motion.written;
+                if (Math.abs(shift) > 2) motion.pos += shift;
+
+                let dt = Math.min(0.064, Math.max(0, (now - motion.lastTime) / 1000));
+                motion.lastTime = now;
+                const stiffness = SPRING_OMEGA * SPRING_OMEGA;
+                const damping = 2 * SPRING_OMEGA;
+                while (dt > 0) {
+                    const h = Math.min(SPRING_STEP, dt);
+                    const accel = stiffness * (motion.target - motion.pos) - damping * motion.vel;
+                    motion.vel += accel * h;
+                    motion.pos += motion.vel * h;
+                    dt -= h;
+                }
+
+                const atRest =
+                    Math.abs(motion.target - motion.pos) < REST_DISTANCE &&
+                    Math.abs(motion.vel) < REST_SPEED;
+                if (atRest) motion.pos = motion.target;
+                el.scrollLeft = motion.pos;
+                motion.written = el.scrollLeft;
+
+                if (!atRest) {
+                    motion.frame = requestAnimationFrame(tick);
+                    scrollAnimFrameRef.current = motion.frame;
                     return;
                 }
-                el.scrollLeft = nextLeft;
+
+                motion.frame = null;
+                motion.vel = 0;
                 scrollAnimFrameRef.current = null;
                 animatingToRef.current = null;
-                onDone?.();
+                const done = motion.onDone;
+                motion.onDone = undefined;
+                done?.();
             };
 
-            scrollAnimFrameRef.current = requestAnimationFrame(tick);
+            motion.frame = requestAnimationFrame(tick);
+            scrollAnimFrameRef.current = motion.frame;
         },
         []
     );
+
+    /** Carries a mouse flick's speed (px/s of scroll) into the next spring. */
+    const seedVelocity = useCallback((velocity: number) => {
+        const el = scrollerRef.current;
+        const motion = motionRef.current;
+        if (!el || motion.frame != null) return;
+        motion.vel = velocity;
+    }, []);
 
     const withFrozenTransitions = useCallback((el: HTMLElement, fn: () => void) => {
         const nodes = getNodes(el);
@@ -180,13 +252,11 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
             const nextLeft = getCenteredScrollLeft(loopIndex);
             if (!el || nextLeft == null) return;
 
-            cancelScrollAnimation();
             animatingToRef.current = loopIndex;
             applyActive(loopIndex);
             runEasedScroll(
                 el,
                 nextLeft,
-                stepDuration(Math.abs(nextLeft - el.scrollLeft)),
                 () => {
                     const middle = toMiddleLoopIndex(loopIndex);
                     if (middle === loopIndex) return;
@@ -205,7 +275,6 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         },
         [
             applyActive,
-            cancelScrollAnimation,
             getCenteredScrollLeft,
             runEasedScroll,
             toMiddleLoopIndex,
@@ -285,11 +354,7 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
 
             animatingToRef.current = target;
             applyActive(target);
-            runEasedScroll(
-                el,
-                nextLeft,
-                stepDuration(Math.abs(nextLeft - el.scrollLeft))
-            );
+            runEasedScroll(el, nextLeft);
         },
         [
             animateThroughBuffer,
@@ -364,7 +429,7 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         if (delta < 0.5) return;
 
         animatingToRef.current = target;
-        runEasedScroll(el, nextLeft, Math.min(560, Math.max(280, delta * 1.15)));
+        runEasedScroll(el, nextLeft);
     }, [
         applyActive,
         cancelScrollAnimation,
@@ -471,15 +536,17 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         if (total === 0) return;
         if (total === 1) return;
 
-        // Rapid presses re-target the running animation instead of being
-        // ignored: continue from where it is heading, not from where it is.
+        // Rapid presses re-target the running spring instead of restarting it:
+        // continue from where it is heading, keeping the current speed.
         const base = animatingToRef.current ?? findClosestLoopIndex();
         cancelScheduledSettle();
-        cancelScrollAnimation();
-        const middle = rebaseToMiddle(base);
+        const next = base + direction;
+        // Stay in the buffer copies while they last; teleporting mid-flight
+        // would snap the cards' scale, so re-centre only at the very edge.
+        const from = next < 0 || next >= total * loopCopies ? rebaseToMiddle(base) : base;
         // The neighbour may sit in a buffer copy (6 → 1); it is re-centred on
         // the middle copy once the animation lands.
-        animateThroughBuffer(middle + direction);
+        animateThroughBuffer(from + direction);
     };
 
     const focusLoopIndex = (loopIndex: number) => {
@@ -503,6 +570,8 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
 
     const stepRef = useRef(step);
     stepRef.current = step;
+    const seedVelocityRef = useRef(seedVelocity);
+    seedVelocityRef.current = seedVelocity;
 
     /** Mouse drag: move with the pointer, then settle or flick to a neighbour. */
     useEffect(() => {
@@ -526,7 +595,7 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         const onPointerDown = (event: PointerEvent) => {
             if (event.pointerType !== "mouse" || event.button !== 0) return;
             // Native video seeking and volume controls must not drag the gallery.
-            if (event.target instanceof Element && event.target.closest("video")) return;
+            if (event.target instanceof Element && event.target.closest("video, [data-no-drag]")) return;
             pointerId = event.pointerId;
             startX = lastX = event.clientX;
             lastTime = event.timeStamp;
@@ -567,6 +636,8 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
 
             const stale = event.timeStamp - lastTime > 90;
             if (!stale && Math.abs(velocity) > FLICK_VELOCITY && findClosestLoopIndexRef.current() === startLoop) {
+                // Pointer px/ms → scroll px/s (the strip moves against the pointer).
+                seedVelocityRef.current(-velocity * 1000);
                 stepRef.current(velocity < 0 ? 1 : -1);
             } else {
                 settleToClosestRef.current();

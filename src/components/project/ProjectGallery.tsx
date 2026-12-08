@@ -141,7 +141,7 @@ const ProjectScreenCarousel = ({ project, style }: ProjectGalleryProps) => {
                     aria-label={t.project.carousel}
                     onKeyDown={(event) => {
                         if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-                        if (event.target instanceof Element && event.target.closest("video")) return;
+                        if (event.target instanceof Element && event.target.closest("video, [data-no-drag]")) return;
                         if (event.key === "ArrowLeft") {
                             event.preventDefault();
                             step(-1);
