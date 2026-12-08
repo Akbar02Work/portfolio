@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { storage } from "@/lib/storage";
+import { useHydrated } from "@/lib/hydration";
 
 type ThemeMode = "light" | "dark" | "system";
 type ResolvedTheme = "light" | "dark";
@@ -75,9 +76,14 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         root.style.backgroundColor = ROOT_BACKGROUND[resolvedTheme];
     }, [resolvedTheme]);
 
+    // Prerendered markup is theme-neutral: the page colours come from html.dark,
+    // set by theme-init.js. Consumers see the stored theme right after hydration.
+    const hydrated = useHydrated();
     const value = useMemo(
-        () => ({ theme: resolvedTheme, mode, setTheme: setMode }),
-        [resolvedTheme, mode]
+        () => hydrated
+            ? { theme: resolvedTheme, mode, setTheme: setMode }
+            : { theme: "light" as const, mode: "system" as const, setTheme: setMode },
+        [hydrated, resolvedTheme, mode]
     );
 
     return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

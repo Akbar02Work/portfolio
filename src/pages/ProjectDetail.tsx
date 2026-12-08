@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { PageSeo } from "@/components/PageSeo";
 import { useParams, useSearchParams } from "react-router-dom";
 import { MainLayout } from "@/components/layout/MainLayout";
@@ -10,11 +10,14 @@ import {
 } from "@/components/project/ProjectDetailsSection";
 import { ProjectEngineeringNote } from "@/components/project/ProjectEngineeringNote";
 import { ProjectHeader } from "@/components/project/ProjectHeader";
-import { NotFoundView } from "@/components/NotFoundView";
 import { fallbackProjectStyle, projectStylesBySlug } from "@/constants/projectStyles";
 import { allProjectsByLocale, projectsByLocale, resolveProjectPlatform } from "@/data/projects";
 import { useI18n } from "@/i18n/useI18n";
 import type { ProjectPlatformId } from "@/data/projectCatalog";
+
+const NotFoundView = lazy(() =>
+  import("@/components/NotFoundView").then(({ NotFoundView }) => ({ default: NotFoundView }))
+);
 
 const ProjectDetail = () => {
   const { slug } = useParams<{ slug?: string }>();
@@ -89,12 +92,14 @@ const ProjectDetail = () => {
             <ProjectStackSection project={projectView} />
           </>
         ) : (
-          <NotFoundView
-            eyebrow={t.project.notFoundEyebrow}
-            hint={t.project.notFoundHint}
-            actionLabel={t.project.backToProjects}
-            scrollTo="projects"
-          />
+          <Suspense fallback={null}>
+            <NotFoundView
+              eyebrow={t.project.notFoundEyebrow}
+              hint={t.project.notFoundHint}
+              actionLabel={t.project.backToProjects}
+              scrollTo="projects"
+            />
+          </Suspense>
         )}
       </div>
     </MainLayout>

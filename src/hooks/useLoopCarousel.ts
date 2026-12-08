@@ -47,14 +47,13 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
     const isJumpingRef = useRef(false);
     const isDraggingRef = useRef(false);
     const animatingToRef = useRef<number | null>(null);
-    const scrollAnimFrameRef = useRef<number | null>(null);
     const settleTimerRef = useRef(0);
     const settleRafRef = useRef(0);
     const motionRef = useRef<ScrollMotion>({
         frame: null, pos: 0, vel: 0, target: 0, lastTime: 0, written: 0,
     });
     const [activeIndex, setActiveIndex] = useState(0);
-    const [activeLoopIndex, setActiveLoopIndex] = useState(0);
+    const [activeLoopIndex, setActiveLoopIndex] = useState(middleStart);
 
     /** Stops the strip dead (the user took over); `retarget` keeps its momentum. */
     const cancelScrollAnimation = useCallback(() => {
@@ -63,7 +62,6 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         motion.frame = null;
         motion.vel = 0;
         motion.onDone = undefined;
-        scrollAnimFrameRef.current = null;
         animatingToRef.current = null;
     }, []);
 
@@ -86,7 +84,6 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
                 if (motion.frame != null) cancelAnimationFrame(motion.frame);
                 motion.frame = null;
                 motion.vel = 0;
-                scrollAnimFrameRef.current = null;
                 el.scrollLeft = nextLeft;
                 animatingToRef.current = null;
                 onDone?.();
@@ -105,7 +102,6 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
                 if (motion.frame != null) cancelAnimationFrame(motion.frame);
                 motion.frame = null;
                 motion.vel = 0;
-                scrollAnimFrameRef.current = null;
                 el.scrollLeft = nextLeft;
                 animatingToRef.current = null;
                 motion.onDone = undefined;
@@ -142,13 +138,11 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
 
                 if (!atRest) {
                     motion.frame = requestAnimationFrame(tick);
-                    scrollAnimFrameRef.current = motion.frame;
                     return;
                 }
 
                 motion.frame = null;
                 motion.vel = 0;
-                scrollAnimFrameRef.current = null;
                 animatingToRef.current = null;
                 const done = motion.onDone;
                 motion.onDone = undefined;
@@ -156,7 +150,6 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
             };
 
             motion.frame = requestAnimationFrame(tick);
-            scrollAnimFrameRef.current = motion.frame;
         },
         []
     );
@@ -414,7 +407,7 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
                     el.scrollLeft = toCenter + (el.scrollLeft - fromCenter);
                     applyActive(target);
                 });
-                isJumpingRef.current = false;
+                requestAnimationFrame(() => { isJumpingRef.current = false; });
             } else {
                 applyActive(target);
             }
@@ -486,22 +479,26 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         const el = scrollerRef.current;
         if (!el || total === 0) return;
 
-        const onScroll = () => {
-            if (isJumpingRef.current) return;
+        let scrollFrame = 0;
+        const syncActive = () => {
+            scrollFrame = 0;
+            if (isJumpingRef.current || animatingToRef.current != null) return;
+            applyActive(findClosestLoopIndex());
+            if (!isDraggingRef.current) scheduleSettle();
+        };
 
-            // While we ease-settle, ignore scroll churn from our own writes
-            if (animatingToRef.current == null) {
-                applyActive(findClosestLoopIndex());
-                if (!isDraggingRef.current) scheduleSettle();
-            }
+        const onScroll = () => {
+            if (scrollFrame || isJumpingRef.current || animatingToRef.current != null) return;
+            scrollFrame = requestAnimationFrame(syncActive);
         };
 
         const onScrollEnd = () => {
-            if (isJumpingRef.current || isDraggingRef.current) return;
+            if (isJumpingRef.current || isDraggingRef.current || animatingToRef.current != null) return;
             scheduleSettle();
         };
 
-        const onPointerDown = () => {
+        const onPointerDown = (event: PointerEvent) => {
+            if (event.target instanceof Element && event.target.closest("video, [data-no-drag]")) return;
             // User took over — cancel pending settle / in-flight ease
             cancelScheduledSettle();
             if (animatingToRef.current != null) {
@@ -515,6 +512,7 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         window.addEventListener("resize", settleToClosest);
 
         return () => {
+            cancelAnimationFrame(scrollFrame);
             el.removeEventListener("scroll", onScroll);
             el.removeEventListener("scrollend", onScrollEnd);
             el.removeEventListener("pointerdown", onPointerDown);
@@ -593,7 +591,7 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         };
 
         const onPointerDown = (event: PointerEvent) => {
-            if (event.pointerType !== "mouse" || event.button !== 0) return;
+            if (event.pointerType !== "mouse" || event.button !== 0 || !event.isPrimary) return;
             // Native video seeking and volume controls must not drag the gallery.
             if (event.target instanceof Element && event.target.closest("video, [data-no-drag]")) return;
             pointerId = event.pointerId;
@@ -630,6 +628,10 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
             if (!moved) return;
             isDraggingRef.current = false;
             delete el.dataset.dragging;
+            if (event.type !== "pointerup") {
+                settleToClosestRef.current();
+                return;
+            }
             // The click that ends a drag must not open or select a card.
             el.addEventListener("click", swallowClick, { capture: true, once: true });
             window.setTimeout(() => el.removeEventListener("click", swallowClick, { capture: true }), 80);
@@ -650,14 +652,17 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
         el.addEventListener("pointermove", onPointerMove);
         el.addEventListener("pointerup", onPointerUp);
         el.addEventListener("pointercancel", onPointerUp);
+        el.addEventListener("lostpointercapture", onPointerUp);
         el.addEventListener("dragstart", preventNativeDrag);
         return () => {
             el.removeEventListener("pointerdown", onPointerDown);
             el.removeEventListener("pointermove", onPointerMove);
             el.removeEventListener("pointerup", onPointerUp);
             el.removeEventListener("pointercancel", onPointerUp);
+            el.removeEventListener("lostpointercapture", onPointerUp);
             el.removeEventListener("dragstart", preventNativeDrag);
             el.removeEventListener("click", swallowClick, { capture: true });
+            delete el.dataset.dragging;
             isDraggingRef.current = false;
         };
     }, [cancelScheduledSettle, cancelScrollAnimation, total]);

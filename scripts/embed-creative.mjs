@@ -37,9 +37,12 @@ writeFileSync(
   "Creative (portfolio-wow) embedded with VITE_BASE_URL=/creative/\nRebuild: npm run embed:creative\n",
 );
 
+const isGeneratedAsset = (name) => path.basename(name) !== ".DS_Store";
+
 const files = (directory, prefix = "") => {
   if (!existsSync(directory)) return [];
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+  const entries = readdirSync(directory, { withFileTypes: true }).filter(({ name }) => isGeneratedAsset(name));
+  return entries.flatMap((entry) => {
     const name = path.join(prefix, entry.name);
     return entry.isDirectory() ? files(path.join(directory, entry.name), name) : [name];
   }).sort();
@@ -61,6 +64,6 @@ if (check) {
 } else {
   // Copy only after a successful build; failed compilation preserves the last embed.
   rmSync(destination, { recursive: true, force: true });
-  cpSync(output, destination, { recursive: true });
+  cpSync(output, destination, { recursive: true, filter: isGeneratedAsset });
   console.log(`Embedded Creative at ${destination}`);
 }

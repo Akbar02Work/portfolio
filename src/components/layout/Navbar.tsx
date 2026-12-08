@@ -16,7 +16,6 @@ import { stripLocale } from "@/i18n/locales";
 import { HiddenVersionsDialog } from "@/components/layout/navbar/HiddenVersionsDialog";
 import { LogoMark } from "@/components/layout/navbar/LogoMark";
 import { useActiveSection } from "@/hooks/useActiveSection";
-import { useBlink } from "@/hooks/useBlink";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
 import { useProjectsMenu } from "@/hooks/useProjectsMenu";
 
@@ -25,7 +24,6 @@ type NavbarProps = {
 };
 
 export const Navbar = ({ variant = "home" }: NavbarProps) => {
-  const isUnderscoreVisible = useBlink();
   const isHome = variant === "home";
   const location = useLocation();
   const navigate = useNavigate();
@@ -108,7 +106,7 @@ export const Navbar = ({ variant = "home" }: NavbarProps) => {
             onClick={handleLogoClick}
             className="relative z-10 flex items-center space-x-3"
           >
-            <LogoMark isUnderscoreVisible={isUnderscoreVisible} />
+            <LogoMark />
           </Link>
 
           <DesktopNav
@@ -123,7 +121,6 @@ export const Navbar = ({ variant = "home" }: NavbarProps) => {
             activeSection={activeSection}
             handleLogoClick={handleLogoClick}
             handleNavItemClick={handleNavItemClick}
-            isUnderscoreVisible={isUnderscoreVisible}
             mobileMenuOpen={mobileMenuOpen}
             setMobileMenuOpen={setMobileMenuOpen}
             mobileProjectsOpen={mobileProjectsOpen}

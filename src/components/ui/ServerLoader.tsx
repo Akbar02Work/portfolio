@@ -1,3 +1,5 @@
+import "./ServerLoader.css";
+
 /**
  * Animated server loading indicator with floating particles
  * Used on 404 error pages to provide visual feedback

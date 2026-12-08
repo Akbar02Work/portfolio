@@ -14,6 +14,7 @@
 npm run build
 node scripts/profile-performance.mjs after
 node scripts/profile-interactions.mjs after
+node scripts/profile-navigation.mjs after
 PERF_FLOW=projects node scripts/profile-navigation.mjs after
 ```
 
@@ -24,12 +25,7 @@ PERF_FLOW=projects node scripts/profile-navigation.mjs after
 | --- | --- | --- |
 | `profile-performance.mjs` | Холодную загрузку шести сценариев, LCP/FCP/CLS, long tasks | 4180 |
 | `profile-interactions.mjs` | CPU-профили и вызовы DOM/WebGL при старте, простое, скролле и pointer input | 4181 |
-| `profile-navigation.mjs` с `PERF_FLOW=projects` | Открытие AI Voice Notes и возврат к списку, включая шторку | 4182 |
-
-**Ограничение navigation:** обычный режим Business ↔ Creative ожидает сразу доступную
-ссылку Creative. Теперь она находится в диалоге выбора версий: его нужно открыть
-тремя кликами по логотипу, затем выбрать Creative. Скрипт ещё не учитывает этот шаг;
-в этой документации старый сценарий не предлагается к запуску.
+| `profile-navigation.mjs` | Business ↔ Creative через диалог выбора версий. С `PERF_FLOW=projects` измеряет открытие кейса и возврат | 4182 |
 
 Результаты: `logs/performance/<label>/`. Управление запуском:
 
@@ -95,6 +91,5 @@ LCP-числа не являются сравнением одного элем�
 - **Sentry:** отдельный динамический chunk активируется при production DSN;
   включённый мониторинг меняет профиль загрузки и должен учитываться в сравнении.
 
-Не переносить старые проценты ускорения или результаты CI на текущий релиз.
-Проверки поведения изображений и WebGL находятся в `tests/e2e/performance-contracts.spec.ts`;
-актуальные бюджеты и команды — в README. Исходная версия отчёта сохранена в Git.
+Актуальные замеры и проверенные сценарии приведены в
+[аудите производительности](audit-and-optimization-plan.md).

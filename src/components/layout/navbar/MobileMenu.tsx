@@ -7,15 +7,7 @@ import type {
 } from "react";
 import { ChevronRight, Menu, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import * as Dialog from "@radix-ui/react-dialog";
 import { ROUTES, buildProjectUrl } from "@/constants/routes";
 import type { ProjectSummary } from "@/data/projectsSummary";
 import { useI18n } from "@/i18n/useI18n";
@@ -28,7 +20,6 @@ type MobileMenuProps = {
   activeSection: NavLinkId | "";
   handleLogoClick: MouseEventHandler<HTMLAnchorElement>;
   handleNavItemClick: (sectionId: NavLinkId) => void;
-  isUnderscoreVisible: boolean;
   mobileMenuOpen: boolean;
   setMobileMenuOpen: Dispatch<SetStateAction<boolean>>;
   mobileProjectsOpen: boolean;
@@ -42,7 +33,6 @@ export const MobileMenu = ({
   activeSection,
   handleLogoClick,
   handleNavItemClick,
-  isUnderscoreVisible,
   mobileMenuOpen,
   setMobileMenuOpen,
   mobileProjectsOpen,
@@ -67,14 +57,14 @@ export const MobileMenu = ({
 
   return (
   <div className="flex items-center gap-2 min-[901px]:hidden">
-    <Sheet open={mobileMenuOpen} onOpenChange={(open) => {
+    <Dialog.Root open={mobileMenuOpen} onOpenChange={(open) => {
       restoreScrollOnDismissRef.current = !open;
       setMobileMenuOpen(open);
       if (!open) {
         setMobileProjectsOpen(false);
       }
     }}>
-      <SheetTrigger asChild>
+      <Dialog.Trigger asChild>
         <button
           data-mobile-menu-trigger
           className="text-gray-500 dark:text-slate-400 p-2 w-10 h-10 inline-flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800"
@@ -82,9 +72,10 @@ export const MobileMenu = ({
         >
           <Menu className="w-5 h-5" />
         </button>
-      </SheetTrigger>
-      <SheetContent
-        side="right"
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="mobile-menu-backdrop fixed inset-0 z-50" />
+      <Dialog.Content
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus(event);
           if (restoreScrollOnDismissRef.current) {
@@ -96,13 +87,12 @@ export const MobileMenu = ({
             });
           }
         }}
-        overlayClassName="mobile-menu-backdrop"
-        className="mobile-menu-panel !w-full !max-w-full !inset-0 !p-0 bg-background border-none flex flex-col [&>button:last-child]:hidden"
+        className="mobile-menu-panel fixed inset-0 z-50 flex w-full flex-col bg-background"
       >
-        <SheetHeader className="sr-only">
-          <SheetTitle><LocalizedText>{copy => copy.nav.menuTitle}</LocalizedText></SheetTitle>
-          <SheetDescription><LocalizedText>{copy => copy.nav.menuDescription}</LocalizedText></SheetDescription>
-        </SheetHeader>
+        <div className="sr-only">
+          <Dialog.Title><LocalizedText>{copy => copy.nav.menuTitle}</LocalizedText></Dialog.Title>
+          <Dialog.Description><LocalizedText>{copy => copy.nav.menuDescription}</LocalizedText></Dialog.Description>
+        </div>
 
         {/* ── Header: Logo + Close — mirrors the navbar row so nothing moves on open ── */}
         <div className="mobile-menu-header flex shrink-0 items-center justify-between px-6 sm:px-8 py-4">
@@ -115,12 +105,12 @@ export const MobileMenu = ({
             }}
             className="flex items-center"
           >
-            <LogoMark isUnderscoreVisible={isUnderscoreVisible} />
+            <LogoMark />
           </Link>
-          <SheetClose className="text-gray-500 dark:text-slate-400 p-2 w-10 h-10 inline-flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">
+          <Dialog.Close className="text-gray-500 dark:text-slate-400 p-2 w-10 h-10 inline-flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">
             <X className="w-5 h-5" />
             <span className="sr-only"><LocalizedText>{copy => copy.nav.closeMenu}</LocalizedText></span>
-          </SheetClose>
+          </Dialog.Close>
         </div>
 
         {/* ── Nav Links ── */}
@@ -227,8 +217,9 @@ export const MobileMenu = ({
             <ThemeMenu direction="up" />
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
+      </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   </div>
   );
 };

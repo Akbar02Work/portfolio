@@ -1,5 +1,5 @@
 import type { Locale } from "@/i18n/locales";
-import { allProjects, allProjectsByLocale, projects, projectsByLocale } from "./projects";
+import { allProjectsByLocale, projects, projectsByLocale } from "./projects";
 import type { ProjectPlatformView } from "./projects";
 import { comingSoonProjectSlugs } from "./projectCatalog";
 import type {
@@ -72,9 +72,6 @@ const toProjectSummary = (project: (typeof projects)[number], locale: Locale): P
   }),
   image: toWebpPath(project.image),
 });
-
-export const allProjectsSummary: ProjectSummary[] =
-  allProjects.map((project) => toProjectSummary(project, "en"));
 
 export const projectsSummary: ProjectSummary[] = projects.map((project) => toProjectSummary(project, "en"));
 

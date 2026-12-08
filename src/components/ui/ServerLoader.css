@@ -1,0 +1,130 @@
+.server-loader #svg-global {
+  zoom: 1.2;
+  overflow: visible;
+}
+
+@keyframes server-loader-fade-particles {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes server-loader-float-up {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+
+.server-loader #particles {
+  animation: server-loader-fade-particles 5s infinite alternate;
+}
+
+.server-loader .particle {
+  animation: server-loader-float-up linear infinite;
+}
+
+.server-loader .p1 {
+  animation-duration: 2.2s;
+  animation-delay: 0s;
+}
+
+.server-loader .p2 {
+  animation-duration: 2.5s;
+  animation-delay: 0.3s;
+}
+
+.server-loader .p3 {
+  animation-duration: 2s;
+  animation-delay: 0.6s;
+}
+
+.server-loader .p4 {
+  animation-duration: 2.8s;
+  animation-delay: 0.2s;
+}
+
+.server-loader .p5 {
+  animation-duration: 2.3s;
+  animation-delay: 0.4s;
+}
+
+.server-loader .p6 {
+  animation-duration: 3s;
+  animation-delay: 0.1s;
+}
+
+.server-loader .p7 {
+  animation-duration: 2.1s;
+  animation-delay: 0.5s;
+}
+
+.server-loader .p8 {
+  animation-duration: 2.6s;
+  animation-delay: 0.2s;
+}
+
+.server-loader .p9 {
+  animation-duration: 2.4s;
+  animation-delay: 0.3s;
+}
+
+@keyframes server-loader-bounce-lines {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.server-loader #line-v1,
+.server-loader #line-v2,
+.server-loader #node-server,
+.server-loader #panel-rigth,
+.server-loader #reflectores,
+.server-loader #particles {
+  animation: server-loader-bounce-lines 3s ease-in-out infinite alternate;
+}
+
+.server-loader #line-v2 {
+  animation-delay: 0.2s;
+}
+
+.server-loader #node-server,
+.server-loader #panel-rigth,
+.server-loader #reflectores,
+.server-loader #particles {
+  animation-delay: 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .server-loader #particles,
+  .server-loader .particle,
+  .server-loader #line-v1,
+  .server-loader #line-v2,
+  .server-loader #node-server,
+  .server-loader #panel-rigth,
+  .server-loader #reflectores {
+    animation: none;
+  }
+}

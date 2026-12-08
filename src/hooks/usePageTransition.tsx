@@ -53,7 +53,13 @@ const waitForVisibleMedia = async () => {
   });
 };
 
-export function PageTransitionProvider({ children }: { children: ReactNode }) {
+export function PageTransitionProvider({
+  children,
+  preloadRoute,
+}: {
+  children: ReactNode;
+  preloadRoute?: (to: To) => void;
+}) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<TransitionPhase>("idle");
   const [background, setBackground] = useState<string>();
@@ -78,14 +84,19 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
           // Rise from bottom → cover, then update the page out of sight.
           setPhase("cover");
           await wait(COVER_MS);
+          // Without this, ~30 colour transitions would still be running when the
+          // reveal starts, on the main thread and visibly mid-fade.
+          if (options?.instantStyles) document.documentElement.classList.add("instant-styles");
           update();
           await wait(48);
           if (options?.waitForMedia) await waitForVisibleMedia();
+          document.documentElement.classList.remove("instant-styles");
 
           // Continue upward and reveal the updated page from the bottom.
           setPhase("reveal");
           await wait(REVEAL_MS);
         } finally {
+          document.documentElement.classList.remove("instant-styles");
           setPhase("idle");
           setBackground(undefined);
           busyRef.current = false;
@@ -96,13 +107,18 @@ export function PageTransitionProvider({ children }: { children: ReactNode }) {
   );
 
   const navigateWithTransition = useCallback(
-    (to: To, options?: NavigateOptions) => runWithTransition(() => navigate(to, options)),
-    [navigate, runWithTransition]
+    (to: To, options?: NavigateOptions) => {
+      if (!busyRef.current) preloadRoute?.(to);
+      runWithTransition(() => navigate(to, options));
+    },
+    [navigate, preloadRoute, runWithTransition]
   );
 
+  // Consumers only need the boolean: cover → reveal must not re-render them.
+  const isTransitioning = phase !== "idle";
   const value = useMemo(
-    () => ({ navigateWithTransition, runWithTransition, isTransitioning: phase !== "idle" }),
-    [navigateWithTransition, runWithTransition, phase]
+    () => ({ navigateWithTransition, runWithTransition, isTransitioning }),
+    [navigateWithTransition, runWithTransition, isTransitioning]
   );
 
   // idle/reveal-end: below screen → cover: on screen → reveal: above screen

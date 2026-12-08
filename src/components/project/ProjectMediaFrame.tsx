@@ -10,6 +10,7 @@ interface ProjectMediaFrameProps {
   style: ProjectStyle;
   phoneClassName?: string;
   priority?: boolean;
+  deferImage?: boolean;
   mediaType?: ProjectMediaType;
   /** Browser window chrome on home cards; omit in the case-study carousel. */
   browserChrome?: boolean;
@@ -90,6 +91,7 @@ const BrowserFrame = ({
   alt,
   style,
   priority,
+  deferImage,
   className,
   chrome,
 }: {
@@ -97,6 +99,7 @@ const BrowserFrame = ({
   alt: string;
   style: ProjectStyle;
   priority: boolean;
+  deferImage: boolean;
   className?: string;
   chrome: boolean;
 }) => {
@@ -107,11 +110,11 @@ const BrowserFrame = ({
       <div
         className={`relative mx-auto aspect-[16/10] overflow-hidden rounded-2xl border border-neutral-300 bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-950 ${className ?? "w-full max-w-3xl"}`}
       >
-        {hasImage ? (
+        {!deferImage && (hasImage ? (
           <Screenshot key={image} image={image} alt={alt} priority={priority} />
         ) : (
           <EmptyMedia style={style} iconLabel="// web preview coming soon" />
-        )}
+        ))}
       </div>
     );
   }
@@ -128,11 +131,11 @@ const BrowserFrame = ({
           <span className="h-1.5 w-1.5 rounded-full bg-neutral-400" />
         </div>
         <div className="absolute inset-x-0 bottom-0 top-[8%] overflow-hidden">
-          {hasImage ? (
+          {!deferImage && (hasImage ? (
             <Screenshot key={image} image={image} alt={alt} priority={priority} />
           ) : (
             <EmptyMedia style={style} iconLabel="// web preview coming soon" />
-          )}
+          ))}
         </div>
       </div>
     </div>
@@ -145,6 +148,7 @@ const ProjectMediaFrame = ({
   style,
   phoneClassName,
   priority = false,
+  deferImage = false,
   mediaType = "phone",
   browserChrome = true,
 }: ProjectMediaFrameProps) => {
@@ -157,6 +161,7 @@ const ProjectMediaFrame = ({
         alt={alt}
         style={style}
         priority={priority}
+        deferImage={deferImage}
         className={phoneClassName}
         chrome={browserChrome}
       />
@@ -167,11 +172,11 @@ const ProjectMediaFrame = ({
     <div
       className={`relative mx-auto aspect-[9/19] overflow-hidden rounded-2xl border border-neutral-300 bg-white shadow-xl dark:border-neutral-700 dark:bg-neutral-950 ${phoneClassName ?? "w-44 md:w-64"}`}
     >
-      {hasImage ? (
+      {!deferImage && (hasImage ? (
         <Screenshot key={image} image={image} alt={alt} priority={priority} />
       ) : (
         <EmptyMedia style={style} iconLabel="// screenshot coming soon" />
-      )}
+      ))}
     </div>
   );
 };

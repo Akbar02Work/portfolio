@@ -13,10 +13,11 @@ type HiddenVersionsDialogProps = {
 
 export const HiddenVersionsDialog = ({ open, onOpenChange, returnFocusRef }: HiddenVersionsDialogProps) => {
   const { t } = useI18n();
-  const versions = [
+  // The content renders only while open; the Creative URL needs the page origin.
+  const versions = open ? [
     { title: "Creative", description: "creative" as const, href: getCreativeUrl() },
     { title: "Old", description: "old" as const, href: getOldUrl() },
-  ];
+  ] : [];
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>

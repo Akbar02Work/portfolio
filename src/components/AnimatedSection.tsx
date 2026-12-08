@@ -19,7 +19,7 @@ export const AnimatedSection = ({
   return (
     <div
       ref={ref}
-      className={`${reduceMotion || skipTransition ? "transition-none" : "transition-transform duration-700 ease-out"} ${className} ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
+      className={`${reduceMotion || skipTransition ? "transition-none" : "transition-[opacity,transform] duration-700 ease-out"} ${className} ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
       style={{
         transitionDelay: reduceMotion || skipTransition ? "0ms" : `${delay}ms`,
       }}

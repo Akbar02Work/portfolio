@@ -98,7 +98,7 @@ const HeroPortrait = () => {
     const avatarSizes = HERO_PORTRAIT_SIZES;
 
     return (
-        <div className="hero-reveal flex-1 flex justify-center md:justify-end relative" style={{ animationDelay: "260ms" }}>
+        <div className="flex-1 flex justify-center md:justify-end relative">
             <div className="hero-portrait relative">
                 <div
                     aria-hidden="true"

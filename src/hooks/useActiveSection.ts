@@ -7,8 +7,6 @@ type UseActiveSectionOptions<T extends string> = {
   sectionIds: readonly T[];
   detailSection: T | "";
   homeSection: T;
-  /** Section to force-activate at the very bottom of the page; omit to disable. */
-  bottomSectionId?: T;
   offsetPx: number;
 };
 
@@ -18,7 +16,6 @@ export const useActiveSection = <T extends string>({
   sectionIds,
   detailSection,
   homeSection,
-  bottomSectionId,
   offsetPx,
 }: UseActiveSectionOptions<T>) => {
   const [activeSection, setActiveSection] = useState<T | "">(
@@ -101,45 +98,8 @@ export const useActiveSection = <T extends string>({
 
   useEffect(() => {
     if (!isHome) {
-      const detailDefault = detailSection;
-      updateActiveSection(detailDefault);
-
-      let rafId = 0;
-      const handleBottomCheck = () => {
-        if (!bottomSectionId) return;
-        const bottomSection = document.getElementById(bottomSectionId);
-        if (!bottomSection) return;
-
-        const isAtBottom =
-          window.scrollY + window.innerHeight >=
-          document.documentElement.scrollHeight - 50;
-
-        if (isAtBottom) {
-          updateActiveSection(bottomSectionId);
-        } else {
-          updateActiveSection(detailDefault);
-        }
-      };
-
-      const onScroll = () => {
-        if (rafId) return;
-        rafId = window.requestAnimationFrame(() => {
-          rafId = 0;
-          handleBottomCheck();
-        });
-      };
-
-      handleBottomCheck();
-      window.addEventListener("scroll", onScroll, { passive: true });
-      window.addEventListener("resize", onScroll);
-
-      return () => {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-        }
-        window.removeEventListener("scroll", onScroll);
-        window.removeEventListener("resize", onScroll);
-      };
+      updateActiveSection(detailSection);
+      return;
     }
 
     const sections = sectionIds
@@ -163,14 +123,6 @@ export const useActiveSection = <T extends string>({
             minDistance = distance;
             closest = section;
           }
-        }
-
-        const bottomSection = bottomSectionId ? document.getElementById(bottomSectionId) : null;
-        const isAtBottom =
-          window.scrollY + window.innerHeight >=
-          document.documentElement.scrollHeight - 2;
-        if (bottomSection && isAtBottom) {
-          closest = bottomSection;
         }
 
         const nextId = closest.id as T;
@@ -239,41 +191,8 @@ export const useActiveSection = <T extends string>({
       observer.observe(section);
     });
 
-    let rafId = 0;
-    const handleBottomCheck = () => {
-      if (!bottomSectionId) return;
-      const bottomSection = document.getElementById(bottomSectionId);
-      if (!bottomSection) return;
-      const isAtBottom =
-        window.scrollY + window.innerHeight >=
-        document.documentElement.scrollHeight - 50;
-      if (isAtBottom) {
-        updateActiveSection(bottomSectionId);
-      }
-    };
-
-    const onScroll = () => {
-      if (rafId) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
-        handleBottomCheck();
-      });
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    handleBottomCheck();
-
-    return () => {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-      }
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      observer.disconnect();
-    };
+    return () => observer.disconnect();
   }, [
-    bottomSectionId,
     detailSection,
     homeSection,
     isHome,

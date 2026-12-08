@@ -1,6 +1,7 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { glob, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Plugin, ResolvedConfig } from "vite";
+import { pathToFileURL } from "node:url";
+import type { Plugin, PluginOption, ResolvedConfig } from "vite";
 
 export interface PrerenderAlternate {
   hrefLang: string;
@@ -21,12 +22,59 @@ export interface PrerenderRoute {
   /** hreflang alternates (including this route itself). */
   alternates?: PrerenderAlternate[];
   preloadImage?: { src: string; type?: string; srcSet?: string; sizes?: string };
+  /** Source modules to start fetching on direct requests to this route. */
+  preloadModules?: string[];
+  /**
+   * Theme-dependent image to fetch early. The theme is only known to
+   * public/scripts/theme-init.js, which receives both URLs and preloads one.
+   */
+  themeImage?: { light: string; dark: string };
+  /** Render the page markup at build time; the client hydrates it. */
+  renderApp?: boolean;
 }
 
 interface PrerenderOptions {
   siteUrl: string;
   routes: PrerenderRoute[];
+  /** Server entry exporting `render(url): string`, built with these plugins. */
+  app?: { entry: string; plugins: PluginOption[] };
 }
+
+type RenderApp = (url: string) => string;
+const ROOT_ELEMENT = '<div id="root"></div>';
+const THEME_INIT_SCRIPT = /<script(\b[^>]*\bsrc="[^"]*\/scripts\/theme-init\.js"[^>]*)>/;
+
+/** Build the server entry into a temporary cache folder and load it. */
+const loadAppRenderer = async (
+  config: ResolvedConfig,
+  app: NonNullable<PrerenderOptions["app"]>
+): Promise<{ render: RenderApp; cleanup: () => Promise<void> }> => {
+  const { build } = await import("vite");
+  const outDir = path.join(config.root, "node_modules", ".cache", "prerender-ssr");
+  await build({
+    configFile: false,
+    root: config.root,
+    base: config.base,
+    mode: config.mode,
+    logLevel: "warn",
+    plugins: app.plugins,
+    resolve: { alias: config.resolve.alias },
+    // Bundle dependencies too: several are CommonJS without named ESM exports.
+    ssr: { noExternal: true },
+    build: {
+      ssr: app.entry,
+      outDir,
+      emptyOutDir: true,
+      minify: false,
+      sourcemap: false,
+      rolldownOptions: { output: { entryFileNames: "entry-server.mjs" } },
+    },
+  });
+  const module = (await import(pathToFileURL(path.join(outDir, "entry-server.mjs")).href)) as {
+    render: RenderApp;
+  };
+  return { render: module.render, cleanup: () => rm(outDir, { recursive: true, force: true }) };
+};
 
 const SEO_META_KEYS = [
   "title",
@@ -78,7 +126,9 @@ const validateRoutes = (routes: PrerenderRoute[]): void => {
 const renderRouteHtml = (
   template: string,
   route: PrerenderRoute,
-  siteUrl: string
+  siteUrl: string,
+  moduleHrefs: string[] = [],
+  appHtml?: string
 ): string => {
   const canonicalUrl = new URL(route.path, siteUrl).toString();
   const imageUrl = new URL(route.image, siteUrl).toString();
@@ -118,7 +168,7 @@ const renderRouteHtml = (
     `  <meta name="twitter:title" content="${escapeHtml(route.title)}" />`,
     `  <meta name="twitter:description" content="${escapeHtml(route.description)}" />`,
     `  <meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`,
-  ].map((tag) => tag.replace(/^ {2}<(meta|link)\b/, '  <$1 data-rh="true"')).join("\n");
+  ].map((tag) => tag.replace(/^ {2}<(meta|link)\b/, '  <$1 data-seo="true"')).join("\n");
   const preload = route.preloadImage;
   // Omit href for responsive hints: older WebKit scanners fetch it in addition to imagesrcset.
   const imageHint = preload ? [
@@ -137,12 +187,30 @@ const renderRouteHtml = (
   const fontHints = (route.preloadFonts ?? [])
     .map((href) => `\n  <link rel="preload" href="${escapeHtml(href)}" as="font" type="font/woff2" crossorigin />`)
     .join("");
+  const moduleHint = moduleHrefs
+    .map((href) => `\n  <link rel="modulepreload" href="${escapeHtml(href)}" crossorigin />`)
+    .join("");
 
   const withLang = route.lang
     ? withoutRouteSeo.replace(/<html\b([^>]*?)\slang\s*=\s*["'][^"']*["']/i, `<html$1 lang="${escapeHtml(route.lang)}"`)
     : withoutRouteSeo;
 
-  return withLang.replace("</head>", `${tags}${imageHint}${fontHints}\n</head>`);
+  const withThemeImage = route.themeImage
+    ? withLang.replace(THEME_INIT_SCRIPT, (tag: string, attributes: string) => {
+        const image = route.themeImage!;
+        return `<script${attributes} data-preload-light="${escapeHtml(image.light)}" data-preload-dark="${escapeHtml(image.dark)}">`;
+      })
+    : withLang;
+  if (route.themeImage && withThemeImage === withLang) {
+    throw new Error(`Cannot prerender ${route.path}: no theme-init.js script in dist/index.html`);
+  }
+
+  const withHead = withThemeImage.replace("</head>", `${tags}${imageHint}${fontHints}${moduleHint}\n</head>`);
+  if (appHtml === undefined) return withHead;
+  if (!withHead.includes(ROOT_ELEMENT)) {
+    throw new Error(`Cannot prerender ${route.path}: no empty ${ROOT_ELEMENT} in dist/index.html`);
+  }
+  return withHead.replace(ROOT_ELEMENT, () => `<div id="root">${appHtml}</div>`);
 };
 
 const routeOutputPath = (outDir: string, routePath: string): string =>
@@ -150,10 +218,11 @@ const routeOutputPath = (outDir: string, routePath: string): string =>
     ? path.join(outDir, "index.html")
     : path.join(outDir, routePath.slice(1), "index.html");
 
-export const prerenderRoutes = ({ siteUrl, routes }: PrerenderOptions): Plugin => {
+export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plugin => {
   validateRoutes(routes);
   const normalizedSiteUrl = normalizeSiteUrl(siteUrl);
   let resolvedConfig: ResolvedConfig;
+  const moduleHrefs = new Map<string, string>();
 
   return {
     name: "prerender-public-routes",
@@ -161,17 +230,48 @@ export const prerenderRoutes = ({ siteUrl, routes }: PrerenderOptions): Plugin =
     configResolved(config) {
       resolvedConfig = config;
     },
+    writeBundle(_, bundle) {
+      for (const entry of Object.values(bundle)) {
+        if (entry.type === "chunk" && entry.facadeModuleId) {
+          moduleHrefs.set(entry.facadeModuleId, `${resolvedConfig.base}${entry.fileName}`);
+        }
+      }
+    },
     async closeBundle() {
       const outDir = path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
+      for await (const name of glob("**/.DS_Store", { cwd: outDir })) {
+        await rm(path.join(outDir, name), { force: true });
+      }
       const template = await readFile(path.join(outDir, "index.html"), "utf8");
+
+      const appRoutes = routes.filter((route) => route.renderApp);
+      if (appRoutes.length && !app) {
+        throw new Error("Prerender routes with renderApp need the app option");
+      }
+      const appHtml = new Map<string, string>();
+      if (appRoutes.length && app) {
+        const renderer = await loadAppRenderer(resolvedConfig, app);
+        try {
+          for (const route of appRoutes) {
+            appHtml.set(route.path, renderer.render(`${resolvedConfig.base}${route.path.slice(1)}`));
+          }
+        } finally {
+          await renderer.cleanup();
+        }
+      }
 
       await Promise.all(
         routes.map(async (route) => {
           const outputPath = routeOutputPath(outDir, route.path);
+          const routeModuleHrefs = (route.preloadModules ?? []).map((module) => {
+            const href = moduleHrefs.get(path.resolve(resolvedConfig.root, module));
+            if (!href) throw new Error(`Missing preload module for ${route.path}: ${module}`);
+            return href;
+          });
           await mkdir(path.dirname(outputPath), { recursive: true });
           await writeFile(
             outputPath,
-            renderRouteHtml(template, route, normalizedSiteUrl),
+            renderRouteHtml(template, route, normalizedSiteUrl, routeModuleHrefs, appHtml.get(route.path)),
             "utf8"
           );
         })

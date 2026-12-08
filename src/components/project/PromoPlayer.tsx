@@ -1,11 +1,14 @@
 import { useI18n } from "@/i18n/useI18n";
 import { withBase } from "@/lib/urls";
 import { Captions, CaptionsOff, Maximize2, Minimize2, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 type Playback = { time: number; playing: boolean };
 
-type WebkitDocument = Document & { webkitFullscreenElement?: Element | null };
+type WebkitDocument = Document & {
+    webkitFullscreenElement?: Element | null;
+    webkitExitFullscreen?: () => void;
+};
 type WebkitElement = HTMLElement & { webkitRequestFullscreen?: () => void };
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
@@ -19,8 +22,14 @@ const formatTime = (seconds: number) => {
 
 const fullscreenElement = () => document.fullscreenElement ?? (document as WebkitDocument).webkitFullscreenElement ?? null;
 
-const ControlButton = ({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) => (
+const ControlButton = ({ label, onClick, children, buttonRef }: {
+    label: string;
+    onClick: () => void;
+    children: ReactNode;
+    buttonRef?: Ref<HTMLButtonElement>;
+}) => (
     <button
+        ref={buttonRef}
         type="button"
         aria-label={label}
         title={label}
@@ -37,6 +46,9 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
     const labels = t.project.player;
     const rootRef = useRef<HTMLDivElement>(null);
     const playerRef = useRef<HTMLVideoElement>(null);
+    const overlayPlayRef = useRef<HTMLButtonElement>(null);
+    const playbackButtonRef = useRef<HTMLButtonElement>(null);
+    const transferPlayFocusRef = useRef(false);
     const trackRef = useRef<HTMLDivElement>(null);
     const fillRef = useRef<HTMLDivElement>(null);
     const thumbRef = useRef<HTMLDivElement>(null);
@@ -69,6 +81,13 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
         return () => {
             player?.pause();
             window.clearTimeout(hideTimerRef.current);
+            // A removed <video> keeps its decoder and network buffers until garbage
+            // collection. Release them now; StrictMode's simulated unmount keeps the
+            // element attached, so it is left alone.
+            if (player && !player.isConnected) {
+                player.removeAttribute("src");
+                player.load();
+            }
         };
     }, []);
 
@@ -80,24 +99,30 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
         const ratio = duration > 0 ? Math.min(1, player.currentTime / duration) : 0;
         if (fillRef.current) fillRef.current.style.transform = `scaleX(${ratio})`;
         if (thumbRef.current) thumbRef.current.style.transform = `translateX(${ratio * 100}%)`;
-        if (timeRef.current) timeRef.current.textContent = formatTime(player.currentTime);
-        if (durationRef.current) durationRef.current.textContent = ` / ${formatTime(duration)}`;
-        const track = trackRef.current;
-        if (track) {
-            track.setAttribute("aria-valuemax", String(Math.round(duration)));
-            track.setAttribute("aria-valuenow", String(Math.round(player.currentTime)));
-            track.setAttribute("aria-valuetext", `${formatTime(player.currentTime)} / ${formatTime(duration)}`);
+        const time = formatTime(player.currentTime);
+        const total = formatTime(duration);
+        if (timeRef.current && timeRef.current.textContent !== time) timeRef.current.textContent = time;
+        if (durationRef.current && durationRef.current.textContent !== ` / ${total}`) {
+            durationRef.current.textContent = ` / ${total}`;
         }
+        const track = trackRef.current;
+        if (!track) return;
+        const value = `${time} / ${total}`;
+        if (track.getAttribute("aria-valuetext") === value) return;
+        track.setAttribute("aria-valuemax", String(Math.floor(duration)));
+        track.setAttribute("aria-valuenow", String(Math.floor(player.currentTime)));
+        track.setAttribute("aria-valuetext", value);
     }, []);
 
     useEffect(() => {
-        if (!playing) return;
-        let frame = requestAnimationFrame(function tick() {
-            paint();
-            frame = requestAnimationFrame(tick);
-        });
-        return () => cancelAnimationFrame(frame);
-    }, [playing, paint]);
+        if (started) paint();
+    }, [started, paint]);
+
+    useLayoutEffect(() => {
+        if (!playing || !transferPlayFocusRef.current) return;
+        transferPlayFocusRef.current = false;
+        playbackButtonRef.current?.focus({ preventScroll: true });
+    }, [playing]);
 
     useEffect(() => {
         const sync = () => setFullscreen(fullscreenElement() === rootRef.current);
@@ -156,7 +181,11 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
         const player = playerRef.current as WebkitVideo | null;
         if (!root || !player) return;
         if (fullscreenElement()) {
-            void document.exitFullscreen?.().catch(() => { /* Already left. */ });
+            if (document.fullscreenElement) {
+                void document.exitFullscreen().catch(() => { /* Already left. */ });
+            } else {
+                (document as WebkitDocument).webkitExitFullscreen?.();
+            }
             return;
         }
         if (root.requestFullscreen) void root.requestFullscreen().catch(() => player.webkitEnterFullscreen?.());
@@ -177,6 +206,7 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
         const player = playerRef.current;
         if (!track || !player || !Number.isFinite(player.duration)) return;
         const rect = track.getBoundingClientRect();
+        if (!rect.width) return;
         seekTo(((clientX - rect.left) / rect.width) * player.duration);
     };
 
@@ -188,6 +218,7 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
             data-no-drag=""
             data-controls={hidden ? "hidden" : "visible"}
             onPointerMove={(event) => {
+                if (event.pointerType === "touch") return;
                 lastPointerRef.current = event.pointerType;
                 revealControls();
             }}
@@ -218,7 +249,11 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
                     }
                     togglePlay();
                 }}
-                onPlay={() => { setPlaying(true); setStarted(true); }}
+                onPlay={() => {
+                    transferPlayFocusRef.current = document.activeElement === overlayPlayRef.current;
+                    setPlaying(true);
+                    setStarted(true);
+                }}
                 onPause={() => setPlaying(false)}
                 onEnded={() => setPlaying(false)}
                 onEmptied={(event) => setPlaying(!event.currentTarget.paused)}
@@ -227,29 +262,33 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
                 onSeeked={paint}
                 onDurationChange={paint}
                 onLoadedMetadata={(event) => {
-                    paint();
-                    const resume = source.resume;
-                    if (!resume) return;
                     const player = event.currentTarget;
-                    player.currentTime = Math.min(resume.time, player.duration);
-                    if (resume.playing) void player.play().catch(() => { /* The play button stays available. */ });
-                    setSource({ video: source.video });
+                    const track = player.textTracks[0];
+                    if (track) track.mode = captionsOn ? "showing" : "hidden";
+                    const resume = source.resume;
+                    if (resume) {
+                        player.currentTime = Math.min(resume.time, player.duration);
+                        if (resume.playing) void player.play().catch(() => { /* The play button stays available. */ });
+                        setSource({ video: source.video });
+                    }
+                    paint();
                 }}
             >
                 <track kind="captions" src={withBase(captions)} srcLang="en" label="English" />
                 <a href={withBase(video)}>{t.project.openVideo}</a>
             </video>
 
-            <button
+            {!playing && <button
+                ref={overlayPlayRef}
                 type="button"
                 aria-label={labels.play}
-                tabIndex={playing ? -1 : 0}
-                aria-hidden={playing}
+                tabIndex={started ? -1 : 0}
+                aria-hidden={started || undefined}
                 onClick={togglePlay}
-                className={`absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white ring-1 ring-white/25 backdrop-blur-md transition-[opacity,transform] duration-200 ease-out hover:scale-105 hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt motion-reduce:transition-none ${playing ? "pointer-events-none scale-90 opacity-0" : "scale-100 opacity-100"}`}
+                className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white ring-1 ring-white/25 backdrop-blur-md transition-transform duration-200 ease-out hover:scale-105 hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt motion-reduce:transition-none"
             >
                 <Play aria-hidden="true" className="ml-1 h-7 w-7" fill="currentColor" strokeWidth={0} />
-            </button>
+            </button>}
 
             {started && (
                 <div
@@ -261,7 +300,10 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
                         tabIndex={0}
                         aria-label={labels.seek}
                         aria-valuemin={0}
+                        aria-valuemax={0}
+                        aria-valuenow={0}
                         onPointerDown={(event) => {
+                            if (!event.isPrimary || event.button !== 0) return;
                             event.stopPropagation();
                             seekingRef.current = true;
                             event.currentTarget.setPointerCapture(event.pointerId);
@@ -271,12 +313,16 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
                             if (!seekingRef.current) return;
                             seekFromPointer(event.clientX);
                         }}
-                        onPointerUp={(event) => {
+                        onPointerUp={() => {
+                            if (!seekingRef.current) return;
                             seekingRef.current = false;
-                            event.currentTarget.releasePointerCapture(event.pointerId);
                             revealControls();
                         }}
-                        onPointerCancel={() => { seekingRef.current = false; }}
+                        onLostPointerCapture={() => {
+                            if (!seekingRef.current) return;
+                            seekingRef.current = false;
+                            revealControls();
+                        }}
                         onKeyDown={(event) => {
                             const player = playerRef.current;
                             if (!player) return;
@@ -304,7 +350,7 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
                     </div>
 
                     <div className="mt-1 flex items-center gap-0.5">
-                        <ControlButton label={playing ? labels.pause : labels.play} onClick={togglePlay}>
+                        <ControlButton label={playing ? labels.pause : labels.play} onClick={togglePlay} buttonRef={playbackButtonRef}>
                             {playing
                                 ? <Pause aria-hidden="true" className="h-[18px] w-[18px]" fill="currentColor" strokeWidth={0} />
                                 : <Play aria-hidden="true" className="ml-0.5 h-[18px] w-[18px]" fill="currentColor" strokeWidth={0} />}

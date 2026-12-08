@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { techStack } from "@/data/techStack";
 
 const MarqueeRow = ({ id, hidden }: { id: string; hidden?: boolean }) => (
@@ -17,8 +18,22 @@ const MarqueeRow = ({ id, hidden }: { id: string; hidden?: boolean }) => (
 );
 
 export const TechStack = () => {
+    const sectionRef = useRef<HTMLElement>(null);
+
+    // The infinite marquee only runs while it can be seen.
+    useEffect(() => {
+        const section = sectionRef.current;
+        if (!section || typeof IntersectionObserver === "undefined") return;
+        const observer = new IntersectionObserver(([entry]) => {
+            section.toggleAttribute("data-offscreen", !entry?.isIntersecting);
+        });
+        observer.observe(section);
+        return () => observer.disconnect();
+    }, []);
+
     return (
         <section
+            ref={sectionRef}
             aria-label="Tech stack"
             className="marquee w-full border-y border-gray-200 dark:border-slate-800 bg-background/95 py-4 md:py-5 overflow-hidden"
         >

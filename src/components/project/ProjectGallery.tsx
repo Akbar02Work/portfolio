@@ -1,5 +1,6 @@
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useEffect, useState } from "react";
 import { getLocalizedProject, type Project, type ProjectScreen } from "@/data/projects";
 import type { ProjectStyle } from "@/constants/projectStyles";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
@@ -47,6 +48,28 @@ const ProjectScreenCarousel = ({ project, style }: ProjectGalleryProps) => {
         focusLoopIndex,
     } = useLoopCarousel(total);
     const galleryMediaType = screens[0]?.mediaType ?? project.media.type;
+    const [nearbyScreens, setNearbyScreens] = useState<ReadonlySet<number>>(() => new Set());
+
+    useEffect(() => {
+        const scroller = scrollerRef.current;
+        if (!scroller || typeof IntersectionObserver === "undefined") return;
+        const observer = new IntersectionObserver((entries) => {
+            const approaching: number[] = [];
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                approaching.push(Number((entry.target as HTMLElement).dataset.realIndex));
+                observer.unobserve(entry.target);
+            }
+            if (approaching.length) {
+                setNearbyScreens((previous) => {
+                    if (approaching.every((index) => previous.has(index))) return previous;
+                    return new Set([...previous, ...approaching]);
+                });
+            }
+        }, { root: scroller, rootMargin: "0px 240px" });
+        scroller.querySelectorAll("[data-real-index]").forEach((item) => observer.observe(item));
+        return () => observer.disconnect();
+    }, [scrollerRef, total]);
 
     const loopedScreens =
         total === 0
@@ -164,6 +187,9 @@ const ProjectScreenCarousel = ({ project, style }: ProjectGalleryProps) => {
                         const isActive = screen.loopIndex === activeLoopIndex;
                         const isBuffer = total > 1 && (screen.loopIndex < middleStart || screen.loopIndex >= middleStart + total);
                         const isPlayer = Boolean(screen.promo && isActive && !isBuffer);
+                        // Buffer copies reuse a screenshot once any copy approaches the viewport.
+                        const deferImage = typeof IntersectionObserver !== "undefined" &&
+                            !isActive && !nearbyScreens.has(screen.realIndex);
                         return (
                             <figure
                                 key={screen.loopKey}
@@ -194,7 +220,7 @@ const ProjectScreenCarousel = ({ project, style }: ProjectGalleryProps) => {
                             >
                                 <div
                                     className={cn(
-                                        "rounded-2xl transition-[box-shadow,ring] duration-300",
+                                        "rounded-2xl transition-shadow duration-300",
                                         isActive &&
                                             "ring-1 ring-volt-ink shadow-[0_0_0_1px_rgba(0,0,0,0.03)] dark:ring-volt"
                                     )}
@@ -209,7 +235,8 @@ const ProjectScreenCarousel = ({ project, style }: ProjectGalleryProps) => {
                                             phoneClassName="w-full"
                                             mediaType={screen.mediaType}
                                             browserChrome={false}
-                                            priority
+                                            deferImage={deferImage}
+                                            priority={isActive}
                                         />
                                     )}
                                 </div>

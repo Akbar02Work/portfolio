@@ -190,7 +190,7 @@ export const DesktopNav = ({
 
     {/* Right utilities */}
     <div className="relative z-20 hidden min-[901px]:flex items-center gap-3 ml-auto">
-      <LanguageSwitch className="hidden min-[901px]:inline-flex" />
+      <LanguageSwitch />
       <ThemeMenu />
     </div>
   </>

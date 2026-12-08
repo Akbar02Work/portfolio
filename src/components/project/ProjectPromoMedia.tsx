@@ -22,7 +22,8 @@ export const ProjectPromoMedia = ({ promo, playable = false, className = "w-44 m
             alt={promo.alt}
             width={720}
             height={1520}
-            loading="lazy"
+            loading={playable ? "eager" : "lazy"}
+            {...(playable ? { fetchpriority: "high" } : {})}
             decoding="async"
             draggable={false}
             className="h-full w-full object-cover"

@@ -1,22 +1,17 @@
-type SentryClient = typeof import("@sentry/react");
+type CaptureException = typeof import("@sentry/react").captureException;
 
-let monitoringClientPromise: Promise<SentryClient> | null = null;
+let monitoringClientPromise: Promise<CaptureException> | null = null;
 
-const getSentryDsn = () => import.meta.env.VITE_SENTRY_DSN;
-
-const isMonitoringEnabled = () => import.meta.env.PROD && Boolean(getSentryDsn());
+const dsn = import.meta.env.VITE_SENTRY_DSN;
+const monitoringEnabled = import.meta.env.PROD && Boolean(dsn);
 
 const loadMonitoringClient = () => {
-  if (!isMonitoringEnabled()) return null;
+  if (!monitoringEnabled) return null;
 
   if (!monitoringClientPromise) {
-    const dsn = getSentryDsn();
-    monitoringClientPromise = import("@sentry/react").then((Sentry) => {
-      Sentry.init({
-        dsn,
-        environment: "production",
-      });
-      return Sentry;
+    monitoringClientPromise = import("@sentry/react").then(({ init, captureException }) => {
+      init({ dsn, environment: "production" });
+      return captureException;
     });
   }
 
@@ -24,12 +19,23 @@ const loadMonitoringClient = () => {
 };
 
 export const initMonitoring = () => {
-  const clientPromise = loadMonitoringClient();
-  if (!clientPromise) return;
+  if (!monitoringEnabled) return;
 
-  void clientPromise.catch((error) => {
-    console.error("Failed to initialize monitoring", error);
-  });
+  const start = () => {
+    void loadMonitoringClient()?.catch((error) => {
+      console.error("Failed to initialize monitoring", error);
+    });
+  };
+  const schedule = () => {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(start, { timeout: 2000 });
+    } else {
+      window.setTimeout(start, 0);
+    }
+  };
+
+  if (document.readyState === "complete") schedule();
+  else window.addEventListener("load", schedule, { once: true });
 };
 
 export const captureError = (
@@ -39,7 +45,7 @@ export const captureError = (
   const clientPromise = loadMonitoringClient();
   if (clientPromise) {
     void clientPromise
-      .then((Sentry) => Sentry.captureException(error, { extra: context }))
+      .then((captureException) => captureException(error, { extra: context }))
       .catch((monitoringError) => {
         console.error(error, context);
         console.error("Failed to capture monitoring error", monitoringError);

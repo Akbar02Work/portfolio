@@ -48,7 +48,13 @@ try {
       const linkName = projectFlow
         ? (stage === "project-open" ? "Open case study" : "Back to projects")
         : (stage.startsWith("creative") ? "Creative" : "Business");
-      await page.getByRole("link", { name: linkName, exact: true }).click();
+      if (!projectFlow && stage.startsWith("creative")) {
+        const logo = page.locator("nav").getByRole("link").first();
+        for (let click = 0; click < 3; click++) await logo.click();
+        await page.getByRole("dialog").getByRole("link", { name: /^Creative/ }).click();
+      } else {
+        await page.getByRole("link", { name: linkName, exact: true }).click();
+      }
       if (projectFlow) {
         await page.waitForURL(url => url.pathname === (stage === "project-open" ? "/projects/voicenotes" : "/"));
         await page.waitForFunction(() => {

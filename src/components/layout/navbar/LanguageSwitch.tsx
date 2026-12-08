@@ -20,7 +20,6 @@ const DRAG_THRESHOLD = 4;
 const clamp = (value: number) => Math.min(MAX_X, Math.max(0, value));
 
 type LanguageSwitchProps = {
-  className?: string;
   onSwitch?: () => void;
 };
 
@@ -30,7 +29,7 @@ type LanguageSwitchProps = {
  * release it snaps to the nearest language and applies it. Plain clicks and
  * keyboard use regular links.
  */
-export const LanguageSwitch = ({ className, onSwitch }: LanguageSwitchProps) => {
+export const LanguageSwitch = ({ onSwitch }: LanguageSwitchProps) => {
   const { locale, t } = useI18n();
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
@@ -130,8 +129,7 @@ export const LanguageSwitch = ({ className, onSwitch }: LanguageSwitchProps) => 
       className={cn(
         "relative inline-flex items-center gap-0.5 rounded-lg border border-gray-200/90 dark:border-gray-800/90 bg-gray-50/80 dark:bg-slate-900/60 p-0.5",
         "font-mono text-[0.65rem] uppercase tracking-[0.12em] select-none touch-pan-y",
-        pressed && "cursor-grabbing",
-        className
+        pressed && "cursor-grabbing"
       )}
     >
       <span

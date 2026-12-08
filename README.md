@@ -40,7 +40,7 @@ case are intentionally retained by the owner.
 | `scripts/`, `tests/e2e/` | Build integration, static release checks and profiling |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Current context, owner decisions and code map |
 | [Lumingo contract](docs/specs/2026-08-07-lumingo-portfolio-design.md) | Platform behavior and future publication |
-| [Performance notes](docs/audits/2026-09-05-performance-optimization.md) | Lab usage and historical measurements |
+| [Performance audit](docs/audits/audit-and-optimization-plan.md) | Current measurements, completed changes and remaining work |
 
 ## Local development
 
@@ -83,7 +83,10 @@ script can install Creative dependencies if they are missing; install them
 explicitly first when preparing a reproducible build.
 
 Business builds route-specific EN/RU metadata and `dist/sitemap.xml` from the
-public catalog. This is metadata prerendering, not full React SSR. Unknown and
+public catalog. The EN/RU home pages also ship their markup, rendered at build
+time from `src/entry-server.tsx`, and the client hydrates it. Project pages carry
+metadata only. State that depends on storage or media queries starts from the
+server value during hydration (`src/lib/hydration.ts`). Unknown and
 hidden routes return static 404s; the error page selects EN/RU from its URL and
 uses the saved theme. Localization of the static fallback requires JavaScript.
 
@@ -126,7 +129,7 @@ Business includes Vercel Speed Insights; actual telemetry configuration is check
 on the deployment. Production cross-app links default to the current origin.
 
 Hosting is configured for Vercel with `dist/` output and `vercel.json` routing,
-CSP and cache rules. Fonts, portraits and project images cache for one day;
+CSP and cache rules. Fonts, portraits, project media and bootstrap scripts cache for one day;
 hashed JS/CSS cache for one year, immutable. HTML has no long-lived override.
 Rename unversioned assets when an immediate refresh is needed.
 
@@ -139,7 +142,8 @@ handoff. Publishing is a separate owner-authorized action.
 ## Images and performance
 
 `npm run optimize:images` creates raster derivatives and writes public assets.
-Route preloads share responsive portrait sizes with React and select existing project covers.
+Home preloads share responsive portrait sizes with React. Public case routes preload
+the case JavaScript while gallery screenshots load as they approach the viewport.
 Profiling commands and measurement limits are in the
 [performance notes](docs/audits/2026-09-05-performance-optimization.md).
 

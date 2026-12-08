@@ -75,7 +75,7 @@ export const ThemeMenu = ({ direction = "down" }: { direction?: "up" | "down" })
       ? (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light")
       : nextMode;
     if (transition && nextTheme !== theme) {
-      transition.runWithTransition(() => setTheme(nextMode), { waitForMedia: true });
+      transition.runWithTransition(() => setTheme(nextMode), { waitForMedia: true, instantStyles: true });
     } else {
       setTheme(nextMode);
     }

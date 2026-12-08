@@ -2,8 +2,6 @@ import { defineConfig, loadEnv, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
 import path from "path";
-import { execSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
 import { publicProjectsCatalogByLocale } from "./src/data/projectCatalog";
 import { SITE_URL } from "./src/data/siteMetadata";
 import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } from "./src/i18n/locales";
@@ -38,32 +36,17 @@ const publicRoutes: PrerenderRoute[] = LOCALES.flatMap((locale): PrerenderRoute[
       title: messages[locale].seo.projectTitle(project.title),
       description: project.description,
       image: project.socialImage || project.coverImage || OG_IMAGE[locale],
+      // The promo opens the gallery: its player module and poster are the first paint.
+      preloadModules: [
+        "src/pages/ProjectDetail.tsx",
+        ...(project.promo ? ["src/components/project/PromoPlayer.tsx"] : []),
+      ],
+      themeImage: project.promo
+        ? { light: project.promo.light.poster, dark: project.promo.dark.poster }
+        : undefined,
     })
   ),
 ]);
-
-const getPackageVersion = () => {
-  try {
-    const raw = readFileSync(path.resolve(__dirname, "package.json"), "utf-8");
-    const parsed = JSON.parse(raw) as { version?: string };
-    return typeof parsed.version === "string" ? parsed.version : "0.0.0";
-  } catch {
-    return "0.0.0";
-  }
-};
-
-const getGitCommitSha = () => {
-  try {
-    return execSync("git rev-parse --short=7 HEAD", {
-      cwd: __dirname,
-      stdio: ["ignore", "pipe", "ignore"],
-    })
-      .toString()
-      .trim();
-  } catch {
-    return "unknown";
-  }
-};
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -74,12 +57,11 @@ export default defineConfig(({ mode }) => {
   const sourcemap = !isProd || env.VITE_SOURCEMAP === "true";
   const shouldAnalyze = process.env.ANALYZE === "true";
   const devPort = Number(env.VITE_DEV_PORT) || 5173;
-  const appVersion = getPackageVersion();
-  const gitCommitSha = getGitCommitSha();
   const routes = publicRoutes.map((route): PrerenderRoute => {
     if (route.path === "/" || route.path === localizePath("/", "ru")) {
       return {
         ...route,
+        renderApp: true,
         preloadImage: {
           src: `${base}avatar.webp`,
           type: "image/webp",
@@ -88,13 +70,14 @@ export default defineConfig(({ mode }) => {
         },
       };
     }
-    const avif = route.image.replace(/\.(png|webp|jpe?g)$/i, ".avif").replace(/^\//, "");
-    return {
-      ...route,
-      preloadImage: avif.endsWith(".avif") && existsSync(path.resolve(__dirname, "public", avif))
-        ? { src: `${base}${avif}`, type: "image/avif" }
-        : undefined,
-    };
+    if (route.themeImage) {
+      const withRouteBase = (url: string) => `${base}${url.replace(/^\//, "")}`;
+      return {
+        ...route,
+        themeImage: { light: withRouteBase(route.themeImage.light), dark: withRouteBase(route.themeImage.dark) },
+      };
+    }
+    return route;
   });
 
   return {
@@ -133,7 +116,11 @@ export default defineConfig(({ mode }) => {
           });
         },
       },
-      prerenderRoutes({ siteUrl: SITE_URL, routes }),
+      prerenderRoutes({
+        siteUrl: SITE_URL,
+        routes,
+        app: { entry: "src/entry-server.tsx", plugins: [react()] },
+      }),
       ...(shouldAnalyze
         ? [
             visualizer({
@@ -146,10 +133,6 @@ export default defineConfig(({ mode }) => {
           ]
         : []),
     ],
-    define: {
-      __APP_VERSION__: JSON.stringify(appVersion),
-      __GIT_COMMIT_SHA__: JSON.stringify(gitCommitSha),
-    },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),
