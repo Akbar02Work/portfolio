@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Voice Notes — Privacy Policy</title>
+<meta name="description" content="How AI Voice Notes handles recordings, transcripts and subscription data.">
+<link rel="stylesheet" href="/legal/legal.css">
+<link rel="alternate" hreflang="ru" href="/legal/voicenotes/privacy-ru.html">
+</head>
+<body>
+<main>
+<a class="lang" href="/legal/voicenotes/privacy-ru.html" lang="ru">Русский</a>
+<h1>AI Voice Notes — Privacy Policy</h1>
+<p class="meta">Effective December 9, 2026</p>
+
+<p>AI Voice Notes (the “app”) is developed by Akbar Azizov, an individual developer based in Uzbekistan (“I”, “we”). This policy explains what data the app and its Cloud AI service handle, why, and what control you have. Contact: <a href="mailto:Akbar02work@gmail.com">Akbar02work@gmail.com</a>.</p>
+
+<div class="summary">
+<h2>In short</h2>
+<ul>
+<li>There is no sign-in, no analytics, no advertising and no tracking.</li>
+<li>In the free on-device mode your recordings, transcripts and summaries never leave your phone.</li>
+<li>In Cloud AI mode a recording is sent for processing, the audio is deleted right after processing, and the resulting text is erased from the server within 24 hours.</li>
+<li>Payments are handled by Google Play. We never see your card details, name or email.</li>
+</ul>
+</div>
+
+<h2>1. On-device mode (free)</h2>
+<p>With your permission the app records audio from the microphone and stores it in the app’s private storage on your device. Speech recognition, titles and summaries are produced by models that run on your device. Your recordings, transcripts and summaries are not sent to us or anyone else.</p>
+<p>To work offline the app downloads speech and summary models from Hugging Face (huggingface.co). Like any download, this request reveals your IP address and basic device information to Hugging Face, under its own privacy policy. No recordings or notes are included.</p>
+
+<h2>2. Cloud AI mode (Premium subscription)</h2>
+<p>When you turn on Cloud AI, each recording you process is sent over an encrypted (HTTPS) connection to our server together with an optional language hint and your Google Play purchase token, which proves an active subscription.</p>
+<ul>
+<li><strong>Audio</strong> is written to a temporary file only for the time needed to process it and is deleted as soon as processing ends, whether it succeeds or fails.</li>
+<li><strong>Transcript, title and summary</strong> are returned to the app. The server keeps a copy for up to 24 hours so that a request repeated after a network failure gets the same result without being charged twice; after that the text is erased.</li>
+<li><strong>AI providers.</strong> To produce the result, the audio or transcript is processed by one or more of these providers, depending on availability: ElevenLabs, Google (Gemini API), Groq, Mistral AI, OpenAI and Deepgram. They act as our processors and handle the data under their API terms to return the result. We do not use your content to train models, for advertising, or for any other purpose.</li>
+</ul>
+
+<h2>3. Subscription data</h2>
+<p>Google Play processes payments under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. To provide Cloud AI our server stores:</p>
+<ul>
+<li>a one-way hash of your purchase token and identifiers Google Play assigns to the subscription;</li>
+<li>plan, billing period, subscription status and dates, and whether a free trial is active;</li>
+<li>minutes used and a log of processing requests (duration, time and result status, without any audio or text);</li>
+<li>subscription status notifications sent by Google Play.</li>
+</ul>
+<p>This data is not linked to your name, email or Google account. It is kept while it is needed to provide the service and to handle billing questions, and you can ask us to delete it at any time.</p>
+
+<h2>4. Technical logs</h2>
+<p>Our server keeps short-lived technical logs (IP address, time of request, errors) to keep the service secure and fix problems. Logs never contain recordings, transcripts or summaries.</p>
+
+<h2>5. Permissions</h2>
+<ul>
+<li><strong>Microphone</strong> — to record voice notes. Recording only happens when you start it.</li>
+<li><strong>Notifications</strong> — to show progress of model downloads and note processing.</li>
+<li><strong>Internet</strong> — to download models and, in Cloud AI mode, to process notes and check your subscription.</li>
+</ul>
+
+<h2>6. Device backups</h2>
+<p>If Android backup is turned on, the text of your notes and your app settings may be included in your device backup to your own Google account. Audio recordings, downloaded models and the Cloud AI session are excluded from backups.</p>
+
+<h2>7. Your choices and rights</h2>
+<ul>
+<li>Delete notes in the app (deleted notes go to the trash and can be removed permanently). Uninstalling the app removes all data stored on the device.</li>
+<li>Switch between on-device and Cloud AI processing at any time in Settings.</li>
+<li>Cancel your subscription at any time in Google Play.</li>
+<li>Ask us to access or delete the data our server holds about your subscription by emailing <a href="mailto:Akbar02work@gmail.com">Akbar02work@gmail.com</a>. Include your Google Play order number (it starts with “GPA.”) so we can find the record. We reply within 30 days.</li>
+</ul>
+<p>Depending on where you live, you may have further rights under local data protection law, and you may complain to your data protection authority.</p>
+
+<h2>8. Data transfers</h2>
+<p>Our server and the AI providers listed above may process data outside your country. We only send the data needed to process your note, over encrypted connections.</p>
+
+<h2>9. Children</h2>
+<p>The app is not directed at children under 13, and we do not knowingly collect data from them.</p>
+
+<h2>10. Security</h2>
+<p>Data on the device stays in the app’s private storage. Data in transit is encrypted with HTTPS. Server credentials and provider keys are never shipped in the app.</p>
+
+<h2>11. Changes</h2>
+<p>If this policy changes, we will update the date above. For significant changes we will also let you know in the app.</p>
+
+<h2>12. Contact</h2>
+<p>Akbar Azizov, Uzbekistan — <a href="mailto:Akbar02work@gmail.com">Akbar02work@gmail.com</a></p>
+
+<footer>See also the <a href="/legal/voicenotes/terms.html">Terms of Use</a>.</footer>
+</main>
+</body>
+</html>
