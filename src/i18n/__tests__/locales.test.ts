@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localeFromPath, localizePath, stripLocale } from "../locales";
+import { localeFromPath, localizePath, preferredLocale, stripLocale } from "../locales";
 
 describe("locale paths", () => {
   it("detects locale prefixes without matching unrelated paths", () => {
@@ -20,5 +20,21 @@ describe("locale paths", () => {
     expect(localizePath("/ru/projects/voicenotes", "en")).toBe("/projects/voicenotes");
     expect(localizePath("/ru/projects/voicenotes", "ru")).toBe("/ru/projects/voicenotes");
     expect(localizePath("https://example.com", "ru")).toBe("https://example.com");
+  });
+
+  it("prefers an explicit choice, then a Russian browser, then English", () => {
+    expect(preferredLocale("en", ["ru-RU"])).toBe("en");
+    expect(preferredLocale("ru", ["en-US"])).toBe("ru");
+    expect(preferredLocale("", ["ru-RU", "en"])).toBe("ru");
+    expect(preferredLocale("", ["RU"])).toBe("ru");
+    expect(preferredLocale("", ["en-US", "ru"])).toBe("en");
+    expect(preferredLocale("", ["run"])).toBe("en");
+    expect(preferredLocale("", ["kk-KZ"])).toBe("ru");
+    expect(preferredLocale("", ["uz-Latn-UZ"])).toBe("ru");
+    expect(preferredLocale("", ["be"])).toBe("ru");
+    expect(preferredLocale("", ["hy-AM", "en"])).toBe("ru");
+    expect(preferredLocale("", ["uk-UA"])).toBe("en");
+    expect(preferredLocale("en", ["kk-KZ"])).toBe("en");
+    expect(preferredLocale("de", [])).toBe("en");
   });
 });

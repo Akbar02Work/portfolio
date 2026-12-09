@@ -50,29 +50,40 @@ test("persists theme across reload", async ({ page }) => {
   await expect(page.locator("html")).toHaveClass(/dark/);
 });
 
-test("language switch keeps the page, remembers the choice and never auto-detects", async ({ browser }) => {
+test("a Russian browser opens Russian until English is chosen in the switch", async ({ browser }) => {
   const context = await browser.newContext({ locale: "ru-RU" });
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Browser language alone does not redirect.
+  // Browser language picks Russian on the first page, keeping path and query.
+  await page.goto("/projects/voicenotes?platform=android");
+  await expect(page).toHaveURL(/\/ru\/projects\/voicenotes\?platform=android$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.getByRole("heading", { level: 2, name: ru.project.overview })).toBeVisible();
+
+  // An explicit choice of English sticks on later visits.
+  await page.getByRole("group", { name: ru.nav.language }).getByRole("link", { name: "English" }).click();
+  await expect(page).toHaveURL(/\/projects\/voicenotes\?platform=android$/);
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await context.close();
+});
+
+test("language switch keeps the page and remembers the choice", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // An English browser stays on English URLs.
   await page.goto("/projects/voicenotes?platform=android");
   await expect(page).toHaveURL(/\/projects\/voicenotes\?platform=android$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
   await page.getByRole("group", { name: "Language" }).getByRole("link", { name: "Русский" }).click();
   await expect(page).toHaveURL(/\/ru\/projects\/voicenotes\?platform=android$/);
-  await expect(page.getByRole("heading", { level: 2, name: ru.project.overview })).toBeVisible();
 
   // The explicit choice is honoured on the next visit to an English URL.
   await page.goto("/");
   await expect(page).toHaveURL(/\/ru$/);
-
-  await page.getByRole("group", { name: ru.nav.language }).getByRole("link", { name: "English" }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/$/);
-  await context.close();
 });
 
 test("hero contact dialog opens, reveals and copies the phone, and returns focus", async ({ page, context }) => {
