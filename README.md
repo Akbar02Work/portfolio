@@ -38,7 +38,7 @@ case are intentionally retained by the owner.
 | `public/creative/` | Generated Creative embed included in the root build |
 | `public/old/` | Intentional public archive, excluded from indexing |
 | `scripts/`, `tests/e2e/` | Build integration, static release checks and profiling |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | Current context, owner decisions and code map |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | Owner decisions on content and interaction |
 | [Lumingo contract](docs/specs/2026-08-07-lumingo-portfolio-design.md) | Platform behavior and future publication |
 | [Performance audit](docs/audits/audit-and-optimization-plan.md) | Current measurements, completed changes and remaining work |
 
@@ -145,7 +145,7 @@ handoff. Publishing is a separate owner-authorized action.
 Home preloads share responsive portrait sizes with React. Public case routes preload
 the case JavaScript while gallery screenshots load as they approach the viewport.
 Profiling commands and measurement limits are in the
-[performance notes](docs/audits/2026-09-05-performance-optimization.md).
+[performance audit](docs/audits/audit-and-optimization-plan.md#локальные-замеры).
 
 ## Ownership and license
 
