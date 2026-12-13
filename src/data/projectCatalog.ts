@@ -132,8 +132,8 @@ const vnCaptions = [
 const voiceNotesGallery = (captions: string[], locale: Locale) => {
   const directory = locale === "ru" ? "/projects/voicenotes/ru" : "/projects/voicenotes";
   return captions.map((caption, i) => ({
-    imageUrl: `${directory}/screen-0${i + 1}-light.webp`,
-    darkImageUrl: `${directory}/screen-0${i + 1}-dark.webp`,
+    imageUrl: `${directory}/screen-0${i + 1}-light.webp?v=10b`,
+    darkImageUrl: `${directory}/screen-0${i + 1}-dark.webp?v=10b`,
     caption,
   }));
 };
@@ -169,14 +169,14 @@ const projectDefinitions = [
     },
     promo: {
       alt: "AI cleans it up — a spoken grocery list above a tangled voice waveform",
-      captions: "/projects/voicenotes/promo-v3-en.vtt",
+      captions: "/projects/voicenotes/promo-v3-en.vtt?v=10b",
       light: {
-        video: "/projects/voicenotes/promo-v3-light-9x19.mp4",
-        poster: "/projects/voicenotes/promo-v3-light-9x19-poster.webp",
+        video: "/projects/voicenotes/promo-v3-light-9x19.mp4?v=10b",
+        poster: "/projects/voicenotes/promo-v3-light-9x19-poster.webp?v=10b",
       },
       dark: {
-        video: "/projects/voicenotes/promo-v3-dark-9x19.mp4",
-        poster: "/projects/voicenotes/promo-v3-dark-9x19-poster.webp",
+        video: "/projects/voicenotes/promo-v3-dark-9x19.mp4?v=10b",
+        poster: "/projects/voicenotes/promo-v3-dark-9x19-poster.webp?v=10b",
       },
     },
     socialImage: "/projects/voicenotes/promo-v3-social.png",

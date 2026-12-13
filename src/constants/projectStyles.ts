@@ -6,7 +6,6 @@ export type ProjectStyle = {
   icon: LucideIcon;
 };
 
-/* Project identity stays inside media; portfolio chrome uses one shared accent. */
 export const fallbackProjectStyle: ProjectStyle = {
   gradient: "bg-gradient-to-br from-neutral-200 to-neutral-300 dark:from-neutral-800 dark:to-neutral-900",
   icon: Mic,

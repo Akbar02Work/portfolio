@@ -73,7 +73,7 @@ const ProjectDetail = () => {
         noIndex={projectIndex < 0}
       />
 
-      <div data-project-detail>
+      <div data-project-detail data-project={projectData?.slug}>
         {projectData && projectView ? (
           <>
             <ProjectHeader

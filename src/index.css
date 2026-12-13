@@ -116,6 +116,15 @@
 /* MONO/VOLT Design System for Android Developer Portfolio */
 
 @layer base {
+  [data-project="voicenotes"] {
+    --volt-ink: 340.4 63.5% 47.25%; /* #C52C5E */
+    --volt: 343.8 100% 84.7%; /* #FFB1C6 */
+  }
+
+  .dark [data-project="voicenotes"] {
+    --volt-ink: var(--volt);
+  }
+
   :root {
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);

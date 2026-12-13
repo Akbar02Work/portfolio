@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1024"
+     height="1024"
+     viewBox="0 0 72 72"
+     role="img"
+     aria-labelledby="title description">
+  <title id="title">AI Voice Notes app icon</title>
+  <desc id="description">A cream microphone, sparkle, and two lines of text on a raspberry background.</desc>
+  <rect width="72" height="72" fill="#C52C5E"/>
+
+  <g fill="#FEF7E8">
+    <path d="M21.75 11.5a5.75 5.75 0 0 1 5.75 5.75v9a5.75 5.75 0 0 1-11.5 0v-9a5.75 5.75 0 0 1 5.75-5.75z"/>
+    <path d="M48 11.75C49.75 20.5 53 24 61.5 26C53 28 49.75 31.5 48 39.75C46.25 31.5 43 28 34.5 26C43 24 46.25 20.5 48 11.75z"/>
+  </g>
+  <g fill="none" stroke="#FEF7E8" stroke-linecap="round">
+    <path d="M12.5 24v2.5a9.25 9.25 0 0 0 18.5 0V24M21.75 35.75V39" stroke-width="3.25"/>
+    <path d="M13.75 46.5H58.25M13.75 56.75H43" stroke-width="6.5"/>
+  </g>
+</svg>

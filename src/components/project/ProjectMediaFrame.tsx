@@ -16,8 +16,8 @@ interface ProjectMediaFrameProps {
   browserChrome?: boolean;
 }
 
-const toSourceBase = (path: string) =>
-  withBase(path).replace(/\.(png|jpe?g|webp|avif)$/i, "");
+const sourceFor = (path: string, format: "avif" | "webp") =>
+  withBase(path).replace(/\.(png|jpe?g|webp|avif)(?=[?#]|$)/i, `.${format}`);
 
 const Screenshot = ({
   image,
@@ -42,11 +42,10 @@ const Screenshot = ({
     );
   }
 
-  const sourceBase = toSourceBase(image);
   return (
     <picture>
-      {!useOriginal && <source srcSet={`${sourceBase}.avif`} type="image/avif" />}
-      {!useOriginal && <source srcSet={`${sourceBase}.webp`} type="image/webp" />}
+      {!useOriginal && <source srcSet={sourceFor(image, "avif")} type="image/avif" />}
+      {!useOriginal && <source srcSet={sourceFor(image, "webp")} type="image/webp" />}
       <img
         loading="lazy"
         ref={priority ? eagerPictureRef : undefined}

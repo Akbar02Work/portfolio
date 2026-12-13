@@ -1,3 +1,4 @@
+import { withBase } from "@/lib/urls";
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
@@ -36,7 +37,7 @@ const EditorialCard = ({ project, index, reversed = false, style }: EditorialCar
     ));
 
     return (
-        <article className={`group/card flex min-h-0 flex-col justify-center border-b border-neutral-200 dark:border-neutral-800 py-12 first:pt-6 last:pb-10 md:py-20 md:first:pt-10 md:last:pb-12 last:border-b-0 ${isSinglePhone ? "" : "md:min-h-[72svh]"}`}>
+        <article data-project={project.slug} className={`group/card flex min-h-0 flex-col justify-center border-b border-neutral-200 dark:border-neutral-800 py-12 first:pt-6 last:pb-10 md:py-20 md:first:pt-10 md:last:pb-12 last:border-b-0 ${isSinglePhone ? "" : "md:min-h-[72svh]"}`}>
             <div className={`grid md:grid-cols-12 gap-12 md:gap-16 ${isSinglePhone ? "items-start" : "items-center"}`}>
                 {/* Text block */}
                 <div className={`flex flex-col gap-6 md:gap-7 md:col-span-6 ${reversed ? "md:order-2" : ""}`}>
@@ -50,8 +51,11 @@ const EditorialCard = ({ project, index, reversed = false, style }: EditorialCar
                         {comingSoon ? project.title : (
                         <ViewTransitionLink
                             to={href}
-                            className="inline-flex items-baseline gap-2 transition-colors hover:text-volt-ink group-hover/card:text-volt-ink dark:hover:text-volt dark:group-hover/card:text-volt"
+                            className="inline-flex items-center gap-2 transition-colors hover:text-volt-ink group-hover/card:text-volt-ink dark:hover:text-volt dark:group-hover/card:text-volt"
                         >
+                            {project.slug === "voicenotes" && (
+                              <span aria-hidden="true" className="size-[1.05em] shrink-0 rounded-full bg-cover" style={{ backgroundImage: `url(${withBase("/projects/voicenotes/icon.svg")})` }} />
+                            )}
                             {project.title}
                             <ArrowUpRight
                                 className="relative top-[0.08em] h-[0.7em] w-[0.7em] shrink-0 opacity-0 -translate-x-1 translate-y-1 transition-all duration-300 group-hover/card:opacity-100 group-hover/card:translate-x-0 group-hover/card:translate-y-0"
