@@ -25,8 +25,9 @@ A case header shows GitHub (or Website) as a button; AI Voice Notes'
 `links.googlePlay: null` adds a grey, inactive Google Play button beside it. Set the
 listing URL to turn it into a link.
 The catalog controls public routes, cards, navigation, sitemap and Creative
-visibility. Both EN/RU CV files are available; their links to the hidden Lumingo
-case are intentionally retained by the owner.
+visibility. The production build includes only public cards and published case
+data. Draft media under `public/projects/<slug>/` stays out of `dist/`.
+Both EN/RU CV files retain links to the hidden Lumingo case at the owner's request.
 
 ## Repository map
 
@@ -57,6 +58,9 @@ The pair supervisor runs Business at `http://127.0.0.1:5173/` and Creative at
 `https://127.0.0.1:5174/` (local HTTPS). It uses POSIX process groups and is intended
 for Linux/macOS. Occupied ports cause startup to fail without stopping their owner.
 `npm run dev:pair:stop` stops only this checkout's supervisor and children.
+
+Both servers listen on 127.0.0.1 by default. To test from another device on a
+trusted network, run `VITE_DEV_HOST=0.0.0.0 npm run dev:pair`.
 
 For Business alone use `npm run dev`; for Creative alone use
 `npm --prefix creative run dev`. Three quick logo clicks on the Business home

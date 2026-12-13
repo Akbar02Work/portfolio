@@ -1,22 +1,16 @@
-import { getBusinessUrl } from "./siteConfig";
-
-const businessUrl = getBusinessUrl();
-
 const PROJECT_CATALOG = [
   {
     id: "lumingo",
-    index: "01",
     name: "Lumingo",
     glyph: "LU",
     year: "2026",
     role: "Founder · Product Engineer",
     desc: "An adaptive language-learning product built across a live web beta and a native Android client — with iOS in development.",
     tags: ["Product", "Android", "Next.js", "Convex", "AI"],
-    href: `${businessUrl}projects/lumingo`,
+    href: "projects/lumingo",
   },
   {
     id: "voicenotes",
-    index: "02",
     name: "AI Voice Notes",
     glyph: "AI",
     year: "2026",
@@ -27,7 +21,6 @@ const PROJECT_CATALOG = [
   },
   {
     id: "signal",
-    index: "03",
     name: "This Lab",
     glyph: "110",
     year: "2026",
@@ -38,17 +31,12 @@ const PROJECT_CATALOG = [
   },
 ] as const;
 
-export const PROJECTS = PROJECT_CATALOG.filter((project) =>
-  project.id === "signal" || __PUBLIC_PROJECT_SLUGS__.includes(project.id)
-).sort((left, right) => {
-  const order = (id: string) => id === "signal" ? __PUBLIC_PROJECT_SLUGS__.length : __PUBLIC_PROJECT_SLUGS__.indexOf(id);
-  return order(left.id) - order(right.id);
-}).map(
-  (project, index) => ({
-    ...project,
-    index: String(index + 1).padStart(2, "0"),
-  })
-);
+/** Build only the cards allowed by the Business catalog, in its public order. */
+export const publicCards = (slugs: string[]) =>
+  [...slugs, "signal"].flatMap((slug) => {
+    const card = PROJECT_CATALOG.find(({ id }) => id === slug);
+    return card ? [card] : [];
+  }).map((card, index) => ({ ...card, index: String(index + 1).padStart(2, "0") }));
 
 export const STACK = [
   "Kotlin",

@@ -39,10 +39,11 @@ See the [root build and checks](../README.md#build-and-embed) for the full pipel
 
 ## Data and configuration
 
-`creative/vite.config.ts` injects public project slugs/order from the Business
-catalog at build time. `src/siteData.ts` owns Creative presentation and local cards
-such as This Lab. New public cases need both a catalog entry and Creative copy;
-changing publication requires rebuilding the embed. Lumingo is currently hidden.
+`creative/vite.config.ts` injects only the Creative cards selected by the Business
+catalog at build time, in publication order. `src/siteData.ts` owns Creative
+presentation and local cards such as This Lab. New public cases need both a
+catalog entry and Creative copy. Rebuild the embed when publication changes.
+Lumingo is currently hidden.
 
 `VITE_BUSINESS_URL` overrides the return destination; `VITE_BASE_URL` controls the
 asset base. Their defaults and deployment limits are in the

@@ -132,25 +132,27 @@ void main() {
   col += ember * glow * 0.12;
   col += signal * exp(-length(p) * 1.4) * 0.05;
 
-  // Fluid ink / smoke trail (strongest on intro + manifesto via u_fade)
-  vec4 trail = texture2D(u_trail, uv);
-  float smoke = trail.a;
-  // Soft warp so residual ink looks watery
-  vec2 wobble = vec2(
-    noise(uv * 6.0 + t) - 0.5,
-    noise(uv * 6.0 - t + 2.3) - 0.5
-  ) * 0.004;
-  vec4 trail2 = texture2D(u_trail, uv + wobble);
-  smoke = max(smoke, trail2.a * 0.85);
+  if (u_fade > 0.0) {
+    // Fluid ink / smoke trail (strongest on intro + manifesto via u_fade)
+    vec4 trail = texture2D(u_trail, uv);
+    float smoke = trail.a;
+    // Soft warp so residual ink looks watery
+    vec2 wobble = vec2(
+      noise(uv * 6.0 + t) - 0.5,
+      noise(uv * 6.0 - t + 2.3) - 0.5
+    ) * 0.004;
+    vec4 trail2 = texture2D(u_trail, uv + wobble);
+    smoke = max(smoke, trail2.a * 0.85);
 
-  vec3 trailCol = mix(ember, signal, clamp(trail.g / max(trail.r + 0.001, 0.001), 0.0, 1.0));
-  trailCol = mix(trailCol, trail.rgb, 0.65);
+    vec3 trailCol = mix(ember, signal, clamp(trail.g / max(trail.r + 0.001, 0.001), 0.0, 1.0));
+    trailCol = mix(trailCol, trail.rgb, 0.65);
 
-  float veil = smoothstep(0.02, 0.55, smoke) * u_fade;
-  col = mix(col, col + trailCol * 0.55, veil * 0.85);
-  col += trailCol * smoke * smoke * 0.35 * u_fade;
-  // Thin bright core like wet ink catching light
-  col += signal * smoothstep(0.35, 0.9, smoke) * 0.22 * u_fade;
+    float veil = smoothstep(0.02, 0.55, smoke) * u_fade;
+    col = mix(col, col + trailCol * 0.55, veil * 0.85);
+    col += trailCol * smoke * smoke * 0.35 * u_fade;
+    // Thin bright core like wet ink catching light
+    col += signal * smoothstep(0.35, 0.9, smoke) * 0.22 * u_fade;
+  }
 
   float vig = smoothstep(1.25, 0.2, length(uv - 0.5));
   col *= vig;

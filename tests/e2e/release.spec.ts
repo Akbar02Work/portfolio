@@ -1,5 +1,6 @@
+import { glob, readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { publicProjectsCatalog } from "../../src/data/projectCatalog";
+import { projectsCatalog, publicProjectsCatalog } from "../../src/data/projectCatalog";
 import { SITE_URL } from "../../src/data/siteMetadata";
 import { messages } from "../../src/i18n/messages";
 
@@ -63,6 +64,7 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
     "/missing",
     "/ru/missing",
     "/projects/lumingo",
+    "/projects/lumingo/android-01.svg",
     "/ru/projects/lumingo",
     "/projects/nonexistent-project-xyz",
     "/assets/missing.js",
@@ -91,5 +93,16 @@ test("serves the CV in the language of each home page", async ({ page, request }
     const response = await request.get(href!);
     expect(response.status(), href!).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/pdf");
+  }
+});
+
+test("built scripts omit unpublished case links and content", async () => {
+  const drafts = projectsCatalog.filter(({ published }) => !published);
+  for await (const file of glob("dist/{assets,creative/assets}/*.js")) {
+    const source = await readFile(file, "utf8");
+    for (const draft of drafts) {
+      expect(source.includes(`projects/${draft.slug}`), file).toBe(false);
+      expect(source.includes(draft.overview), file).toBe(false);
+    }
   }
 });

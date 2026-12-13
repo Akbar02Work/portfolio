@@ -3,12 +3,12 @@ import { AnimatedSection } from "@/components/AnimatedSection";
 import EditorialCard from "@/components/project/EditorialCard";
 import { ANIMATION_DELAYS } from "@/constants/animation.constants";
 import { fallbackProjectStyle, projectStylesBySlug } from "@/constants/projectStyles";
-import type { ProjectSummary } from "@/data/projectsSummary";
+import type { ComingSoonCard, ProjectSummary } from "@/data/projectsSummary";
 
 type ProjectsProps = {
     projects: ProjectSummary[];
     /** Unreleased projects listed after the published ones, without links. */
-    comingSoon?: ProjectSummary[];
+    comingSoon?: ComingSoonCard[];
 };
 
 export const Projects = ({ projects, comingSoon = [] }: ProjectsProps) => {
@@ -26,7 +26,7 @@ export const Projects = ({ projects, comingSoon = [] }: ProjectsProps) => {
 
                     {/* Numbered editorial list */}
                     <div>
-                        {projects.map((project, index) => (
+                        {[...projects, ...comingSoon].map((project, index) => (
                             <EditorialCard
                                 key={project.id}
                                 project={project}
@@ -35,19 +35,6 @@ export const Projects = ({ projects, comingSoon = [] }: ProjectsProps) => {
                                 style={projectStylesBySlug[project.slug] ?? fallbackProjectStyle}
                             />
                         ))}
-                        {comingSoon.map((project, offset) => {
-                            const index = projects.length + offset;
-                            return (
-                                <EditorialCard
-                                    key={project.id}
-                                    project={project}
-                                    index={index}
-                                    reversed={index % 2 === 1}
-                                    style={projectStylesBySlug[project.slug] ?? fallbackProjectStyle}
-                                    comingSoon
-                                />
-                            );
-                        })}
                     </div>
                 </div>
             </section>

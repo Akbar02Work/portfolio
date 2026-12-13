@@ -117,11 +117,15 @@ export const LanguageSwitch = ({ onSwitch }: LanguageSwitchProps) => {
       aria-label={t.nav.language}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
+      onPointerLeave={(event) => {
+        // A press that leaves before drag capture won't receive pointerup here.
+        if (!gestureRef.current?.dragging) endGesture(event, true);
+      }}
       onPointerUp={(event) => endGesture(event, false)}
       onPointerCancel={(event) => endGesture(event, true)}
       onLostPointerCapture={(event) => endGesture(event, true)}
       onClickCapture={(event) => {
-        if (!suppressClickRef.current) return;
+        if (!suppressClickRef.current || event.detail === 0) return;
         suppressClickRef.current = false;
         event.preventDefault();
         event.stopPropagation();

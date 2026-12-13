@@ -10,7 +10,7 @@
       ]
     },
     {
-      "source": "/avatar(.*)\\.(png|webp)",
+      "source": "/(avatar.*|creative/avatar.*)\\.(png|webp|avif)",
       "headers": [
         {
           "key": "Cache-Control",

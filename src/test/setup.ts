@@ -5,41 +5,18 @@ import "@testing-library/jest-dom/vitest";
 HTMLMediaElement.prototype.pause = vi.fn();
 HTMLMediaElement.prototype.load = vi.fn();
 
-// Mock HTMLCanvasElement (Restored from original)
-Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
-    value: vi.fn(() => ({
-        beginPath: vi.fn(),
-        moveTo: vi.fn(),
-        arcTo: vi.fn(),
-        closePath: vi.fn(),
-        fill: vi.fn(),
-        clearRect: vi.fn(),
-        fillText: vi.fn(),
-        font: "",
-        textAlign: "center",
-        textBaseline: "middle",
-        fillStyle: "#000",
-    })),
-});
-
-Object.defineProperty(HTMLCanvasElement.prototype, "toDataURL", {
-    value: vi.fn(() => "data:image/png;base64,"),
-});
-
-// Mock IntersectionObserver
-const observe = vi.fn();
-const unobserve = vi.fn();
-const disconnect = vi.fn();
-
-window.IntersectionObserver = vi.fn(() => ({
-    observe,
-    unobserve,
-    disconnect,
-    takeRecords: vi.fn(),
-    root: null,
-    rootMargin: "",
-    thresholds: [],
-})) as unknown as typeof IntersectionObserver;
+// Observer APIs aren't available in jsdom.
+class ObserverStub {
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+    takeRecords = () => [];
+    root = null;
+    rootMargin = "";
+    thresholds = [];
+}
+window.IntersectionObserver = ObserverStub;
+window.ResizeObserver = ObserverStub;
 
 // Mock window.matchMedia
 Object.defineProperty(window, "matchMedia", {
@@ -55,13 +32,6 @@ Object.defineProperty(window, "matchMedia", {
         dispatchEvent: vi.fn(),
     })),
 });
-
-// Mock ResizeObserver
-window.ResizeObserver = vi.fn().mockImplementation(() => ({
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn(),
-}));
 
 // Mock window.scrollTo
 window.scrollTo = vi.fn();

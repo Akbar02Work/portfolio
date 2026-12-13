@@ -46,7 +46,7 @@ const HeroText = () => {
                     Akbar
                     <NameStroke />
                 </span>
-                <span className="text-display-role block mt-5 md:mt-6 text-neutral-400 dark:text-neutral-500">
+                <span className="text-display-role block mt-5 md:mt-6 text-neutral-500 dark:text-neutral-400">
                     <LocalizedText>{copy => <>
                         {copy.hero.roleLine1}
                         <br />

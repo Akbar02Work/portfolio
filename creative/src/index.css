@@ -387,8 +387,14 @@ img {
   text-align: center;
 }
 
-.nav__brand em.is-off {
-  opacity: 0;
+@media (prefers-reduced-motion: no-preference) {
+  .nav__brand em {
+    animation: brand-blink 1.06s steps(1) infinite;
+  }
+}
+
+@keyframes brand-blink {
+  50% { opacity: 0; }
 }
 
 .nav__link {

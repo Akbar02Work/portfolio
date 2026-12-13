@@ -1,4 +1,4 @@
-import { messages } from "../i18n/messages";
+import { messages } from "../i18n/messages.ts";
 
 export const SITE_URL = "https://www.akbar02work.com";
 export const HOME_TITLE = messages.en.seo.homeTitle;

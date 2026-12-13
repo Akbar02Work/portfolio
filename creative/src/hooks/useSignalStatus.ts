@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "./useReducedMotion";
 
 export function useTashkentClock() {
   const [text, setText] = useState("");
@@ -21,17 +20,4 @@ export function useTashkentClock() {
   }, []);
 
   return text;
-}
-
-export function useBlink(ms = 530) {
-  const [on, setOn] = useState(true);
-  const reduced = useReducedMotion();
-
-  useEffect(() => {
-    if (reduced) return;
-    const id = window.setInterval(() => setOn((value) => !value), ms);
-    return () => window.clearInterval(id);
-  }, [ms, reduced]);
-
-  return reduced || on;
 }

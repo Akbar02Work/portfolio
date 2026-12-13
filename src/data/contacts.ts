@@ -1,4 +1,9 @@
+import { isAllowedExternalUrl } from "@/lib/externalLinks";
+import { sanitizeUrl } from "@/lib/urlSanitizer";
+
 export const CONTACT_EMAIL = "Akbar02work@gmail.com";
+
+export const EMAIL_HREF = `mailto:${CONTACT_EMAIL.toLowerCase()}`;
 
 export type ContactLink = {
   id: "telegram" | "linkedin" | "github";
@@ -8,11 +13,16 @@ export type ContactLink = {
 };
 
 // Order matters: Telegram first — the fastest channel for CIS recruiters.
-export const contactLinks: ContactLink[] = [
+const links: ContactLink[] = [
   { id: "telegram", label: "Telegram", handle: "@Akbar02Work", href: "https://t.me/Akbar02Work" },
   { id: "linkedin", label: "LinkedIn", handle: "in/akbar02work", href: "https://www.linkedin.com/in/akbar02work" },
   { id: "github", label: "GitHub", handle: "Akbar02Work", href: "https://github.com/Akbar02Work" },
 ];
+
+export const contactLinks = links.flatMap((link) => {
+  const href = sanitizeUrl(link.href);
+  return href && isAllowedExternalUrl(href) ? [{ ...link, href }] : [];
+});
 
 // Footer pills keep their historical order.
 export const footerLinkOrder: ContactLink["id"][] = ["github", "telegram", "linkedin"];

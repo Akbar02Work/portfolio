@@ -94,7 +94,8 @@ export function Preloader({ onReady, onReveal, onExitComplete }: Props) {
 
     tl.to(obj, {
       v: 100,
-      duration: 0.9,
+      // Direct visits already spent time loading modules. Keep the full requested replay.
+      duration: replayIntroRef.current ? 0.9 : Math.max(0.35, 0.9 - performance.now() / 1000),
       ease: "power2.inOut",
       onUpdate: () => {
         updateCount(obj.v);

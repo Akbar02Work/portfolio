@@ -1,17 +1,12 @@
 import type { Locale } from "@/i18n/locales";
 import {
-  projectsCatalog,
   projectsCatalogByLocale,
-  publicProjectsCatalog,
-  publicProjectsCatalogByLocale,
-} from "./projectCatalog";
-import type {
-  ProjectFeatureCopy,
-  ProjectMediaType,
-  ProjectMetric,
-  ProjectPlatform,
-  ProjectPlatformId,
-  ProjectPromo,
+  type ProjectFeatureCopy,
+  type ProjectMediaType,
+  type ProjectMetric,
+  type ProjectPlatform,
+  type ProjectPlatformId,
+  type ProjectPromo,
 } from "./projectCatalog";
 
 const toWebpPath = (imagePath: string): string =>
@@ -44,6 +39,7 @@ export interface ProjectPlatformView extends ProjectPlatform {
 }
 
 export interface Project {
+  published: boolean;
   id: number;
   title: string;
   slug: string;
@@ -77,7 +73,8 @@ export interface Project {
 const toFeature = (feature: ProjectFeatureCopy): ProjectFeature =>
   typeof feature === "string" ? { title: feature } : feature;
 
-const toProject = (project: (typeof projectsCatalog)[number]): Project => ({
+const toProject = (project: (typeof projectsCatalogByLocale.en)[number]): Project => ({
+  published: project.published,
   id: project.id,
   title: project.title,
   slug: project.slug,
@@ -124,18 +121,16 @@ const toProject = (project: (typeof projectsCatalog)[number]): Project => ({
   engineeringNote: project.engineeringNote,
 });
 
-export const allProjects: Project[] = projectsCatalog.map(toProject);
-
-export const projects: Project[] = publicProjectsCatalog.map(toProject);
+const toProjects = (locale: Locale) => projectsCatalogByLocale[locale].map(toProject);
 
 export const allProjectsByLocale: Record<Locale, Project[]> = {
-  en: allProjects,
-  ru: projectsCatalogByLocale.ru.map(toProject),
+  en: toProjects("en"),
+  ru: toProjects("ru"),
 };
 
 export const projectsByLocale: Record<Locale, Project[]> = {
-  en: projects,
-  ru: publicProjectsCatalogByLocale.ru.map(toProject),
+  en: allProjectsByLocale.en.filter((project) => project.published),
+  ru: allProjectsByLocale.ru.filter((project) => project.published),
 };
 
 export const resolveProjectPlatform = (

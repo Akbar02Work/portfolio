@@ -4,25 +4,16 @@ import { AnimatedSection } from "@/components/AnimatedSection";
 import { CopySwap } from "@/components/ui/CopySwap";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { ANIMATION_DELAYS } from "@/constants/animation.constants";
-import { isAllowedExternalUrl } from "@/lib/externalLinks";
-import { sanitizeUrl } from "@/lib/urlSanitizer";
+import { CopyFailure } from "@/components/ui/CopyNotice";
 import { ArrowUpRight, CircleCheck, Copy } from "lucide-react";
-import { CONTACT_EMAIL, contactLinks, footerLinkOrder } from "@/data/contacts";
+import { CONTACT_EMAIL as EMAIL, EMAIL_HREF, contactLinks, footerLinkOrder } from "@/data/contacts";
 import { useI18n } from "@/i18n/useI18n";
 import { BackToTop } from "@/components/BackToTop";
-
-const EMAIL = CONTACT_EMAIL;
 
 const socialLinks = footerLinkOrder.flatMap((id) => {
     const link = contactLinks.find((candidate) => candidate.id === id);
     return link ? [{ href: link.href, label: link.label }] : [];
 });
-
-const sanitizeSocialLink = (link: (typeof socialLinks)[number]) => {
-    const href = sanitizeUrl(link.href);
-    if (!href || !isAllowedExternalUrl(href)) return null;
-    return { ...link, href };
-};
 
 export const Footer = () => {
     const { t } = useI18n();
@@ -30,10 +21,6 @@ export const Footer = () => {
     const emailCopied = copiedKeys.has("email");
     const emailChecked = checkedKeys.has("email");
     const [copyFailed, setCopyFailed] = useState(false);
-
-    const safeSocialLinks = socialLinks
-        .map(sanitizeSocialLink)
-        .filter((link): link is NonNullable<ReturnType<typeof sanitizeSocialLink>> => Boolean(link));
 
     const handleCopyEmail = async () => {
         setCopyFailed(false);
@@ -53,7 +40,7 @@ export const Footer = () => {
                 <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12 py-10 md:py-12">
                     <div>
                         <a
-                            href={`mailto:${EMAIL.toLowerCase()}`}
+                            href={EMAIL_HREF}
                             onClick={handleEmailClick}
                             aria-label={emailCopied ? t.contact.emailAria(EMAIL) : t.contact.emailCopyAria(EMAIL)}
                             className="group inline-flex flex-wrap items-baseline font-semibold text-gray-900 dark:text-white hover:text-volt-ink dark:hover:text-volt transition-colors duration-200 text-[clamp(1.75rem,6vw,4.5rem)] leading-[1.05] tracking-tight"
@@ -76,14 +63,12 @@ export const Footer = () => {
                             {emailChecked ? t.contact.emailCopied : ""}
                         </span>
                         {copyFailed ? (
-                            <p role="alert" className="mt-4 text-body-sm text-gray-600 dark:text-slate-300">
-                                <LocalizedText>{copy => copy.contact.emailCopyFailed}</LocalizedText>
-                            </p>
+                            <CopyFailure message={t.contact.emailCopyFailed} href={EMAIL_HREF} action={t.contact.openMail} />
                         ) : null}
 
                         {/* Social pills */}
                         <nav className="mt-8 md:mt-10 flex flex-wrap items-center gap-4" aria-label={t.footer.socialLinks}>
-                            {safeSocialLinks.map((link) => (
+                            {socialLinks.map((link) => (
                                 <a
                                     key={link.label}
                                     href={link.href}

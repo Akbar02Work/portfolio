@@ -1,11 +1,10 @@
-import { getLocalizedProjectSummary } from "@/data/projectsSummary";
+import { projectsSummaryByLocale, type ProjectSummary } from "@/data/projectsSummary";
 import { useI18n } from "@/i18n/useI18n";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import { ProjectPromoMedia } from "@/components/project/ProjectPromoMedia";
 import { ProjectPlatformTabs } from "@/components/project/ProjectPlatformTabs";
 import type { ProjectStyle } from "@/constants/projectStyles";
 import type { ProjectPlatformId } from "@/data/projectCatalog";
-import type { ProjectSummary } from "@/data/projectsSummary";
 import { ViewTransitionLink } from "@/hooks/usePageTransition";
 
 type ProjectCardMediaProps = {
@@ -26,9 +25,9 @@ const ProjectCardMedia = ({
   activePlatform,
   onPlatformChange,
 }: ProjectCardMediaProps) => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const firstPlatform = project.platformPreviews[0];
-  const promo = getLocalizedProjectSummary(project, locale).promo;
+  const { promo } = project;
 
   if (!firstPlatform) {
     return (
@@ -63,7 +62,8 @@ const ProjectCardMedia = ({
         activePlatform={activePreview.id}
         onSelect={onPlatformChange}
         label={t.projects.choosePlatform(project.title)}
-        localizeStatus={(platform, locale) => getLocalizedProjectSummary(project, locale).platforms.find(({ id }) => id === platform)?.status}
+        localizeStatus={(platform, locale) => projectsSummaryByLocale[locale]
+          .find(({ slug }) => slug === project.slug)?.platforms.find(({ id }) => id === platform)?.status}
         className="justify-center md:justify-start"
       />
 

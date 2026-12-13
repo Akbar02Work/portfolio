@@ -6,7 +6,7 @@ import { TechStack } from "@/components/sections/TechStack";
 import { About } from "@/components/sections/About";
 import { Projects } from "@/components/sections/Projects";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { comingSoonProjectsSummaryByLocale, projectsSummaryByLocale } from "@/data/projectsSummary";
+import { comingSoon, projectsSummaryByLocale } from "@/data/projectsSummary";
 import { useI18n } from "@/i18n/useI18n";
 import { useReloadScroll } from "@/hooks/useReloadScroll";
 
@@ -76,7 +76,7 @@ const Index = () => {
       <TechStack />
       <Projects
         projects={projectsSummaryByLocale[locale]}
-        comingSoon={comingSoonProjectsSummaryByLocale[locale]}
+        comingSoon={comingSoon}
       />
       <About />
     </MainLayout>

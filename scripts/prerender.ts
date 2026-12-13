@@ -36,6 +36,7 @@ export interface PrerenderRoute {
 interface PrerenderOptions {
   siteUrl: string;
   routes: PrerenderRoute[];
+  draftSlugs?: string[];
   /** Server entry exporting `render(url): string`, built with these plugins. */
   app?: { entry: string; plugins: PluginOption[] };
 }
@@ -218,7 +219,7 @@ const routeOutputPath = (outDir: string, routePath: string): string =>
     ? path.join(outDir, "index.html")
     : path.join(outDir, routePath.slice(1), "index.html");
 
-export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plugin => {
+export const prerenderRoutes = ({ siteUrl, routes, app, draftSlugs = [] }: PrerenderOptions): Plugin => {
   validateRoutes(routes);
   const normalizedSiteUrl = normalizeSiteUrl(siteUrl);
   let resolvedConfig: ResolvedConfig;
@@ -241,6 +242,12 @@ export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plu
       const outDir = path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
       for await (const name of glob("**/.DS_Store", { cwd: outDir })) {
         await rm(path.join(outDir, name), { force: true });
+      }
+      // Vite copies public/ wholesale. Drop only the draft folders in the output.
+      for await (const name of glob("projects/*", { cwd: outDir })) {
+        if (draftSlugs.includes(path.basename(name))) {
+          await rm(path.join(outDir, name), { recursive: true, force: true });
+        }
       }
       const template = await readFile(path.join(outDir, "index.html"), "utf8");
 

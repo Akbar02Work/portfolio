@@ -108,3 +108,39 @@ test("hero contact dialog opens, reveals and copies the phone, and returns focus
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test("leaving the language switch before dragging does not block the next gesture", async ({ page }) => {
+  await page.goto("/");
+  const languages = page.getByRole("group", { name: "Language" });
+  const english = languages.getByRole("link", { name: "English" });
+  await english.hover();
+  const box = (await english.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.down();
+  await page.mouse.move(x, y + 80);
+  await page.mouse.up();
+  await expect(languages).not.toHaveClass(/cursor-grabbing/);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + box.width, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/ru$/);
+});
+
+test("mobile gallery loads adjacent screenshots, then fetches more as needed", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  const requests = new Set<string>();
+  page.on("request", (request) => requests.add(new URL(request.url()).pathname));
+  await page.goto("/");
+  await expect(page.locator("#projects img").first()).toHaveAttribute("src", /dark.*poster/);
+  expect([...requests].some((url) => url.includes("light-9x19-poster"))).toBe(false);
+  await page.locator('a[href="/projects/voicenotes"]').filter({ hasText: "Open case study" }).click();
+  const screens = () => [...requests].filter((url) => url.endsWith(".avif"));
+  await expect.poll(screens).toHaveLength(2);
+  expect([...requests].some((url) => url.endsWith(".mp4"))).toBe(false);
+  await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
+  await expect.poll(screens).toContain("/projects/voicenotes/screen-02-dark.avif");
+});

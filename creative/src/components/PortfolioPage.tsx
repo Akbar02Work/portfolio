@@ -1,8 +1,8 @@
 import type { MouseEvent } from "react";
-import { useBlink, useTashkentClock } from "../hooks/useSignalStatus";
+import { useTashkentClock } from "../hooks/useSignalStatus";
 import { withBase } from "../lib/urls";
 import { getBusinessUrl } from "../siteConfig";
-import { PROJECTS, STACK } from "../siteData";
+import { STACK } from "../siteData";
 import { Corners } from "./Corners";
 import { FitWidthText } from "./FitWidthText";
 import { VersionSwitch } from "./VersionSwitch";
@@ -15,10 +15,12 @@ type Props = {
   onNavClick: (event: MouseEvent<HTMLAnchorElement>, id: string) => void;
 };
 
-function BrandBlink() {
-  const blink = useBlink();
-  return <em className={blink ? "is-on" : "is-off"}>_</em>;
-}
+const year = new Date().getFullYear();
+const businessUrl = getBusinessUrl();
+const PROJECTS = __PUBLIC_PROJECTS__.map((project) => ({
+  ...project,
+  href: project.href.startsWith("projects/") ? businessUrl + project.href : project.href,
+}));
 
 function PortraitClock() {
   const clock = useTashkentClock();
@@ -32,8 +34,6 @@ export function PortfolioPage({
   onCopyEmail,
   onNavClick,
 }: Props) {
-  const businessUrl = getBusinessUrl();
-
   return (
     <div className="site" id="top">
       <header className="nav">
@@ -45,7 +45,7 @@ export function PortfolioPage({
           onClick={(event) => onNavClick(event, "top")}
         >
           aka
-          <BrandBlink />
+          <em>_</em>
           /signal
         </a>
         <nav className="nav__links" aria-label="Primary">
@@ -429,7 +429,7 @@ export function PortfolioPage({
               </a>
             </div>
             <p className="contact__credit">
-              Designed &amp; engineered by Akbar — Signal Lab · {new Date().getFullYear()}
+              Designed &amp; engineered by Akbar — Signal Lab · {year}
             </p>
           </div>
         </section>

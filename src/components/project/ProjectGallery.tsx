@@ -53,6 +53,7 @@ const ProjectScreenCarousel = ({ project, style }: ProjectGalleryProps) => {
     useEffect(() => {
         const scroller = scrollerRef.current;
         if (!scroller || typeof IntersectionObserver === "undefined") return;
+        // Keep the immediate neighbours ready without fetching two more on phones.
         const observer = new IntersectionObserver((entries) => {
             const approaching: number[] = [];
             for (const entry of entries) {
@@ -66,7 +67,7 @@ const ProjectScreenCarousel = ({ project, style }: ProjectGalleryProps) => {
                     return new Set([...previous, ...approaching]);
                 });
             }
-        }, { root: scroller, rootMargin: "0px 240px" });
+        }, { root: scroller, rootMargin: "0px 140px" });
         scroller.querySelectorAll("[data-real-index]").forEach((item) => observer.observe(item));
         return () => observer.disconnect();
     }, [scrollerRef, total]);
@@ -104,7 +105,7 @@ const ProjectScreenCarousel = ({ project, style }: ProjectGalleryProps) => {
         );
     }
 
-    const activeScreen = loopedScreens.find((screen) => screen.loopIndex === activeLoopIndex);
+    const activeScreen = loopedScreens[activeLoopIndex];
     const activeCaption = activeScreen?.title ? splitCaption(activeScreen.title) : null;
     return (
         <section className="pb-16 md:pb-24">

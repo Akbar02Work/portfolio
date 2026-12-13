@@ -34,6 +34,9 @@ export default function DesktopExperience() {
   const scrollToId = useCallback((id: string) => {
     const el = document.getElementById(id);
     if (!el) return;
+    if (window.location.hash !== `#${id}`) {
+      window.history.pushState(window.history.state, "", `#${id}`);
+    }
     const lenis = lenisRef.current;
     if (lenis) {
       lenis.scrollTo(el, { offset: 0, duration: 1.35 });
@@ -206,108 +209,53 @@ export default function DesktopExperience() {
         }
       }
 
-      // Card + portrait hover parallax (desktop)
+      // Reuse tweens across pointer events. The GSAP context also owns their cleanup.
       if (!reduced && window.matchMedia("(hover: hover)").matches) {
-        gsap.utils.toArray<HTMLElement>(".work-card__panel").forEach((panel) => {
-          const glow = panel.querySelector<HTMLElement>(".work-card__glow");
-          const glyph = panel.querySelector<HTMLElement>(".work-card__glyph");
-
+        const bindHover = (element: HTMLElement, update: (x: number, y: number) => void) => {
           const onMove = (e: MouseEvent) => {
-            const rect = panel.getBoundingClientRect();
-            const x = (e.clientX - rect.left) / rect.width - 0.5;
-            const y = (e.clientY - rect.top) / rect.height - 0.5;
-            gsap.to(panel, {
-              rotateX: y * -2.5,
-              rotateY: x * 3,
-              transformPerspective: 900,
-              duration: 0.45,
-              ease: "power2.out",
-            });
-            if (glow) {
-              gsap.to(glow, { x: x * 40, y: y * 30, duration: 0.45 });
-            }
-            if (glyph) {
-              gsap.to(glyph, { x: x * 18, y: y * 12, duration: 0.45 });
-            }
+            const rect = element.getBoundingClientRect();
+            update((e.clientX - rect.left) / rect.width - 0.5, (e.clientY - rect.top) / rect.height - 0.5);
           };
-
-          const onLeave = () => {
-            gsap.to(panel, {
-              rotateX: 0,
-              rotateY: 0,
-              duration: 0.6,
-              ease: "power3.out",
-            });
-            if (glow) gsap.to(glow, { x: 0, y: 0, duration: 0.6 });
-            if (glyph) gsap.to(glyph, { x: 0, y: 0, duration: 0.6 });
-          };
-
-          panel.addEventListener("mousemove", onMove);
-          panel.addEventListener("mouseleave", onLeave);
+          const onLeave = () => update(0, 0);
+          element.addEventListener("mousemove", onMove);
+          element.addEventListener("mouseleave", onLeave);
           interactionCleanups.push(() => {
-            panel.removeEventListener("mousemove", onMove);
-            panel.removeEventListener("mouseleave", onLeave);
+            element.removeEventListener("mousemove", onMove);
+            element.removeEventListener("mouseleave", onLeave);
           });
-        });
+        };
 
-        const portrait = document.querySelector<HTMLElement>(".about__portrait");
-        if (portrait) {
-          const glow = portrait.querySelector<HTMLElement>(".about__portrait-glow");
-
-          const onMove = (e: MouseEvent) => {
-            const rect = portrait.getBoundingClientRect();
-            const x = (e.clientX - rect.left) / rect.width - 0.5;
-            const y = (e.clientY - rect.top) / rect.height - 0.5;
-
-            gsap.to(portrait, {
-              rotateX: y * -7,
-              rotateY: x * 9,
-              transformPerspective: 1000,
-              duration: 0.4,
-              ease: "power2.out",
-            });
-            if (glow) {
-              gsap.to(glow, { x: x * 55, y: y * 40, duration: 0.4 });
-            }
-          };
-
-          const onLeave = () => {
-            gsap.to(portrait, {
-              rotateX: 0,
-              rotateY: 0,
-              duration: 0.7,
-              ease: "power3.out",
-            });
-            if (glow) gsap.to(glow, { x: 0, y: 0, duration: 0.7 });
-          };
-
-          portrait.addEventListener("mousemove", onMove);
-          portrait.addEventListener("mouseleave", onLeave);
-          interactionCleanups.push(() => {
-            portrait.removeEventListener("mousemove", onMove);
-            portrait.removeEventListener("mouseleave", onLeave);
+        for (const panel of document.querySelectorAll<HTMLElement>(".work-card__panel, .about__portrait")) {
+          const portrait = panel.classList.contains("about__portrait");
+          const glow = panel.querySelector<HTMLElement>(".work-card__glow, .about__portrait-glow");
+          const glyph = panel.querySelector<HTMLElement>(".work-card__glyph");
+          const duration = portrait ? 0.4 : 0.45;
+          gsap.set(panel, { transformPerspective: portrait ? 1000 : 900 });
+          const rotateX = gsap.quickTo(panel, "rotationX", { duration, ease: "power2.out" });
+          const rotateY = gsap.quickTo(panel, "rotationY", { duration, ease: "power2.out" });
+          const glowX = glow && gsap.quickTo(glow, "x", { duration });
+          const glowY = glow && gsap.quickTo(glow, "y", { duration });
+          const glyphX = glyph && gsap.quickTo(glyph, "x", { duration });
+          const glyphY = glyph && gsap.quickTo(glyph, "y", { duration });
+          bindHover(panel, (x, y) => {
+            rotateX(y * (portrait ? -7 : -2.5));
+            rotateY(x * (portrait ? 9 : 3));
+            glowX?.(x * (portrait ? 55 : 40));
+            glowY?.(y * (portrait ? 40 : 30));
+            glyphX?.(x * 18);
+            glyphY?.(y * 12);
           });
         }
-      }
 
-      // Magnetic CTA
-      const cta = document.querySelector<HTMLElement>(".hero__cta");
-      if (cta && !reduced && window.matchMedia("(hover: hover)").matches) {
-        const onMove = (e: MouseEvent) => {
-          const rect = cta.getBoundingClientRect();
-          const x = e.clientX - (rect.left + rect.width / 2);
-          const y = e.clientY - (rect.top + rect.height / 2);
-          gsap.to(cta, { x: x * 0.22, y: y * 0.28, duration: 0.35, ease: "power2.out" });
-        };
-        const onLeave = () => {
-          gsap.to(cta, { x: 0, y: 0, duration: 0.55, ease: "power3.out" });
-        };
-        cta.addEventListener("mousemove", onMove);
-        cta.addEventListener("mouseleave", onLeave);
-        interactionCleanups.push(() => {
-          cta.removeEventListener("mousemove", onMove);
-          cta.removeEventListener("mouseleave", onLeave);
-        });
+        const cta = document.querySelector<HTMLElement>(".hero__cta");
+        if (cta) {
+          const moveX = gsap.quickTo(cta, "x", { duration: 0.35, ease: "power2.out" });
+          const moveY = gsap.quickTo(cta, "y", { duration: 0.35, ease: "power2.out" });
+          bindHover(cta, (x, y) => {
+            moveX(x * cta.offsetWidth * 0.22);
+            moveY(y * cta.offsetHeight * 0.28);
+          });
+        }
       }
 
       responsive.add(

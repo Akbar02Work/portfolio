@@ -1,9 +1,9 @@
 import type { ProjectStyle } from "@/constants/projectStyles";
-import type { ProjectSummary } from "@/data/projectsSummary";
+import type { ComingSoonCard } from "@/data/projectsSummary";
 import { useI18n } from "@/i18n/useI18n";
 
 type ComingSoonMediaProps = {
-  project: ProjectSummary;
+  project: ComingSoonCard;
   style: ProjectStyle;
 };
 
@@ -11,7 +11,7 @@ type ComingSoonMediaProps = {
 const ComingSoonMedia = ({ project, style }: ComingSoonMediaProps) => {
   const { t } = useI18n();
   const Icon = style.icon;
-  const platforms = project.platforms.map(({ label }) => label).join(" · ");
+  const platforms = project.platformLabels.join(" · ");
 
   return (
     <div

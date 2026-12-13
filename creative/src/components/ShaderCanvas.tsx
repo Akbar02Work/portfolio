@@ -1,11 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DISPLAY_FRAG, TRAIL_FRAG, VERT } from "./shaderPrograms";
 
 /**
  * Fullscreen creative atmosphere + fluid ink trail.
  * Ping-pong FBO trail with curl advection → paint-on-water / smoke follow.
  */
-
 
 type Props = {
   scrollRef: React.MutableRefObject<number>;
@@ -36,10 +35,12 @@ function createProgram(
 
   const vs = compile(gl.VERTEX_SHADER, vsSrc);
   const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
-  if (!vs || !fs) return null;
-
-  const program = gl.createProgram();
-  if (!program) return null;
+  const program = vs && fs && gl.createProgram();
+  if (!vs || !fs || !program) {
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return null;
+  }
   gl.attachShader(program, vs);
   gl.attachShader(program, fs);
   gl.linkProgram(program);
@@ -56,7 +57,11 @@ function createProgram(
 function createFbo(gl: WebGLRenderingContext, w: number, h: number): Fbo | null {
   const tex = gl.createTexture();
   const fbo = gl.createFramebuffer();
-  if (!tex || !fbo) return null;
+  if (!tex || !fbo) {
+    gl.deleteTexture(tex);
+    gl.deleteFramebuffer(fbo);
+    return null;
+  }
 
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -88,7 +93,7 @@ function destroyFbo(gl: WebGLRenderingContext, fbo: Fbo | null) {
 
 export function ShaderCanvas({ scrollRef }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const mouseRef = useRef({ x: 0.5, y: 0.5, px: 0.5, py: 0.5, moving: 0 });
+  const [contextVersion, setContextVersion] = useState(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -166,7 +171,10 @@ export function ShaderCanvas({ scrollRef }: Props) {
     let trailH = 0;
     let readFbo: Fbo | null = null;
     let writeFbo: Fbo | null = null;
+    const m = { x: 0.5, y: 0.5, px: 0.5, py: 0.5, moving: 0 };
     let pointerSeen = false;
+    let trailFrames = 0;
+    let contextLost = false;
     let running = false;
     let lastFrame = 0;
 
@@ -205,6 +213,7 @@ export function ShaderCanvas({ scrollRef }: Props) {
     };
 
     const resize = () => {
+      if (contextLost) return;
       dpr = Math.min(window.devicePixelRatio || 1, dprCap);
       width = window.innerWidth;
       height = window.innerHeight;
@@ -218,7 +227,6 @@ export function ShaderCanvas({ scrollRef }: Props) {
     const onMove = (e: PointerEvent) => {
       const nx = e.clientX / window.innerWidth;
       const ny = 1 - e.clientY / window.innerHeight;
-      const m = mouseRef.current;
       if (!pointerSeen) {
         m.px = nx;
         m.py = ny;
@@ -233,6 +241,8 @@ export function ShaderCanvas({ scrollRef }: Props) {
       const dy = m.y - m.py;
       const speed = Math.hypot(dx * window.innerWidth, dy * window.innerHeight);
       m.moving = Math.min(1, speed * 0.08);
+      // The trail decays per simulation step. Fade the last few 8-bit levels away.
+      if (m.moving > 0) trailFrames = 180;
     };
 
     const draw = (now: number) => {
@@ -246,10 +256,8 @@ export function ShaderCanvas({ scrollRef }: Props) {
       const t = (now - start) / 1000;
       const scroll = scrollRef.current;
       const fade = trailFade(scroll);
-      const m = mouseRef.current;
 
-      // An untouched, cleared trail stays exactly zero; no simulation is needed yet.
-      if (pointerSeen && readFbo && writeFbo) {
+      if (trailFrames > 0 && readFbo && writeFbo) {
         // --- Trail update ---
         bindQuad(trailProg, trailPosition);
         gl.bindFramebuffer(gl.FRAMEBUFFER, writeFbo.fbo);
@@ -270,7 +278,11 @@ export function ShaderCanvas({ scrollRef }: Props) {
         readFbo = writeFbo;
         writeFbo = tmp;
 
-        // Decay moving flag so idle cursor stops dumping ink
+        trailFrames -= 1;
+        if (trailFrames === 0) {
+          // The just-written FBO is now the next input. Clear it before sleeping.
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
         m.moving *= 0.86;
         m.px = m.x;
         m.py = m.y;
@@ -284,7 +296,7 @@ export function ShaderCanvas({ scrollRef }: Props) {
       gl.uniform2f(dRes, canvas.width, canvas.height);
       gl.uniform2f(dMouse, m.x * canvas.width, m.y * canvas.height);
       gl.uniform1f(dScroll, scroll);
-      gl.uniform1f(dFade, fade);
+      gl.uniform1f(dFade, fade * Math.min(1, trailFrames / 30));
       if (readFbo) {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, readFbo.tex);
@@ -296,7 +308,7 @@ export function ShaderCanvas({ scrollRef }: Props) {
     };
 
     const startLoop = () => {
-      if (running || document.hidden) return;
+      if (running || document.hidden || contextLost) return;
       running = true;
       lastFrame = 0;
       raf = requestAnimationFrame(draw);
@@ -312,7 +324,17 @@ export function ShaderCanvas({ scrollRef }: Props) {
       else startLoop();
     };
 
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      stopLoop();
+    };
+    // A restored WebGL context needs new programs, buffers and textures.
+    const onContextRestored = () => setContextVersion((version) => version + 1);
+
     resize();
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -320,9 +342,12 @@ export function ShaderCanvas({ scrollRef }: Props) {
 
     return () => {
       stopLoop();
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (contextLost) return;
       destroyFbo(gl, readFbo);
       destroyFbo(gl, writeFbo);
       gl.deleteProgram(trailProg);
@@ -333,7 +358,7 @@ export function ShaderCanvas({ scrollRef }: Props) {
       gl.deleteShader(displayFs);
       gl.deleteBuffer(buffer);
     };
-  }, [scrollRef]);
+  }, [scrollRef, contextVersion]);
 
   return <canvas ref={canvasRef} className="shader-canvas" aria-hidden="true" />;
 }

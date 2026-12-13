@@ -3,8 +3,8 @@ import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import type { ProjectStyle } from "@/constants/projectStyles";
 import {
-    resolveProjectSummaryPlatform,
-    getLocalizedProjectSummary,
+    projectsSummaryByLocale,
+    type ComingSoonCard,
     type ProjectSummary,
 } from "@/data/projectsSummary";
 import type { ProjectPlatformId } from "@/data/projectCatalog";
@@ -15,22 +15,20 @@ import { ViewTransitionLink } from "@/hooks/usePageTransition";
 import { useI18n } from "@/i18n/useI18n";
 
 interface EditorialCardProps {
-    project: ProjectSummary;
+    project: ProjectSummary | ComingSoonCard;
     index: number;
     reversed?: boolean;
     style: ProjectStyle;
-    /** Unreleased project: same layout, but no links and a "coming soon" status. */
-    comingSoon?: boolean;
 }
 
-const EditorialCard = ({ project, index, reversed = false, style, comingSoon = false }: EditorialCardProps) => {
+const EditorialCard = ({ project, index, reversed = false, style }: EditorialCardProps) => {
     const { localize, t } = useI18n();
     const number = String(index + 1).padStart(2, "0");
-    const firstPlatform = project.platformPreviews[0];
+    const comingSoon = "descriptions" in project;
+    const firstPlatform = comingSoon ? undefined : project.platformPreviews[0];
     const [activePlatform, setActivePlatform] = useState<ProjectPlatformId>(
         firstPlatform?.id ?? "android"
     );
-    const activeProject = resolveProjectSummaryPlatform(project, activePlatform);
     const isSinglePhone = comingSoon || (!firstPlatform && project.media.type === "phone");
     const href = localize(buildProjectUrl(
         project.slug,
@@ -45,18 +43,16 @@ const EditorialCard = ({ project, index, reversed = false, style, comingSoon = f
                     <div className="flex items-center gap-4">
                         <span className="font-mono text-base text-volt-ink dark:text-volt">{number}</span>
                         <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" aria-hidden="true" />
-                        <span className="font-mono text-sm text-neutral-500 dark:text-neutral-400">{activeProject.year}</span>
+                        <span className="font-mono text-sm text-neutral-500 dark:text-neutral-400">{project.year}</span>
                     </div>
 
                     <h3 className="text-[clamp(1.75rem,2.4vw+0.75rem,2.75rem)] leading-[1.15] tracking-[-0.02em] font-bold text-gray-900 dark:text-white">
-                        {comingSoon ? (
-                            <LocalizedText>{(_, locale) => getLocalizedProjectSummary(project, locale).title}</LocalizedText>
-                        ) : (
+                        {comingSoon ? project.title : (
                         <ViewTransitionLink
                             to={href}
                             className="inline-flex items-baseline gap-2 transition-colors hover:text-volt-ink group-hover/card:text-volt-ink dark:hover:text-volt dark:group-hover/card:text-volt"
                         >
-                            <LocalizedText>{(_, locale) => getLocalizedProjectSummary(project, locale).title}</LocalizedText>
+                            {project.title}
                             <ArrowUpRight
                                 className="relative top-[0.08em] h-[0.7em] w-[0.7em] shrink-0 opacity-0 -translate-x-1 translate-y-1 transition-all duration-300 group-hover/card:opacity-100 group-hover/card:translate-x-0 group-hover/card:translate-y-0"
                                 strokeWidth={2}
@@ -67,8 +63,12 @@ const EditorialCard = ({ project, index, reversed = false, style, comingSoon = f
                     </h3>
 
                     <p className="text-body-lg md:text-[1.375rem] leading-[1.75] text-gray-600 dark:text-slate-300 max-w-xl">
-                        {/* A teaser keeps the author-focused card copy instead of a platform summary. */}
-                        <LocalizedText>{(_, locale) => getLocalizedProjectSummary(comingSoon ? project : activeProject, locale).summary}</LocalizedText>
+                        <LocalizedText>{(_, locale) => {
+                            if (comingSoon) return project.descriptions[locale];
+                            const card = projectsSummaryByLocale[locale].find(({ slug }) => slug === project.slug);
+                            return card?.platformPreviews.find(({ id }) => id === activePlatform)?.summary
+                                ?? card?.summary ?? project.summary;
+                        }}</LocalizedText>
                     </p>
 
                     {comingSoon ? (

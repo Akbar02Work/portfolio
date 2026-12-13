@@ -2,13 +2,11 @@ import { LocalizedText } from "@/components/ui/LocalizedText";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowUpRight, Check, Copy, Eye, X } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode, type RefObject } from "react";
-import { CONTACT_EMAIL, contactLinks, revealPhone, type ContactLink } from "@/data/contacts";
+import { CONTACT_EMAIL, EMAIL_HREF, contactLinks, revealPhone, type ContactLink } from "@/data/contacts";
 import { useI18n } from "@/i18n/useI18n";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { CopySwap } from "@/components/ui/CopySwap";
-import { CopyNotice } from "@/components/ui/CopyNotice";
-import { isAllowedExternalUrl } from "@/lib/externalLinks";
-import { sanitizeUrl } from "@/lib/urlSanitizer";
+import { CopyFailure, CopyNotice } from "@/components/ui/CopyNotice";
 
 type CopyKey = "email" | "phone" | ContactLink["id"];
 
@@ -35,11 +33,6 @@ const CopiedMark = () => (
     <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
   </span>
 );
-
-const safeLinks = contactLinks.flatMap((link) => {
-  const href = sanitizeUrl(link.href);
-  return href && isAllowedExternalUrl(href) ? [{ ...link, href }] : [];
-});
 
 const EMAIL_AT = CONTACT_EMAIL.indexOf("@");
 const EMAIL_USER = CONTACT_EMAIL.slice(0, EMAIL_AT);
@@ -69,9 +62,9 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
     void handleCopy("phone", next.value);
   };
 
-  const [telegram, ...otherLinks] = safeLinks;
+  const [telegram, ...otherLinks] = contactLinks;
 
-  const renderLink = (link: (typeof safeLinks)[number]) => (
+  const renderLink = (link: (typeof contactLinks)[number]) => (
     <li key={link.id}>
       <a
         href={link.href}
@@ -97,9 +90,7 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
         <CopyNotice label={t.contact.linkCopied(link.label)} hint={t.contact.linkOpenHint(link.label)} />
       ) : null}
       {copyFailed === link.id ? (
-        <p role="alert" className="pb-4 text-body-sm text-gray-600 dark:text-slate-300">
-          <LocalizedText>{copy => copy.contact.linkCopyFailed}</LocalizedText>
-        </p>
+        <CopyFailure message={t.contact.linkCopyFailed} href={link.href} action={t.contact.linkOpenAria(link.label)} external />
       ) : null}
     </li>
   );
@@ -110,7 +101,7 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
         {telegram && renderLink(telegram)}
         <li>
           <a
-            href={`mailto:${CONTACT_EMAIL.toLowerCase()}`}
+            href={EMAIL_HREF}
             onClick={(event) => handleContactClick(event, "email", CONTACT_EMAIL)}
             className={rowClass}
             aria-label={copiedKeys.has("email") ? t.contact.emailAria(CONTACT_EMAIL) : t.contact.emailCopyAria(CONTACT_EMAIL)}
@@ -137,9 +128,7 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
             <CopyNotice label={t.contact.emailCopied} hint={t.contact.emailOpenHint} />
           ) : null}
           {copyFailed === "email" ? (
-            <p role="alert" className="pb-4 text-body-sm text-gray-600 dark:text-slate-300">
-              <LocalizedText>{copy => copy.contact.emailCopyFailed}</LocalizedText>
-            </p>
+            <CopyFailure message={t.contact.emailCopyFailed} href={EMAIL_HREF} action={t.contact.openMail} />
           ) : null}
         </li>
         <li>
@@ -177,10 +166,8 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
           {copiedKey === "phone" ? (
             <CopyNotice label={t.contact.phoneCopied} hint={t.contact.phoneOpenHint} />
           ) : null}
-          {copyFailed === "phone" ? (
-            <p role="alert" className="pb-4 text-body-sm text-gray-600 dark:text-slate-300">
-              <LocalizedText>{copy => copy.contact.phoneCopyFailed}</LocalizedText>
-            </p>
+          {copyFailed === "phone" && phone ? (
+            <CopyFailure message={t.contact.phoneCopyFailed} href={`tel:${phone.value}`} action={t.contact.call} />
           ) : null}
         </li>
         {otherLinks.map(renderLink)}

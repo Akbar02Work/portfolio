@@ -65,6 +65,8 @@ const en = {
     email: "Email",
     phone: "Phone",
     showNumber: "Show number",
+    openMail: "Open email app",
+    call: "Call",
     emailAria: (email: string) => `Email ${email} — open mail`,
     emailCopyAria: (email: string) => `Copy email ${email}`,
     phoneAria: (phone: string) => `Phone ${phone} — call`,
@@ -180,8 +182,8 @@ export type Messages = Widen<typeof en>;
 
 const ru: Messages = {
   hiddenVersions: {
-    title: "Ты нашёл скрытые версии",
-    description: "Выбери версию для просмотра.",
+    title: "Вы нашли скрытые версии",
+    description: "Выберите версию для просмотра.",
     creative: "Экспериментальная версия. Лучше смотреть на ПК.",
     old: "Предыдущая версия портфолио.",
   },
@@ -242,6 +244,8 @@ const ru: Messages = {
     email: "Почта",
     phone: "Телефон",
     showNumber: "Показать номер",
+    openMail: "Открыть почту",
+    call: "Позвонить",
     emailAria: (email) => `Почта ${email} — открыть письмо`,
     emailCopyAria: (email) => `Скопировать почту ${email}`,
     phoneAria: (phone) => `Телефон ${phone} — позвонить`,

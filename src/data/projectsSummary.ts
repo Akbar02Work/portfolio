@@ -1,21 +1,5 @@
-import type { Locale } from "@/i18n/locales";
-import { allProjectsByLocale, projects, projectsByLocale } from "./projects";
-import type { ProjectPlatformView } from "./projects";
-import { comingSoonProjectSlugs } from "./projectCatalog";
-import type {
-  ProjectMediaType,
-  ProjectMetric,
-  ProjectPlatformId,
-  ProjectPromo,
-} from "./projectCatalog";
-
-export type ProjectPlatformPreview = ProjectPlatformView & {
-  image: string;
-  alt: string;
-};
-
-const toWebpPath = (imagePath: string): string =>
-  imagePath.replace(/\.(?:png|jpe?g)$/i, ".webp");
+import type { Locale } from "../i18n/locales.ts";
+import { comingSoonCards, publicProjectsCatalogByLocale } from "./projectCatalog.ts";
 
 // The portfolio card describes the author's work. Case descriptions and the
 // shared Creative catalog keep their existing product copy.
@@ -30,93 +14,38 @@ const cardDescriptions: Record<Locale, Partial<Record<string, string>>> = {
   },
 };
 
-export type ProjectSummary = {
-  id: number;
-  title: string;
-  slug: string;
-  activePlatform?: ProjectPlatformId;
-  summary: string;
-  year: number;
-  metrics: ProjectMetric[];
-  media: {
-    type: ProjectMediaType;
-    alt: string;
-  };
-  promo?: ProjectPromo;
-  platforms: ProjectPlatformView[];
-  platformPreviews: ProjectPlatformPreview[];
-  image: string;
-};
+const toWebpPath = (imagePath: string): string =>
+  imagePath.replace(/\.(?:png|jpe?g)$/i, ".webp");
 
-const toProjectSummary = (project: (typeof projects)[number], locale: Locale): ProjectSummary => ({
+const cardsFor = (locale: Locale) => publicProjectsCatalogByLocale[locale].map((project) => ({
   id: project.id,
   title: project.title,
   slug: project.slug,
-  summary: cardDescriptions[locale][project.slug] ?? project.summary,
+  summary: cardDescriptions[locale][project.slug] ?? project.description,
   year: project.year,
-  metrics: project.metrics,
   media: project.media,
   promo: project.promo,
-  platforms: project.platforms,
-  platformPreviews: project.platforms.flatMap((platform) => {
-    const preview = project.screens.find((screen) => screen.platform === platform.id);
+  platforms: (project.platforms ?? []).map(({ id, label, status, mediaType }) => ({ id, label, status, mediaType })),
+  platformPreviews: (project.platforms ?? []).flatMap(({ id, label, mediaType, summary }) => {
+    const preview = project.gallery.find((screen) => screen.platform === id);
     if (!preview) return [];
-
-    return [
-      {
-        ...platform,
-        image: preview.image,
-        alt: preview.title || project.media.alt,
-      },
-    ];
+    return [{
+      id, label, mediaType, summary,
+      image: toWebpPath(preview.imageUrl),
+      alt: preview.caption || project.media.alt,
+    }];
   }),
-  image: toWebpPath(project.image),
-});
+  image: toWebpPath(project.coverImage),
+}));
 
-export const projectsSummary: ProjectSummary[] = projects.map((project) => toProjectSummary(project, "en"));
+export type ProjectSummary = ReturnType<typeof cardsFor>[number];
 
-export const projectsSummaryByLocale: Record<Locale, ProjectSummary[]> = {
-  en: projectsSummary,
-  ru: projectsByLocale.ru.map((project) => toProjectSummary(project, "ru")),
-};
-
-/** Unpublished projects teased on the home page, after the published ones. */
-export const comingSoonProjectsSummaryByLocale: Record<Locale, ProjectSummary[]> = {
-  en: allProjectsByLocale.en
-    .filter(({ slug }) => comingSoonProjectSlugs.has(slug))
-    .map((project) => toProjectSummary(project, "en")),
-  ru: allProjectsByLocale.ru
-    .filter(({ slug }) => comingSoonProjectSlugs.has(slug))
-    .map((project) => toProjectSummary(project, "ru")),
-};
-
-export const resolveProjectSummaryPlatform = (
-  project: ProjectSummary,
-  platformId: ProjectPlatformId | string | null | undefined
-): ProjectSummary => {
-  if (project.platformPreviews.length === 0) return project;
-
-  const platform =
-    project.platformPreviews.find((candidate) => candidate.id === platformId) ??
-    project.platformPreviews[0];
-  if (!platform) return project;
-
-  return {
-    ...project,
-    activePlatform: platform.id,
-    summary: platform.summary,
-    metrics: platform.metrics,
-    media: {
-      type: platform.mediaType,
-      alt: platform.alt,
-    },
-    image: platform.image,
-  };
-};
-
-export const getLocalizedProjectSummary = (project: ProjectSummary, locale: Locale): ProjectSummary => {
-  const translated = allProjectsByLocale[locale].find(({ slug }) => slug === project.slug);
-  return translated ? (project.activePlatform
-    ? resolveProjectSummaryPlatform(toProjectSummary(translated, locale), project.activePlatform)
-    : toProjectSummary(translated, locale)) : project;
-};
+export const projectsSummaryByLocale = { en: cardsFor("en"), ru: cardsFor("ru") };
+export const comingSoon = comingSoonCards.map((card) => ({
+  ...card,
+  descriptions: {
+    en: cardDescriptions.en[card.slug] ?? card.title,
+    ru: cardDescriptions.ru[card.slug] ?? card.title,
+  },
+}));
+export type ComingSoonCard = (typeof comingSoon)[number];

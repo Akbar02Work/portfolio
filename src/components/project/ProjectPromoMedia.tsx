@@ -1,5 +1,6 @@
 import type { ProjectPromo } from "@/data/projectCatalog";
 import { useTheme } from "@/hooks/useTheme";
+import { useHydrated } from "@/lib/hydration";
 import { withBase } from "@/lib/urls";
 import { lazy, Suspense } from "react";
 
@@ -16,7 +17,10 @@ export const ProjectPromoMedia = ({ promo, playable = false, className = "w-44 m
     const { theme } = useTheme();
     const media = promo[theme];
 
-    const poster = (
+    // A prerendered card doesn't know the visitor's theme. Reserve its space
+    // and request only the matching poster once the theme has been resolved.
+    const hydrated = useHydrated();
+    const poster = hydrated && (
         <img
             src={withBase(media.poster)}
             alt={promo.alt}

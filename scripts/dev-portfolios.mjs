@@ -72,7 +72,7 @@ function shutdown(signal) {
 
 const startSite = (site) => {
   if (shuttingDown) return;
-  const child = spawn("npm", ["run", "dev", "--", "--port", String(site.port), "--strictPort", "--host"], {
+  const child = spawn("npm", ["run", "dev", "--", "--port", String(site.port), "--strictPort"], {
     cwd: site.cwd,
     env: { ...process.env, FORCE_COLOR: "1" },
     detached: true,

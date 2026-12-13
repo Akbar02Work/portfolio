@@ -1,13 +1,14 @@
-import { defineConfig, loadEnv, type ViteDevServer } from "vite";
+import { defineConfig, loadEnv, normalizePath, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
 import path from "path";
-import { publicProjectsCatalogByLocale } from "./src/data/projectCatalog";
-import { SITE_URL } from "./src/data/siteMetadata";
-import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } from "./src/i18n/locales";
-import { messages } from "./src/i18n/messages";
-import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait";
-import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender";
+import { comingSoon, projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
+import { projectsCatalog, publicProjectsCatalogByLocale } from "./src/data/projectCatalog.ts";
+import { SITE_URL } from "./src/data/siteMetadata.ts";
+import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } from "./src/i18n/locales.ts";
+import { messages } from "./src/i18n/messages.ts";
+import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait.ts";
+import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
 
 const alternatesFor = (neutralPath: string) => [
   ...LOCALES.map((locale) => ({ hrefLang: HTML_LANG[locale], path: localizePath(neutralPath, locale) })),
@@ -52,7 +53,8 @@ const publicRoutes: PrerenderRoute[] = LOCALES.flatMap((locale): PrerenderRoute[
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const base = env.VITE_BASE_URL ? env.VITE_BASE_URL.replace(/\/?$/, "/") : "/";
-  const devHost = env.VITE_DEV_HOST || true;
+  const dataDir = normalizePath(path.resolve(import.meta.dirname, "src/data"));
+  const devHost = env.VITE_DEV_HOST || "127.0.0.1";
   const isProd = mode === "production";
   const sourcemap = !isProd || env.VITE_SOURCEMAP === "true";
   const shouldAnalyze = process.env.ANALYZE === "true";
@@ -93,6 +95,23 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       {
+        // Emit just card data on home. The lazy detail route gets published cases only.
+        // Dev and the build-time renderer use the same source modules directly.
+        name: "public-project-data",
+        apply: "build",
+        load(id) {
+          if (id === `${dataDir}/projectsSummary.ts`) {
+            return [
+              `export const projectsSummaryByLocale = ${JSON.stringify(projectsSummaryByLocale)};`,
+              `export const comingSoon = ${JSON.stringify(comingSoon)};`,
+            ].join("\n");
+          }
+          if (id === `${dataDir}/projectCatalog.ts`) {
+            return `export const projectsCatalogByLocale = ${JSON.stringify(publicProjectsCatalogByLocale)};`;
+          }
+        },
+      },
+      {
         name: "old-archive-dev-routes",
         apply: "serve",
         configureServer(server: ViteDevServer) {
@@ -118,6 +137,7 @@ export default defineConfig(({ mode }) => {
       },
       prerenderRoutes({
         siteUrl: SITE_URL,
+        draftSlugs: projectsCatalog.filter(({ published }) => !published).map(({ slug }) => slug),
         routes,
         app: { entry: "src/entry-server.tsx", plugins: [react()] },
       }),
@@ -135,7 +155,7 @@ export default defineConfig(({ mode }) => {
     ],
     resolve: {
       alias: {
-        "@": path.resolve(__dirname, "./src"),
+        "@": path.resolve(import.meta.dirname, "./src"),
       },
     },
     build: {

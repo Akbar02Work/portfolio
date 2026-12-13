@@ -519,12 +519,13 @@ export const publicProjectsCatalog = projectsCatalog.filter(
   (project) => project.published
 );
 
-/** Teased on the home page only: no case route, menu entry, sitemap or Creative card. */
-export const comingSoonProjectSlugs: ReadonlySet<string> = new Set(
-  projectsCatalog
-    .filter((project) => !project.published && project.comingSoon)
-    .map((project) => project.slug)
-);
+/** Only this small, explicitly public subset of a draft can appear on the home page. */
+export const comingSoonCards = projectsCatalog
+  .filter((project) => !project.published && project.comingSoon)
+  .map(({ id, slug, title, year, platforms }) => ({
+    id, slug, title, year,
+    platformLabels: platforms?.map(({ label }) => label) ?? [],
+  }));
 
 const translationsByLocale: Record<Locale, Record<string, ProjectTranslation>> = {
   en: {},
