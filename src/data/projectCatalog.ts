@@ -118,6 +118,26 @@ const toProjectSlug = (title: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+const vnCaptions = [
+  "Browse notes by date and read the highlights without opening each recording.",
+  "Record a thought and follow the live waveform and timer.",
+  "Track transcription progress from the notes list.",
+  "Read the transcript while the app prepares a summary.",
+  "Jump to any point in the audio and check the summary against the transcript.",
+  "Choose between on-device and cloud processing during setup.",
+  "Check which offline speech model is installed and ready to use.",
+  "Customize the theme, language, accent color and note previews.",
+];
+
+const voiceNotesGallery = (captions: string[], locale: Locale) => {
+  const directory = locale === "ru" ? "/projects/voicenotes/ru" : "/projects/voicenotes";
+  return captions.map((caption, i) => ({
+    imageUrl: `${directory}/screen-0${i + 1}-light.webp`,
+    darkImageUrl: `${directory}/screen-0${i + 1}-dark.webp`,
+    caption,
+  }));
+};
+
 const projectDefinitions = [
   createProject({
     slug: "voicenotes",
@@ -166,38 +186,7 @@ const projectDefinitions = [
       // once the app is published; the button then becomes a link.
       googlePlay: null,
     },
-    gallery: [
-      {
-        imageUrl: "/projects/voicenotes/screen-01-light.webp",
-        darkImageUrl: "/projects/voicenotes/screen-01-dark.webp",
-        caption: "Notes list — structured AI summaries and a one-tap record button.",
-      },
-      {
-        imageUrl: "/projects/voicenotes/screen-02-light.webp",
-        darkImageUrl: "/projects/voicenotes/screen-02-dark.webp",
-        caption: "Processing — live status while a new recording is summarized.",
-      },
-      {
-        imageUrl: "/projects/voicenotes/screen-03-light.webp",
-        darkImageUrl: "/projects/voicenotes/screen-03-dark.webp",
-        caption: "Note detail — playback, summary, and full transcription.",
-      },
-      {
-        imageUrl: "/projects/voicenotes/screen-04-light.webp",
-        darkImageUrl: "/projects/voicenotes/screen-04-dark.webp",
-        caption: "Model selection — choose a transcription model from the active provider's catalog.",
-      },
-      {
-        imageUrl: "/projects/voicenotes/screen-05-light.webp",
-        darkImageUrl: "/projects/voicenotes/screen-05-dark.webp",
-        caption: "Offline models — the installed Russian speech model is active and ready to use on-device.",
-      },
-      {
-        imageUrl: "/projects/voicenotes/screen-06-light.webp",
-        darkImageUrl: "/projects/voicenotes/screen-06-dark.webp",
-        caption: "Settings — light, dark, and system themes, dynamic color, and language preferences.",
-      },
-    ],
+    gallery: voiceNotesGallery(vnCaptions, "en"),
     overview:
       "AI Voice Notes turns a short recording into a durable note: playable audio, transcription, generated title, and summary, all kept in a searchable Room-backed library. Cloud processing uses the provider selected by the user; the on-device path keeps Russian transcription on the phone after its model is installed.",
     challenge:
@@ -536,16 +525,18 @@ const localizeProject = (project: CatalogProject, locale: Locale): CatalogProjec
   const translation = translationsByLocale[locale][project.slug];
   if (!translation) return project;
   const { mediaAlt, promoAlt, galleryCaptions, platforms, ...fields } = translation;
+  const gallery = project.slug === "voicenotes" && galleryCaptions
+    ? voiceNotesGallery(galleryCaptions, locale)
+    : project.gallery.map((item, i) => ({ ...item, caption: galleryCaptions?.[i] ?? item.caption }));
+
 
   return {
     ...project,
     ...fields,
     media: { ...project.media, alt: mediaAlt ?? project.media.alt },
     promo: project.promo ? { ...project.promo, alt: promoAlt ?? project.promo.alt } : undefined,
-    gallery: project.gallery.map((item, index) => ({
-      ...item,
-      caption: galleryCaptions?.[index] ?? item.caption,
-    })),
+    gallery,
+    coverImage: gallery[0]?.imageUrl ?? project.coverImage,
     platforms: project.platforms?.map((platform) => ({
       ...platform,
       ...(platforms?.[platform.id] ?? {}),
