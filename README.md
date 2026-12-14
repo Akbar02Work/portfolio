@@ -11,6 +11,8 @@
   </a>
 </p>
 
+https://github.com/user-attachments/assets/e02d29a1-7798-4bcb-b27d-bea5fb51a902
+
 One portfolio, two interfaces: [Business](https://www.akbar02work.com) presents
 projects and engineering decisions; [Creative](https://www.akbar02work.com/creative/)
 presents motion, atmosphere and personality. Both ship from one repository.
