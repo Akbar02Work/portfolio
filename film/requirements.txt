@@ -1,0 +1,6 @@
+brotli==1.2.1
+fonttools==4.60.2
+imageio-ffmpeg==0.6.0
+numpy==2.0.2
+pillow==11.3.0
+scipy==1.13.1

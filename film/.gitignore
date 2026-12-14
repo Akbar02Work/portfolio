@@ -1,0 +1,5 @@
+/.venv/
+/cache/
+/render
+/*.mp4
+__pycache__/
