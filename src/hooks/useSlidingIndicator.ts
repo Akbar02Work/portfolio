@@ -1,118 +1,110 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
+import { useIsomorphicLayoutEffect } from "@/lib/hydration";
+import { prefersReducedMotion } from "@/lib/motion";
 
 export const slidingIndicatorTransition =
   "transition-[transform,width] duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
 
 const HIDDEN_CLIP = "inset(0 100% 0 0)";
+type ItemBox = { value: string; left: number; top: number; width: number; height: number; el: HTMLElement };
+type LabelBox = { el: HTMLElement; left: number; right: number; width: number };
+export type DragMetrics = { step: number; maxX: number; baseLeft: number };
 
-/** A shared background whose foreground labels follow its rendered bounds. */
-export const useSlidingIndicator = (
-  value: string,
-  { position = null, itemsKey = "" }: { position?: number | null; itemsKey?: string } = {},
-) => {
+const applyClips = (labels: LabelBox[], pillLeft: number, pillWidth: number) => {
+  const pillRight = pillLeft + pillWidth;
+  for (const l of labels) {
+    const left = Math.max(0, Math.min(l.width, pillLeft - l.left));
+    const right = Math.max(0, Math.min(l.width, l.right - pillRight));
+    const clip = left + right >= l.width ? HIDDEN_CLIP : `inset(0 ${right}px 0 ${left}px)`;
+    if (l.el.style.clipPath !== clip) l.el.style.clipPath = clip;
+  }
+};
+
+/** Shared sliding pill with cached layout geometry (zero reflows during drag) and transition-synced label clips. */
+export const useSlidingIndicator = (value: string, { position = null, itemsKey = "" }: { position?: number | null; itemsKey?: string } = {}) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
-  const selectionRef = useRef({ value, position });
-  const updateRef = useRef<(() => void) | null>(null);
+  const selRef = useRef({ value, position });
+  const cacheRef = useRef<{ items: ItemBox[]; labels: LabelBox[]; rootLeft: number; initialized: boolean }>({ items: [], labels: [], rootLeft: 0, initialized: false });
+  const applyRef = useRef<((dragPos?: number | null) => void) | null>(null);
 
-  useLayoutEffect(() => {
-    selectionRef.current = { value, position };
-    updateRef.current?.();
-  }, [value, position, itemsKey]);
+  const setDragPosition = useCallback((dragPos: number | null) => { selRef.current.position = dragPos; applyRef.current?.(dragPos); }, []);
+  const getDragMetrics = useCallback((): DragMetrics => {
+    const { items } = cacheRef.current;
+    const first = items[0], second = items[1], last = items[items.length - 1];
+    return first && second && last
+      ? { step: Math.max(1, second.left - first.left), maxX: Math.max(0, last.left - first.left), baseLeft: first.left }
+      : { step: 38, maxX: 38, baseLeft: 0 };
+  }, []);
 
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const indicator = indicatorRef.current;
+  useIsomorphicLayoutEffect(() => { selRef.current = { value, position }; applyRef.current?.(); }, [value, position, itemsKey]);
+
+  useIsomorphicLayoutEffect(() => {
+    const root = rootRef.current, indicator = indicatorRef.current;
     if (!root || !indicator) return;
+    const media = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+    let frame: number | null = null, disposed = false;
+    const stopSync = () => { if (frame !== null) { cancelAnimationFrame(frame); frame = null; } };
 
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let initialized = false;
-    let frame: number | null = null;
-    let disposed = false;
-
-    const stopSync = () => {
-      if (frame !== null) cancelAnimationFrame(frame);
-      frame = null;
+    const measure = () => {
+      const rr = root.getBoundingClientRect(), ox = rr.left + root.clientLeft - root.scrollLeft, oy = rr.top + root.clientTop - root.scrollTop;
+      const items = Array.from(root.querySelectorAll<HTMLElement>("[data-indicator-value]")).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { value: el.dataset.indicatorValue ?? "", left: r.left - ox, top: r.top - oy, width: r.width, height: r.height, el };
+      });
+      const labels = Array.from(root.querySelectorAll<HTMLElement>("[data-indicator-label]")).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { el, left: r.left - ox, right: r.right - ox, width: r.width };
+      });
+      cacheRef.current = { items, labels, rootLeft: ox, initialized: cacheRef.current.initialized };
     };
 
-    const syncClips = () => {
-      const pill = indicator.getBoundingClientRect();
-      const labels = Array.from(root.querySelectorAll<HTMLElement>("[data-indicator-label]"));
-      // Read every label before writing masks to avoid repeated layout flushes.
-      const clips = labels.map((label) => {
-        const bounds = label.getBoundingClientRect();
-        const left = Math.max(0, Math.min(bounds.width, pill.left - bounds.left));
-        const right = Math.max(0, Math.min(bounds.width, bounds.right - pill.right));
-        return left + right >= bounds.width ? HIDDEN_CLIP : `inset(0 ${right}px 0 ${left}px)`;
-      });
-      labels.forEach((label, index) => {
-        const clip = clips[index];
-        if (clip !== undefined && label.style.clipPath !== clip) label.style.clipPath = clip;
-      });
-      return pill;
-    };
-
-    const update = () => {
+    const apply = (overridePos?: number | null) => {
       stopSync();
-      const items = Array.from(root.querySelectorAll<HTMLElement>("[data-indicator-value]"));
-      const { value: selected, position: draggedPosition } = selectionRef.current;
-      const target = items.find((item) => item.dataset.indicatorValue === selected);
-      const bounds = target?.getBoundingClientRect();
-      if (!bounds?.width) {
-        indicator.style.opacity = "0";
-        initialized = false;
-        root.querySelectorAll<HTMLElement>("[data-indicator-label]").forEach((label) => {
-          label.style.clipPath = label.parentElement === target ? "inset(0)" : HIDDEN_CLIP;
-        });
+      const cache = cacheRef.current, selected = selRef.current.value;
+      const draggedPos = overridePos !== undefined ? overridePos : selRef.current.position;
+      if (!cache.items.length) measure();
+      const target = cache.items.find((i) => i.value === selected);
+      if (!target?.width) {
+        indicator.style.opacity = "0"; cache.initialized = false;
+        for (const l of cache.labels) l.el.style.clipPath = l.el.parentElement === target?.el ? "inset(0)" : HIDDEN_CLIP;
         return;
       }
-
-      const rootBounds = root.getBoundingClientRect();
-      const left = draggedPosition === null
-        ? bounds.left
-        : (items[0]?.getBoundingClientRect().left ?? bounds.left) + draggedPosition;
-      const animate = initialized && draggedPosition === null && !media.matches;
+      const x = draggedPos === null ? target.left : (cache.items[0]?.left ?? target.left) + draggedPos;
+      const animate = cache.initialized && draggedPos === null && !prefersReducedMotion();
       indicator.style.transition = animate ? "" : "none";
-      indicator.style.width = `${bounds.width}px`;
-      indicator.style.height = `${bounds.height}px`;
-      indicator.style.top = `${bounds.top - rootBounds.top - root.clientTop + root.scrollTop}px`;
-      indicator.style.transform = `translate3d(${left - rootBounds.left - root.clientLeft + root.scrollLeft}px, 0, 0)`;
-      indicator.style.opacity = "1";
-      initialized = true;
-      const pill = syncClips();
-
-      if (animate && (Math.abs(pill.left - left) > 0.01 || Math.abs(pill.width - bounds.width) > 0.01)) {
-        // Follow the CSS transition, including a new selection during a glide.
-        // One final pass after 300ms also handles a throttled/background frame.
-        const until = performance.now() + 300;
-        const tick = (now: number) => {
-          syncClips();
-          frame = now < until ? requestAnimationFrame(tick) : null;
-        };
-        frame = requestAnimationFrame(tick);
-      }
+      indicator.style.width = `${target.width}px`; indicator.style.height = `${target.height}px`;
+      indicator.style.top = `${target.top}px`; indicator.style.transform = `translate3d(${x}px, 0, 0)`; indicator.style.opacity = "1";
+      cache.initialized = true;
+      if (!animate) { applyClips(cache.labels, x, target.width); return; }
+      const until = performance.now() + 340;
+      const tick = (now: number) => {
+        const pill = indicator.getBoundingClientRect();
+        applyClips(cacheRef.current.labels, pill.left - cacheRef.current.rootLeft, pill.width);
+        frame = now < until ? requestAnimationFrame(tick) : null;
+      };
+      frame = requestAnimationFrame(tick);
     };
 
-    updateRef.current = update;
-    update();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(root);
-    root.querySelectorAll("[data-indicator-value]").forEach((item) => observer?.observe(item));
-    window.addEventListener("resize", update);
-    media.addEventListener("change", update);
-    void document.fonts?.ready.then(() => {
-      if (!disposed) update();
-    });
-
-    return () => {
-      disposed = true;
+    const onTransitionEnd = () => {
       stopSync();
-      updateRef.current = null;
-      observer?.disconnect();
-      window.removeEventListener("resize", update);
-      media.removeEventListener("change", update);
+      const target = cacheRef.current.items.find((i) => i.value === selRef.current.value);
+      if (target?.width && selRef.current.position === null) applyClips(cacheRef.current.labels, target.left, target.width);
+    };
+
+    const refresh = () => { measure(); apply(); };
+    applyRef.current = apply;
+    refresh();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refresh);
+    ro?.observe(root); cacheRef.current.items.forEach((i) => ro?.observe(i.el));
+    indicator.addEventListener("transitionend", onTransitionEnd);
+    media?.addEventListener?.("change", refresh);
+    void document.fonts?.ready.then(() => { if (!disposed) refresh(); });
+    return () => {
+      disposed = true; stopSync(); applyRef.current = null; ro?.disconnect();
+      indicator.removeEventListener("transitionend", onTransitionEnd); media?.removeEventListener?.("change", refresh);
     };
   }, [itemsKey]);
 
-  return { rootRef, indicatorRef };
+  return { rootRef, indicatorRef, setDragPosition, getDragMetrics };
 };

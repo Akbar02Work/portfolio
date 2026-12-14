@@ -1,117 +1,66 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FocusEvent,
-  type KeyboardEvent,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import type { ProjectSummary } from "@/data/projectsSummary";
 
-type UseProjectsMenuOptions = {
-  projects: ProjectSummary[];
-  closeDelayMs?: number;
+/** Roving menu-item index with proper wrap-around (including ArrowUp when index === -1). */
+export const nextMenuIndex = (key: string, current: number, length: number): number | null => {
+  if (length <= 0) return null;
+  if (key === "ArrowDown") return (current + 1) % length;
+  if (key === "ArrowUp") return current < 0 ? length - 1 : (current - 1 + length) % length;
+  if (key === "Home") return 0;
+  if (key === "End") return length - 1;
+  return null;
 };
 
-export const useProjectsMenu = ({
-  projects,
-  closeDelayMs = 220,
-}: UseProjectsMenuOptions) => {
-  const [isProjectsMenuOpen, setIsProjectsMenuOpen] = useState(false);
+export const useProjectsMenu = ({ projects, closeDelayMs = 220 }: { projects: ProjectSummary[]; closeDelayMs?: number }) => {
+  const [isProjectsMenuOpen, setOpen] = useState(false);
   const projectsMenuRef = useRef<HTMLDivElement | null>(null);
   const projectsTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const closeTimerRef = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
 
-  const clearCloseTimer = useCallback(() => {
-    if (closeTimerRef.current === null) return;
-    window.clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = null;
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) { window.clearTimeout(timerRef.current); timerRef.current = null; }
   }, []);
-
-  const openProjectsMenu = useCallback(() => {
-    clearCloseTimer();
-    setIsProjectsMenuOpen(true);
-  }, [clearCloseTimer]);
-
-  const closeProjectsMenuNow = useCallback(() => {
-    clearCloseTimer();
-    setIsProjectsMenuOpen(false);
-  }, [clearCloseTimer]);
-
+  const openProjectsMenu = useCallback(() => { clearTimer(); setOpen(true); }, [clearTimer]);
+  const closeProjectsMenuNow = useCallback(() => { clearTimer(); setOpen(false); }, [clearTimer]);
   const scheduleCloseProjectsMenu = useCallback(() => {
-    clearCloseTimer();
-    closeTimerRef.current = window.setTimeout(() => {
-      closeTimerRef.current = null;
-      setIsProjectsMenuOpen(false);
-    }, closeDelayMs);
-  }, [clearCloseTimer, closeDelayMs]);
+    clearTimer();
+    timerRef.current = window.setTimeout(() => { timerRef.current = null; setOpen(false); }, closeDelayMs);
+  }, [clearTimer, closeDelayMs]);
 
-  useEffect(() => clearCloseTimer, [clearCloseTimer]);
+  useEffect(() => clearTimer, [clearTimer]);
 
-  const focusFirstProjectItem = useCallback(() => {
-    const firstItem =
-      projectsMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
-    firstItem?.focus();
-  }, []);
+  const handleProjectsBlur = useCallback((e: FocusEvent<HTMLLIElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) closeProjectsMenuNow();
+  }, [closeProjectsMenuNow]);
 
-  const handleProjectsBlur = useCallback(
-    (event: FocusEvent<HTMLLIElement>) => {
-      const nextFocus = event.relatedTarget as Node | null;
-      if (!event.currentTarget.contains(nextFocus)) {
-        closeProjectsMenuNow();
-      }
-    },
-    [closeProjectsMenuNow]
-  );
+  const handleProjectsKeyDown = useCallback((e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      openProjectsMenu();
+      requestAnimationFrame(() => projectsMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true }));
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeProjectsMenuNow();
+    }
+  }, [closeProjectsMenuNow, openProjectsMenu]);
 
-  const handleProjectsKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        openProjectsMenu();
-        window.requestAnimationFrame(focusFirstProjectItem);
-      }
-
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeProjectsMenuNow();
-      }
-    },
-    [closeProjectsMenuNow, focusFirstProjectItem, openProjectsMenu]
-  );
-
-  const handleProjectsMenuKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeProjectsMenuNow();
-        projectsTriggerRef.current?.focus();
-        return;
-      }
-      const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-      const index = items.indexOf(document.activeElement as HTMLElement);
-      let nextIndex: number;
-      if (event.key === "ArrowDown") nextIndex = (index + 1) % items.length;
-      else if (event.key === "ArrowUp") nextIndex = (index - 1 + items.length) % items.length;
-      else if (event.key === "Home") nextIndex = 0;
-      else if (event.key === "End") nextIndex = items.length - 1;
-      else return;
-      event.preventDefault();
-      items[nextIndex]?.focus();
-    },
-    [closeProjectsMenuNow]
-  );
+  const handleProjectsMenuKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeProjectsMenuNow();
+      projectsTriggerRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const next = nextMenuIndex(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);
+    if (next === null) return;
+    e.preventDefault();
+    items[next]?.focus({ preventScroll: true });
+  }, [closeProjectsMenuNow]);
 
   return {
-    projectMenu: projects,
-    isProjectsMenuOpen,
-    openProjectsMenu,
-    closeProjectsMenuNow,
-    scheduleCloseProjectsMenu,
-    projectsMenuRef,
-    projectsTriggerRef,
-    handleProjectsBlur,
-    handleProjectsKeyDown,
-    handleProjectsMenuKeyDown,
+    projectMenu: projects, isProjectsMenuOpen, openProjectsMenu, closeProjectsMenuNow,
+    scheduleCloseProjectsMenu, projectsMenuRef, projectsTriggerRef,
+    handleProjectsBlur, handleProjectsKeyDown, handleProjectsMenuKeyDown,
   };
 };

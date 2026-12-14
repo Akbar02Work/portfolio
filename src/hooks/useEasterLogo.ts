@@ -1,77 +1,30 @@
 import { useCallback, useEffect, useRef, type MouseEvent } from "react";
 import { scrollBehavior } from "@/lib/motion";
 
-type UseEasterLogoOptions = {
-  pathname: string;
-  homePath: string;
-  /** Called when the logo has been clicked `clicksRequired` times. */
-  onUnlock: () => void;
-  clicksRequired?: number;
-  clickWindowMs?: number;
-};
+const trimSlash = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p);
 
 export const useEasterLogo = ({
-  pathname,
-  homePath,
-  onUnlock,
-  clicksRequired = 3,
-  clickWindowMs = 1600,
-}: UseEasterLogoOptions) => {
-  const easterClickCountRef = useRef(0);
-  const easterResetTimerRef = useRef<number | null>(null);
+  pathname, homePath, onUnlock, clicksRequired = 3, clickWindowMs = 1600,
+}: { pathname: string; homePath: string; onUnlock: () => void; clicksRequired?: number; clickWindowMs?: number }) => {
+  const countRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
 
-  const resetEasterSequence = useCallback(() => {
-    easterClickCountRef.current = 0;
-    if (easterResetTimerRef.current !== null) {
-      window.clearTimeout(easterResetTimerRef.current);
-      easterResetTimerRef.current = null;
-    }
+  const reset = useCallback(() => {
+    countRef.current = 0;
+    if (timerRef.current !== null) { window.clearTimeout(timerRef.current); timerRef.current = null; }
   }, []);
 
-  const scheduleEasterReset = useCallback(() => {
-    if (easterResetTimerRef.current !== null) {
-      window.clearTimeout(easterResetTimerRef.current);
-    }
-    easterResetTimerRef.current = window.setTimeout(() => {
-      resetEasterSequence();
-    }, clickWindowMs);
-  }, [clickWindowMs, resetEasterSequence]);
+  useEffect(() => reset, [pathname, reset]);
 
-  const handleLogoClick = useCallback(
-    (event: MouseEvent<HTMLAnchorElement>) => {
-      if (pathname !== homePath) return;
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  const handleLogoClick = useCallback((e: MouseEvent<HTMLAnchorElement>) => {
+    if (trimSlash(pathname) !== trimSlash(homePath)) return;
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    e.preventDefault();
+    if (++countRef.current >= clicksRequired) { reset(); onUnlock(); return; }
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(reset, clickWindowMs);
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  }, [clickWindowMs, clicksRequired, homePath, onUnlock, pathname, reset]);
 
-      event.preventDefault();
-      easterClickCountRef.current += 1;
-
-      if (easterClickCountRef.current >= clicksRequired) {
-        resetEasterSequence();
-        onUnlock();
-        return;
-      }
-
-      scheduleEasterReset();
-      window.scrollTo({ top: 0, behavior: scrollBehavior() });
-    },
-    [
-      clicksRequired,
-      homePath,
-      onUnlock,
-      pathname,
-      resetEasterSequence,
-      scheduleEasterReset,
-    ]
-  );
-
-  useEffect(
-    () => () => {
-      resetEasterSequence();
-    },
-    [resetEasterSequence]
-  );
-
-  return {
-    handleLogoClick,
-  };
+  return { handleLogoClick };
 };

@@ -4,27 +4,13 @@ import { Footer } from "@/components/sections/Footer";
 import { BackToTop } from "@/components/BackToTop";
 import { cn } from "@/lib/utils";
 
-type MainLayoutProps = {
-    children: ReactNode;
-    variant?: "home" | "detail";
-    className?: string;
-    showFooter?: boolean;
-    showBackToTop?: boolean;
-};
-
-export const MainLayout = ({
-    children,
-    variant = "home",
-    className = "",
-    showFooter = true,
-    showBackToTop = true,
-}: MainLayoutProps) => {
-    return (
-        <div className={cn("min-h-screen", className)}>
-            <Navbar variant={variant} />
-            <main className="flex-grow">{children}</main>
-            {showFooter ? <Footer /> : null}
-            {showBackToTop ? <BackToTop /> : null}
-        </div>
-    );
-};
+export const MainLayout = ({ children, variant = "home", className = "", showFooter = true, showBackToTop = true }: {
+  children: ReactNode; variant?: "home" | "detail"; className?: string; showFooter?: boolean; showBackToTop?: boolean;
+}) => (
+  <div className={cn("min-h-screen", className)}>
+    <Navbar variant={variant} />
+    <main className="flex-grow">{children}</main>
+    {showFooter && <Footer />}
+    {showBackToTop && <BackToTop />}
+  </div>
+);

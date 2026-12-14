@@ -13,8 +13,8 @@ motion and atmosphere.
   the shader, custom cursor, smooth scrolling and animated reveals; live preference
   changes are handled too.
 - Three quick logo clicks on the Business home page open the Creative/Old chooser.
-  Production links use the current origin; dev uses Business port 5173 and
-  Creative HTTPS port 5174.
+  Production links use the current origin; dev uses Business port 1618 and
+  Creative HTTPS port 2618.
 - Visual references: [specia1ne](https://specia1ne.com/),
   [stabondar](https://www.stabondar.com/), [otsuka-air](https://otsuka-air.jp/).
 
@@ -27,7 +27,7 @@ npm --prefix creative ci
 npm --prefix creative run dev
 ```
 
-`npm run dev:pair` runs both apps on Linux/macOS. Build or lint Creative alone with
+`npm run dev` from the repository root runs both apps on Linux/macOS. Build or lint Creative alone with
 `npm --prefix creative run build` / `npm --prefix creative run lint`; a standalone
 build does not refresh the root embed.
 

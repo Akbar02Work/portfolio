@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv, normalizePath, type ViteDevServer } from "vite";
+import { defineConfig, loadEnv, normalizePath, type Plugin, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
 import path from "path";
@@ -15,102 +15,60 @@ const alternatesFor = (neutralPath: string) => [
   { hrefLang: "x-default", path: localizePath(neutralPath, "en") },
 ];
 
-const localeRouteFields = (locale: Locale, neutralPath: string) => ({
-  path: localizePath(neutralPath, locale),
-  preloadFonts: locale === "ru" ? ["/fonts/Geist-cyrillic.woff2", "/fonts/GeistMono-cyrillic.woff2"] : undefined,
-  lang: HTML_LANG[locale],
-  ogLocale: OG_LOCALE[locale],
-  siteName: messages[locale].seo.siteName,
-  alternates: alternatesFor(neutralPath),
-});
-
-const publicRoutes: PrerenderRoute[] = LOCALES.flatMap((locale): PrerenderRoute[] => [
-  {
-    ...localeRouteFields(locale, "/"),
-    title: messages[locale].seo.homeTitle,
-    description: messages[locale].seo.homeDescription,
-    image: OG_IMAGE[locale],
-  },
-  ...publicProjectsCatalogByLocale[locale].map(
-    (project): PrerenderRoute => ({
-      ...localeRouteFields(locale, `/projects/${project.slug}`),
-      title: messages[locale].seo.projectTitle(project.title),
-      description: project.description,
-      image: project.socialImage || project.coverImage || OG_IMAGE[locale],
-      // The promo opens the gallery: its player module and poster are the first paint.
-      preloadModules: [
-        "src/pages/ProjectDetail.tsx",
-        ...(project.promo ? ["src/components/project/PromoPlayer.tsx"] : []),
-      ],
-      themeImage: project.promo
-        ? { light: project.promo.light.poster, dark: project.promo.dark.poster }
-        : undefined,
-    })
-  ),
-]);
-
-// https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const base = env.VITE_BASE_URL ? env.VITE_BASE_URL.replace(/\/?$/, "/") : "/";
+  const withRouteBase = (url: string) => `${base}${url.replace(/^\//, "")}`;
   const dataDir = normalizePath(path.resolve(import.meta.dirname, "src/data"));
-  const devHost = env.VITE_DEV_HOST || "127.0.0.1";
-  const isProd = mode === "production";
-  const sourcemap = !isProd || env.VITE_SOURCEMAP === "true";
-  const shouldAnalyze = process.env.ANALYZE === "true";
-  const devPort = Number(env.VITE_DEV_PORT) || 5173;
-  const routes = publicRoutes.map((route): PrerenderRoute => {
-    if (route.path === "/" || route.path === localizePath("/", "ru")) {
-      return {
-        ...route,
-        renderApp: true,
-        preloadImage: {
-          src: `${base}avatar.webp`,
-          type: "image/webp",
-          srcSet: heroPortraitSrcSet("webp", base),
-          sizes: HERO_PORTRAIT_SIZES,
-        },
-      };
-    }
-    if (route.themeImage) {
-      const withRouteBase = (url: string) => `${base}${url.replace(/^\//, "")}`;
-      return {
-        ...route,
-        themeImage: { light: withRouteBase(route.themeImage.light), dark: withRouteBase(route.themeImage.dark) },
-      };
-    }
-    return route;
+
+  const localeFields = (locale: Locale, neutralPath: string) => ({
+    path: localizePath(neutralPath, locale),
+    preloadFonts: locale === "ru" ? [withRouteBase("/fonts/Geist-cyrillic.woff2"), withRouteBase("/fonts/GeistMono-cyrillic.woff2")] : undefined,
+    lang: HTML_LANG[locale],
+    ogLocale: OG_LOCALE[locale],
+    siteName: messages[locale].seo.siteName,
+    alternates: alternatesFor(neutralPath),
   });
+
+  const routes: PrerenderRoute[] = LOCALES.flatMap((locale): PrerenderRoute[] => [
+    {
+      ...localeFields(locale, "/"),
+      title: messages[locale].seo.homeTitle,
+      description: messages[locale].seo.homeDescription,
+      image: OG_IMAGE[locale],
+      renderApp: true,
+      preloadImage: { src: `${base}avatar.webp`, type: "image/webp", srcSet: heroPortraitSrcSet("webp", base), sizes: HERO_PORTRAIT_SIZES },
+    },
+    ...publicProjectsCatalogByLocale[locale].map((project): PrerenderRoute => ({
+      ...localeFields(locale, `/projects/${project.slug}`),
+      title: messages[locale].seo.projectTitle(project.title),
+      description: project.description,
+      image: project.socialImage || project.coverImage || OG_IMAGE[locale],
+      preloadModules: ["src/pages/ProjectDetail.tsx", ...(project.promo ? ["src/components/project/PromoPlayer.tsx"] : [])],
+      themeImage: project.promo ? { light: withRouteBase(project.promo.light.poster), dark: withRouteBase(project.promo.dark.poster) } : undefined,
+    })),
+  ]);
+
+  const publicProjectDataPlugin: Plugin = {
+    name: "public-project-data",
+    apply: "build",
+    load(id) {
+      const cleanId = id.split("?")[0];
+      if (cleanId === `${dataDir}/projectsSummary.ts`) {
+        return `export const projectsSummaryByLocale = ${JSON.stringify(projectsSummaryByLocale)};\nexport const comingSoon = ${JSON.stringify(comingSoon)};`;
+      }
+      if (cleanId === `${dataDir}/projectCatalog.ts`) {
+        return `export const projectsCatalogByLocale = ${JSON.stringify(publicProjectsCatalogByLocale)};`;
+      }
+    },
+  };
 
   return {
     base,
-    server: {
-      host: devHost,
-      port: devPort,
-      strictPort: true,
-      hmr: {
-        overlay: false,
-      },
-    },
+    server: { host: env.VITE_DEV_HOST || "127.0.0.1", port: Number(env.VITE_DEV_PORT) || 1618, strictPort: true, hmr: { overlay: false } },
     plugins: [
       react(),
-      {
-        // Emit just card data on home. The lazy detail route gets published cases only.
-        // Dev and the build-time renderer use the same source modules directly.
-        name: "public-project-data",
-        apply: "build",
-        load(id) {
-          if (id === `${dataDir}/projectsSummary.ts`) {
-            return [
-              `export const projectsSummaryByLocale = ${JSON.stringify(projectsSummaryByLocale)};`,
-              `export const comingSoon = ${JSON.stringify(comingSoon)};`,
-            ].join("\n");
-          }
-          if (id === `${dataDir}/projectCatalog.ts`) {
-            return `export const projectsCatalogByLocale = ${JSON.stringify(publicProjectsCatalogByLocale)};`;
-          }
-        },
-      },
+      publicProjectDataPlugin,
       {
         name: "old-archive-dev-routes",
         apply: "serve",
@@ -118,17 +76,8 @@ export default defineConfig(({ mode }) => {
           server.middlewares.use((req, res, next) => {
             const url = new URL(req.url ?? "/", "http://localhost");
             const archivePath = `${server.config.base}old`;
-            if (url.pathname === archivePath) {
-              res.writeHead(307, { Location: `${archivePath}/${url.search}` });
-              res.end();
-              return;
-            }
-            if (
-              url.pathname === `${archivePath}/` ||
-              url.pathname === `${archivePath}/projects` ||
-              url.pathname.startsWith(`${archivePath}/projects/`) ||
-              url.pathname === `${archivePath}/easter`
-            ) {
+            if (url.pathname === archivePath) { res.writeHead(307, { Location: `${archivePath}/${url.search}` }); res.end(); return; }
+            if (url.pathname === `${archivePath}/` || url.pathname === `${archivePath}/projects` || url.pathname.startsWith(`${archivePath}/projects/`) || url.pathname === `${archivePath}/easter`) {
               req.url = `${archivePath}/index.html${url.search}`;
             }
             next();
@@ -139,38 +88,15 @@ export default defineConfig(({ mode }) => {
         siteUrl: SITE_URL,
         draftSlugs: projectsCatalog.filter(({ published }) => !published).map(({ slug }) => slug),
         routes,
-        app: { entry: "src/entry-server.tsx", plugins: [react()] },
+        app: { entry: "src/entry-server.tsx", plugins: [react(), publicProjectDataPlugin] },
       }),
-      ...(shouldAnalyze
-        ? [
-            visualizer({
-              filename: "dist/stats.html",
-              gzipSize: true,
-              brotliSize: true,
-              open: false,
-              template: "treemap",
-            }),
-          ]
-        : []),
+      ...(process.env.ANALYZE === "true" ? [visualizer({ filename: "dist/stats.html", gzipSize: true, brotliSize: true, open: false, template: "treemap" })] : []),
     ],
-    resolve: {
-      alias: {
-        "@": path.resolve(import.meta.dirname, "./src"),
-      },
-    },
+    resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
     build: {
-      sourcemap,
+      sourcemap: mode !== "production" || env.VITE_SOURCEMAP === "true",
       reportCompressedSize: true,
-      rolldownOptions: {
-        output: {
-          minify: {
-            compress: {
-              dropConsole: true,
-              dropDebugger: true,
-            },
-          },
-        },
-      },
+      rolldownOptions: { output: { minify: { compress: { dropConsole: true, dropDebugger: true } } } },
     },
   };
 });

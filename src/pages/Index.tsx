@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { PageSeo } from "@/components/PageSeo";
 import { Hero } from "@/components/sections/Hero";
@@ -9,6 +9,7 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { comingSoon, projectsSummaryByLocale } from "@/data/projectsSummary";
 import { useI18n } from "@/i18n/useI18n";
 import { useReloadScroll } from "@/hooks/useReloadScroll";
+import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 
 const Index = () => {
   useReloadScroll();
@@ -16,68 +17,34 @@ const Index = () => {
   const navigate = useNavigate();
   const { locale } = useI18n();
 
-  // Handle state-driven navigation (e.g., from ProjectDetail).
-  // Instant jump — the curtain already handles the visual transition.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const scrollTo = (location.state as { scrollTo?: string } | null)?.scrollTo;
     if (!scrollTo) return;
-
-    if (scrollTo === "home") {
-      window.scrollTo(0, 0);
-    } else {
-      const element = document.getElementById(scrollTo);
-      if (element) {
-        element.scrollIntoView({ behavior: "instant" });
-      }
-    }
-
+    if (scrollTo === "home") window.scrollTo(0, 0);
+    else document.getElementById(scrollTo)?.scrollIntoView({ behavior: "instant" });
     navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state, navigate]);
 
   useEffect(() => {
-    const navigationEntry = performance.getEntriesByType(
-      "navigation"
-    )[0] as PerformanceNavigationTiming | undefined;
-    if (navigationEntry?.type !== "reload") return;
-
-    const handleFirstWheel = (event: WheelEvent) => {
-      if (event.deltaY === 0) return;
-
-      window.removeEventListener("wheel", handleFirstWheel);
-      const scrollYBeforeWheel = window.scrollY;
-      const deltaMultiplier =
-        event.deltaMode === WheelEvent.DOM_DELTA_LINE
-          ? 16
-          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-            ? window.innerHeight
-            : 1;
-
-      window.requestAnimationFrame(() => {
-        if (Math.abs(window.scrollY - scrollYBeforeWheel) < 1) {
-          window.scrollBy({
-            top: event.deltaY * deltaMultiplier,
-            behavior: "auto",
-          });
-        }
-      });
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type !== "reload") return;
+    const onFirstWheel = (e: WheelEvent) => {
+      if (e.deltaY === 0) return;
+      window.removeEventListener("wheel", onFirstWheel);
+      const before = window.scrollY;
+      const mult = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? window.innerHeight : 1;
+      requestAnimationFrame(() => { if (Math.abs(window.scrollY - before) < 1) window.scrollBy({ top: e.deltaY * mult, behavior: "auto" }); });
     };
-
-    window.addEventListener("wheel", handleFirstWheel, { passive: true });
-    return () => window.removeEventListener("wheel", handleFirstWheel);
+    window.addEventListener("wheel", onFirstWheel, { passive: true });
+    return () => window.removeEventListener("wheel", onFirstWheel);
   }, []);
 
   return (
-    <MainLayout
-      variant="home"
-      className="bg-background text-gray-900 dark:text-slate-100 antialiased overflow-x-clip font-sans"
-    >
+    <MainLayout variant="home" className="bg-background text-gray-900 dark:text-slate-100 antialiased overflow-x-clip font-sans">
       <PageSeo />
       <Hero />
       <TechStack />
-      <Projects
-        projects={projectsSummaryByLocale[locale]}
-        comingSoon={comingSoon}
-      />
+      <Projects projects={projectsSummaryByLocale[locale]} comingSoon={comingSoon} />
       <About />
     </MainLayout>
   );

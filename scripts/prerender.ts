@@ -3,312 +3,154 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin, PluginOption, ResolvedConfig } from "vite";
 
-export interface PrerenderAlternate {
-  hrefLang: string;
-  path: string;
-}
-
+export interface PrerenderAlternate { hrefLang: string; path: string }
 export interface PrerenderRoute {
-  path: string;
-  title: string;
-  description: string;
-  image: string;
-  /** Value for <html lang>; defaults to the template's. */
-  lang?: string;
-  ogLocale?: string;
-  siteName?: string;
-  /** Extra font files to preload (e.g. a script-specific subset). */
-  preloadFonts?: string[];
-  /** hreflang alternates (including this route itself). */
+  path: string; title: string; description: string; image: string;
+  lang?: string; ogLocale?: string; siteName?: string; preloadFonts?: string[];
   alternates?: PrerenderAlternate[];
   preloadImage?: { src: string; type?: string; srcSet?: string; sizes?: string };
-  /** Source modules to start fetching on direct requests to this route. */
-  preloadModules?: string[];
-  /**
-   * Theme-dependent image to fetch early. The theme is only known to
-   * public/scripts/theme-init.js, which receives both URLs and preloads one.
-   */
-  themeImage?: { light: string; dark: string };
-  /** Render the page markup at build time; the client hydrates it. */
-  renderApp?: boolean;
+  preloadModules?: string[]; themeImage?: { light: string; dark: string }; renderApp?: boolean;
 }
-
 interface PrerenderOptions {
-  siteUrl: string;
-  routes: PrerenderRoute[];
-  draftSlugs?: string[];
-  /** Server entry exporting `render(url): string`, built with these plugins. */
+  siteUrl: string; routes: PrerenderRoute[]; draftSlugs?: string[];
   app?: { entry: string; plugins: PluginOption[] };
 }
 
-type RenderApp = (url: string) => string;
 const ROOT_ELEMENT = '<div id="root"></div>';
 const THEME_INIT_SCRIPT = /<script(\b[^>]*\bsrc="[^"]*\/scripts\/theme-init\.js"[^>]*)>/;
+const SEO_META_RE = /\s*<meta\b[^>]*(?:name|property)\s*=\s*["'](?:title|description|og:(?:type|url|title|description|image|site_name|locale)|twitter:(?:card|url|title|description|image))["'][^>]*\/?>(?:\s*)/gi;
 
-/** Build the server entry into a temporary cache folder and load it. */
-const loadAppRenderer = async (
-  config: ResolvedConfig,
-  app: NonNullable<PrerenderOptions["app"]>
-): Promise<{ render: RenderApp; cleanup: () => Promise<void> }> => {
-  const { build } = await import("vite");
-  const outDir = path.join(config.root, "node_modules", ".cache", "prerender-ssr");
-  await build({
-    configFile: false,
-    root: config.root,
-    base: config.base,
-    mode: config.mode,
-    logLevel: "warn",
-    plugins: app.plugins,
-    resolve: { alias: config.resolve.alias },
-    // Bundle dependencies too: several are CommonJS without named ESM exports.
-    ssr: { noExternal: true },
-    build: {
-      ssr: app.entry,
-      outDir,
-      emptyOutDir: true,
-      minify: false,
-      sourcemap: false,
-      rolldownOptions: { output: { entryFileNames: "entry-server.mjs" } },
-    },
-  });
-  const module = (await import(pathToFileURL(path.join(outDir, "entry-server.mjs")).href)) as {
-    render: RenderApp;
-  };
-  return { render: module.render, cleanup: () => rm(outDir, { recursive: true, force: true }) };
-};
+export const escapeHtml = (v: string): string =>
+  v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-const SEO_META_KEYS = [
-  "title",
-  "description",
-  "og:type",
-  "og:url",
-  "og:title",
-  "og:description",
-  "og:image",
-  "og:site_name",
-  "og:locale",
-  "twitter:card",
-  "twitter:url",
-  "twitter:title",
-  "twitter:description",
-  "twitter:image",
-];
+const normalizeSiteUrl = (u: string): string => `${u.replace(/\/+$/, "")}/`;
+const resolveSiteUrl = (p: string, base: string): string => new URL(p.replace(/^\//, ""), base).toString();
 
-const escapeHtml = (value: string): string =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+export const stripRouteSeo = (template: string): string => template
+  .replace(/\s*<title\b[^>]*>[\s\S]*?<\/title>\s*/gi, "\n")
+  .replace(SEO_META_RE, "\n")
+  .replace(/\s*<link\b[^>]*rel\s*=\s*["'](?:canonical|alternate)["'][^>]*\/?>\s*/gi, "\n")
+  .replace(/\s*<!-- Route-specific prerendered SEO -->\s*/gi, "\n");
 
-const escapeRegExp = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-const normalizeSiteUrl = (siteUrl: string): string =>
-  `${siteUrl.replace(/\/+$/, "")}/`;
-
-const validateRoutes = (routes: PrerenderRoute[]): void => {
-  const paths = new Set<string>();
-
-  for (const route of routes) {
-    if (!route.path.startsWith("/") || route.path.includes("..")) {
-      throw new Error(`Invalid prerender route: ${route.path}`);
-    }
-    if (route.path !== "/" && route.path.endsWith("/")) {
-      throw new Error(`Prerender route must not have a trailing slash: ${route.path}`);
-    }
-    if (paths.has(route.path)) {
-      throw new Error(`Duplicate prerender route: ${route.path}`);
-    }
-    paths.add(route.path);
+export const validateRoutes = (routes: PrerenderRoute[]): void => {
+  const seen = new Set<string>();
+  for (const { path: p } of routes) {
+    if (!p.startsWith("/") || p.includes("..")) throw new Error(`Invalid prerender route: ${p}`);
+    if (p !== "/" && p.endsWith("/")) throw new Error(`Prerender route must not have a trailing slash: ${p}`);
+    if (seen.has(p)) throw new Error(`Duplicate prerender route: ${p}`);
+    seen.add(p);
   }
 };
 
-const renderRouteHtml = (
-  template: string,
-  route: PrerenderRoute,
-  siteUrl: string,
-  moduleHrefs: string[] = [],
-  appHtml?: string
+export const renderRouteHtml = (
+  strippedTemplate: string, route: PrerenderRoute, siteUrl: string, moduleHrefs: string[] = [], appHtml?: string,
 ): string => {
-  const canonicalUrl = new URL(route.path, siteUrl).toString();
-  const imageUrl = new URL(route.image, siteUrl).toString();
-  const metaKeyPattern = SEO_META_KEYS.map(escapeRegExp).join("|");
-
-  const withoutRouteSeo = template
-    .replace(/\s*<title\b[^>]*>[\s\S]*?<\/title>\s*/gi, "\n")
-    .replace(
-      new RegExp(
-        `\\s*<meta\\b[^>]*(?:name|property)\\s*=\\s*["'](?:${metaKeyPattern})["'][^>]*\\/?>(?:\\s*)`,
-        "gi"
-      ),
-      "\n"
-    )
-    .replace(/\s*<link\b[^>]*rel\s*=\s*["'](?:canonical|alternate)["'][^>]*\/?>\s*/gi, "\n")
-    .replace(/\s*<!-- Route-specific prerendered SEO -->\s*/gi, "\n");
-
+  if (!strippedTemplate.includes("</head>")) throw new Error("Cannot prerender routes: dist/index.html has no </head> tag");
+  const base = normalizeSiteUrl(siteUrl);
+  const canonical = resolveSiteUrl(route.path, base), image = resolveSiteUrl(route.image, base);
+  const meta = (attr: string, key: string, val: string) => `  <meta data-seo="true" ${attr}="${key}" content="${escapeHtml(val)}" />`;
   const tags = [
     "  <!-- Route-specific prerendered SEO -->",
     `  <title>${escapeHtml(route.title)}</title>`,
-    `  <meta name="title" content="${escapeHtml(route.title)}" />`,
-    `  <meta name="description" content="${escapeHtml(route.description)}" />`,
-    `  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
-    '  <meta property="og:type" content="website" />',
-    `  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
-    `  <meta property="og:title" content="${escapeHtml(route.title)}" />`,
-    `  <meta property="og:description" content="${escapeHtml(route.description)}" />`,
-    `  <meta property="og:image" content="${escapeHtml(imageUrl)}" />`,
-    `  <meta property="og:site_name" content="${escapeHtml(route.siteName ?? "Akbar Azizov Portfolio")}" />`,
-    ...(route.ogLocale ? [`  <meta property="og:locale" content="${escapeHtml(route.ogLocale)}" />`] : []),
-    ...(route.alternates ?? []).map(
-      (alternate) =>
-        `  <link rel="alternate" hreflang="${escapeHtml(alternate.hrefLang)}" href="${escapeHtml(new URL(alternate.path, siteUrl).toString())}" />`
-    ),
-    '  <meta name="twitter:card" content="summary_large_image" />',
-    `  <meta name="twitter:url" content="${escapeHtml(canonicalUrl)}" />`,
-    `  <meta name="twitter:title" content="${escapeHtml(route.title)}" />`,
-    `  <meta name="twitter:description" content="${escapeHtml(route.description)}" />`,
-    `  <meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`,
-  ].map((tag) => tag.replace(/^ {2}<(meta|link)\b/, '  <$1 data-seo="true"')).join("\n");
-  const preload = route.preloadImage;
-  // Omit href for responsive hints: older WebKit scanners fetch it in addition to imagesrcset.
-  const imageHint = preload ? [
-    '\n  <link rel="preload" as="image"',
-    preload.srcSet ? "" : ` href="${escapeHtml(preload.src)}"`,
-    preload.type ? ` type="${escapeHtml(preload.type)}"` : "",
-    preload.srcSet ? ` imagesrcset="${escapeHtml(preload.srcSet)}"` : "",
-    preload.sizes ? ` imagesizes="${escapeHtml(preload.sizes)}"` : "",
-    " />",
-  ].join("") : "";
+    meta("name", "title", route.title), meta("name", "description", route.description),
+    `  <link data-seo="true" rel="canonical" href="${escapeHtml(canonical)}" />`,
+    meta("property", "og:type", "website"), meta("property", "og:url", canonical),
+    meta("property", "og:title", route.title), meta("property", "og:description", route.description),
+    meta("property", "og:image", image), meta("property", "og:site_name", route.siteName ?? "Akbar Azizov Portfolio"),
+    ...(route.ogLocale ? [meta("property", "og:locale", route.ogLocale)] : []),
+    ...(route.alternates ?? []).map((a) => `  <link data-seo="true" rel="alternate" hreflang="${escapeHtml(a.hrefLang)}" href="${escapeHtml(resolveSiteUrl(a.path, base))}" />`),
+    meta("name", "twitter:card", "summary_large_image"), meta("name", "twitter:url", canonical),
+    meta("name", "twitter:title", route.title), meta("name", "twitter:description", route.description), meta("name", "twitter:image", image),
+  ].join("\n");
 
-  if (!withoutRouteSeo.includes("</head>")) {
-    throw new Error("Cannot prerender routes: dist/index.html has no </head> tag");
+  const p = route.preloadImage;
+  const imageHint = p
+    ? `\n  <link rel="preload" as="image" fetchpriority="high"${p.srcSet ? "" : ` href="${escapeHtml(p.src)}"`}${p.type ? ` type="${escapeHtml(p.type)}"` : ""}${p.srcSet ? ` imagesrcset="${escapeHtml(p.srcSet)}"` : ""}${p.sizes ? ` imagesizes="${escapeHtml(p.sizes)}"` : ""} />`
+    : "";
+  const fontHints = (route.preloadFonts ?? []).map((h) => `\n  <link rel="preload" href="${escapeHtml(h)}" as="font" type="font/woff2" crossorigin />`).join("");
+  const moduleHint = moduleHrefs.map((h) => `\n  <link rel="modulepreload" href="${escapeHtml(h)}" crossorigin />`).join("");
+
+  let html = strippedTemplate;
+  if (route.lang) {
+    const safeLang = escapeHtml(route.lang);
+    html = /<html\b[^>]*\slang\s*=/i.test(html)
+      ? html.replace(/<html\b([^>]*?)\slang\s*=\s*["'][^"']*["']/i, (_, attrs: string) => `<html${attrs} lang="${safeLang}"`)
+      : html.replace(/<html\b/i, () => `<html lang="${safeLang}"`);
   }
-
-  const fontHints = (route.preloadFonts ?? [])
-    .map((href) => `\n  <link rel="preload" href="${escapeHtml(href)}" as="font" type="font/woff2" crossorigin />`)
-    .join("");
-  const moduleHint = moduleHrefs
-    .map((href) => `\n  <link rel="modulepreload" href="${escapeHtml(href)}" crossorigin />`)
-    .join("");
-
-  const withLang = route.lang
-    ? withoutRouteSeo.replace(/<html\b([^>]*?)\slang\s*=\s*["'][^"']*["']/i, `<html$1 lang="${escapeHtml(route.lang)}"`)
-    : withoutRouteSeo;
-
-  const withThemeImage = route.themeImage
-    ? withLang.replace(THEME_INIT_SCRIPT, (tag: string, attributes: string) => {
-        const image = route.themeImage!;
-        return `<script${attributes} data-preload-light="${escapeHtml(image.light)}" data-preload-dark="${escapeHtml(image.dark)}">`;
-      })
-    : withLang;
-  if (route.themeImage && withThemeImage === withLang) {
-    throw new Error(`Cannot prerender ${route.path}: no theme-init.js script in dist/index.html`);
+  if (route.themeImage) {
+    const { light, dark } = route.themeImage;
+    const next = html.replace(THEME_INIT_SCRIPT, (_, attrs: string) => `<script${attrs} data-preload-light="${escapeHtml(light)}" data-preload-dark="${escapeHtml(dark)}">`);
+    if (next === html) throw new Error(`Cannot prerender ${route.path}: no theme-init.js script in dist/index.html`);
+    html = next;
   }
-
-  const withHead = withThemeImage.replace("</head>", `${tags}${imageHint}${fontHints}${moduleHint}\n</head>`);
-  if (appHtml === undefined) return withHead;
-  if (!withHead.includes(ROOT_ELEMENT)) {
-    throw new Error(`Cannot prerender ${route.path}: no empty ${ROOT_ELEMENT} in dist/index.html`);
-  }
-  return withHead.replace(ROOT_ELEMENT, () => `<div id="root">${appHtml}</div>`);
+  html = html.replace("</head>", () => `${tags}${imageHint}${fontHints}${moduleHint}\n</head>`);
+  if (appHtml === undefined) return html;
+  if (!html.includes(ROOT_ELEMENT)) throw new Error(`Cannot prerender ${route.path}: no empty ${ROOT_ELEMENT} in dist/index.html`);
+  return html.replace(ROOT_ELEMENT, () => `<div id="root">${appHtml}</div>`);
 };
 
-const routeOutputPath = (outDir: string, routePath: string): string =>
-  routePath === "/"
-    ? path.join(outDir, "index.html")
-    : path.join(outDir, routePath.slice(1), "index.html");
+const loadAppRenderer = async (config: ResolvedConfig, app: NonNullable<PrerenderOptions["app"]>) => {
+  const { build } = await import("vite");
+  const outDir = path.join(config.root, "node_modules", ".cache", "prerender-ssr");
+  await build({
+    configFile: false, root: config.root, base: config.base, mode: config.mode, logLevel: "warn",
+    plugins: app.plugins, resolve: { alias: config.resolve.alias }, ssr: { noExternal: true },
+    build: { ssr: app.entry, outDir, emptyOutDir: true, minify: false, sourcemap: false, rolldownOptions: { output: { entryFileNames: "entry-server.mjs" } } },
+  });
+  const mod = (await import(`${pathToFileURL(path.join(outDir, "entry-server.mjs")).href}?t=${Date.now()}`)) as { render: (url: string) => string };
+  return { render: mod.render, cleanup: () => rm(outDir, { recursive: true, force: true }) };
+};
 
 export const prerenderRoutes = ({ siteUrl, routes, app, draftSlugs = [] }: PrerenderOptions): Plugin => {
   validateRoutes(routes);
-  const normalizedSiteUrl = normalizeSiteUrl(siteUrl);
+  const base = normalizeSiteUrl(siteUrl);
   let resolvedConfig: ResolvedConfig;
   const moduleHrefs = new Map<string, string>();
 
   return {
-    name: "prerender-public-routes",
-    apply: "build",
-    configResolved(config) {
-      resolvedConfig = config;
-    },
+    name: "prerender-public-routes", apply: "build",
+    configResolved(config) { resolvedConfig = config; },
     writeBundle(_, bundle) {
-      for (const entry of Object.values(bundle)) {
-        if (entry.type === "chunk" && entry.facadeModuleId) {
-          moduleHrefs.set(entry.facadeModuleId, `${resolvedConfig.base}${entry.fileName}`);
-        }
-      }
+      for (const e of Object.values(bundle)) if (e.type === "chunk" && e.facadeModuleId) moduleHrefs.set(e.facadeModuleId, `${resolvedConfig.base}${e.fileName}`);
     },
     async closeBundle() {
       const outDir = path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
-      for await (const name of glob("**/.DS_Store", { cwd: outDir })) {
-        await rm(path.join(outDir, name), { force: true });
-      }
-      // Vite copies public/ wholesale. Drop only the draft folders in the output.
-      for await (const name of glob("projects/*", { cwd: outDir })) {
-        if (draftSlugs.includes(path.basename(name))) {
-          await rm(path.join(outDir, name), { recursive: true, force: true });
-        }
-      }
-      const template = await readFile(path.join(outDir, "index.html"), "utf8");
+      const dsStores: string[] = [];
+      for await (const name of glob("**/.DS_Store", { cwd: outDir })) dsStores.push(name);
+      await Promise.all([
+        ...dsStores.map((n) => rm(path.join(outDir, n), { force: true })),
+        ...draftSlugs.map((slug) => rm(path.join(outDir, "projects", slug), { recursive: true, force: true })),
+      ]);
 
-      const appRoutes = routes.filter((route) => route.renderApp);
-      if (appRoutes.length && !app) {
-        throw new Error("Prerender routes with renderApp need the app option");
-      }
+      const stripped = stripRouteSeo(await readFile(path.join(outDir, "index.html"), "utf8"));
+      const appRoutes = routes.filter((r) => r.renderApp);
+      if (appRoutes.length && !app) throw new Error("Prerender routes with renderApp need the app option");
       const appHtml = new Map<string, string>();
       if (appRoutes.length && app) {
         const renderer = await loadAppRenderer(resolvedConfig, app);
-        try {
-          for (const route of appRoutes) {
-            appHtml.set(route.path, renderer.render(`${resolvedConfig.base}${route.path.slice(1)}`));
-          }
-        } finally {
-          await renderer.cleanup();
-        }
+        try { for (const r of appRoutes) appHtml.set(r.path, renderer.render(`${resolvedConfig.base}${r.path.slice(1)}`)); }
+        finally { await renderer.cleanup(); }
       }
 
-      await Promise.all(
-        routes.map(async (route) => {
-          const outputPath = routeOutputPath(outDir, route.path);
-          const routeModuleHrefs = (route.preloadModules ?? []).map((module) => {
-            const href = moduleHrefs.get(path.resolve(resolvedConfig.root, module));
-            if (!href) throw new Error(`Missing preload module for ${route.path}: ${module}`);
-            return href;
-          });
-          await mkdir(path.dirname(outputPath), { recursive: true });
-          await writeFile(
-            outputPath,
-            renderRouteHtml(template, route, normalizedSiteUrl, routeModuleHrefs, appHtml.get(route.path)),
-            "utf8"
-          );
-        })
-      );
+      await Promise.all(routes.map(async (route) => {
+        const out = route.path === "/" ? path.join(outDir, "index.html") : path.join(outDir, route.path.slice(1), "index.html");
+        const hrefs = (route.preloadModules ?? []).map((m) => {
+          const href = moduleHrefs.get(path.resolve(resolvedConfig.root, m));
+          if (!href) throw new Error(`Missing preload module for ${route.path}: ${m}`);
+          return href;
+        });
+        await mkdir(path.dirname(out), { recursive: true });
+        await writeFile(out, renderRouteHtml(stripped, route, base, hrefs, appHtml.get(route.path)), "utf8");
+      }));
 
-      const toUrl = (routePath: string) => escapeHtml(new URL(routePath, normalizedSiteUrl).href);
-      const sitemapEntries = [
-        ...routes.map((route) =>
-          [
-            `  <url>`,
-            `    <loc>${toUrl(route.path)}</loc>`,
-            ...(route.alternates ?? []).map(
-              (alternate) =>
-                `    <xhtml:link rel="alternate" hreflang="${escapeHtml(alternate.hrefLang)}" href="${toUrl(alternate.path)}" />`
-            ),
-            `  </url>`,
-          ].join("\n")
-        ),
-      ];
-      await writeFile(
-        path.join(outDir, "sitemap.xml"),
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${sitemapEntries.join("\n")}\n</urlset>\n`,
-        "utf8"
-      );
-
-      resolvedConfig.logger.info(
-        `prerendered ${routes.length} public routes: ${routes
-          .map((route) => route.path)
-          .join(", ")}`
-      );
+      const toUrl = (p: string) => escapeHtml(resolveSiteUrl(p, base));
+      const urls = routes.map((r) => [
+        "  <url>", `    <loc>${toUrl(r.path)}</loc>`,
+        ...(r.alternates ?? []).map((a) => `    <xhtml:link rel="alternate" hreflang="${escapeHtml(a.hrefLang)}" href="${toUrl(a.path)}" />`),
+        "  </url>",
+      ].join("\n"));
+      await writeFile(path.join(outDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`, "utf8");
+      resolvedConfig.logger.info(`prerendered ${routes.length} public routes: ${routes.map((r) => r.path).join(", ")}`);
     },
   };
 };

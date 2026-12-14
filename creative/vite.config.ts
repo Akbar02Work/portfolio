@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), basicSsl()],
     server: {
       host: env.VITE_DEV_HOST || "127.0.0.1",
-      port: 5174,
+      port: 2618,
       strictPort: true,
     },
   };

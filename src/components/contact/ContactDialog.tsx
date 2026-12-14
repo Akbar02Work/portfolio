@@ -1,5 +1,5 @@
 import { LocalizedText } from "@/components/ui/LocalizedText";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, Check, Copy, Eye, X } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { CONTACT_EMAIL, EMAIL_HREF, contactLinks, revealPhone, type ContactLink } from "@/data/contacts";
@@ -10,229 +10,126 @@ import { CopyFailure, CopyNotice } from "@/components/ui/CopyNotice";
 
 type CopyKey = "email" | "phone" | ContactLink["id"];
 
-const rowClass =
-  "group grid w-full grid-cols-[1fr_auto] min-[380px]:grid-cols-[5.5rem_1fr_auto] sm:grid-cols-[7rem_1fr_auto] items-center gap-x-4 gap-y-1 py-4 text-left border-b border-neutral-200 dark:border-neutral-800 transition-colors hover:text-volt-ink dark:hover:text-volt focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt";
+const ROW = "group grid w-full grid-cols-[1fr_auto] min-[380px]:grid-cols-[5.5rem_1fr_auto] sm:grid-cols-[7rem_1fr_auto] items-center gap-x-4 gap-y-1 py-4 text-left border-b border-neutral-200 dark:border-neutral-800 transition-colors hover:text-volt-ink dark:hover:text-volt focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt";
+const LABEL = "col-span-2 min-[380px]:col-span-1 font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400";
+const VAL = "min-w-0 max-w-full px-0.5 -mx-0.5 py-0.5 -my-0.5 text-base sm:text-lg font-medium text-gray-900 dark:text-white group-hover:text-volt-ink dark:group-hover:text-volt transition-colors";
+const ICON = "w-4 h-4 flex-none text-neutral-400 group-hover:text-volt-ink dark:group-hover:text-volt transition-colors";
+const [EMAIL_USER, EMAIL_DOMAIN] = [CONTACT_EMAIL.slice(0, CONTACT_EMAIL.indexOf("@")), CONTACT_EMAIL.slice(CONTACT_EMAIL.indexOf("@"))];
 
-const RowLabel = ({ children }: { children: ReactNode }) => (
-  <span className="col-span-2 min-[380px]:col-span-1 font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400">
-    {children}
-  </span>
+type ContactRowProps = {
+  href: string; external?: boolean; label: ReactNode; value: ReactNode; wrap?: boolean;
+  ariaLabel: string; title: string; copied: boolean; checked: boolean;
+  onClick: (e: MouseEvent<HTMLAnchorElement>) => void;
+  notice?: { label: string; hint: string } | null;
+  failure?: { message: string; action: string } | null;
+};
+
+const ContactRow = ({ href, external, label, value, wrap, ariaLabel, title, copied, checked, onClick, notice, failure }: ContactRowProps) => (
+  <li>
+    <a href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined} onClick={onClick} aria-label={ariaLabel} title={title} className={ROW}>
+      <span className={LABEL}>{label}</span>
+      <span className={`${wrap ? "whitespace-normal break-words" : "truncate"} ${VAL}`}>{value}</span>
+      <CopySwap
+        active={checked} className="justify-items-end"
+        idle={copied ? <ArrowUpRight className={ICON} strokeWidth={2} aria-hidden="true" /> : <Copy className={ICON} strokeWidth={2} aria-hidden="true" />}
+        done={<span className="inline-flex items-center gap-1.5 font-mono text-caption uppercase tracking-[0.14em] text-volt-ink dark:text-volt"><span className="sr-only"><LocalizedText>{(c) => c.contact.copied}</LocalizedText></span><Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" /></span>}
+      />
+    </a>
+    {notice && <CopyNotice label={notice.label} hint={notice.hint} />}
+    {failure && <CopyFailure message={failure.message} href={href} action={failure.action} external={external} />}
+  </li>
 );
-
-const RowValue = ({ children, wrap = false }: { children: ReactNode; wrap?: boolean }) => (
-  <span className={`${wrap ? "whitespace-normal break-words" : "truncate"} min-w-0 max-w-full px-0.5 -mx-0.5 py-0.5 -my-0.5 text-base sm:text-lg font-medium text-gray-900 dark:text-white group-hover:text-volt-ink dark:group-hover:text-volt transition-colors`}>
-    {children}
-  </span>
-);
-
-const iconClass = "w-4 h-4 flex-none text-neutral-400 group-hover:text-volt-ink dark:group-hover:text-volt transition-colors";
-
-const CopiedMark = () => (
-  <span className="inline-flex items-center gap-1.5 font-mono text-caption uppercase tracking-[0.14em] text-volt-ink dark:text-volt">
-    <span className="sr-only"><LocalizedText>{copy => copy.contact.copied}</LocalizedText></span>
-    <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-  </span>
-);
-
-const EMAIL_AT = CONTACT_EMAIL.indexOf("@");
-const EMAIL_USER = CONTACT_EMAIL.slice(0, EMAIL_AT);
-const EMAIL_DOMAIN = CONTACT_EMAIL.slice(EMAIL_AT);
 
 const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback<CopyKey>> }) => {
   const { t } = useI18n();
   const { copiedKey, copiedKeys, checkedKeys, copy } = feedback;
-  const [phone, setPhone] = useState<ReturnType<typeof revealPhone> | null>(() => copiedKeys.has("phone") ? revealPhone() : null);
+  const [phone, setPhone] = useState(() => (copiedKeys.has("phone") ? revealPhone() : null));
   const [copyFailed, setCopyFailed] = useState<CopyKey | null>(null);
 
-  const handleCopy = async (key: CopyKey, value: string) => {
-    setCopyFailed(null);
-    const copied = await copy(key, value);
-    setCopyFailed(copied ? null : key);
-  };
-
-  const handleContactClick = (event: MouseEvent<HTMLAnchorElement>, key: CopyKey, value: string) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || copiedKeys.has(key)) return;
-    event.preventDefault();
+  const handleCopy = async (key: CopyKey, value: string) => { setCopyFailed(null); if (!await copy(key, value)) setCopyFailed(key); };
+  const onRowClick = (e: MouseEvent<HTMLAnchorElement>, key: CopyKey, value: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || copiedKeys.has(key)) return;
+    e.preventDefault();
     void handleCopy(key, value);
   };
 
-  const handleRevealPhone = () => {
-    const next = revealPhone();
-    setPhone(next);
-    void handleCopy("phone", next.value);
-  };
-
+  const renderLink = (link: ContactLink) => (
+    <ContactRow
+      key={link.id} href={link.href} external label={link.label} value={link.handle}
+      copied={copiedKeys.has(link.id)} checked={checkedKeys.has(link.id)}
+      ariaLabel={copiedKeys.has(link.id) ? t.contact.linkOpenAria(link.label) : t.contact.linkCopyAria(link.label)}
+      title={copiedKeys.has(link.id) ? t.contact.linkOpenHint(link.label) : t.contact.linkCopyAria(link.label)}
+      onClick={(e) => onRowClick(e, link.id, link.href)}
+      notice={copiedKey === link.id ? { label: t.contact.linkCopied(link.label), hint: t.contact.linkOpenHint(link.label) } : null}
+      failure={copyFailed === link.id ? { message: t.contact.linkCopyFailed, action: t.contact.linkOpenAria(link.label) } : null}
+    />
+  );
   const [telegram, ...otherLinks] = contactLinks;
 
-  const renderLink = (link: (typeof contactLinks)[number]) => (
-    <li key={link.id}>
-      <a
-        href={link.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(event) => handleContactClick(event, link.id, link.href)}
-        aria-label={copiedKeys.has(link.id) ? t.contact.linkOpenAria(link.label) : t.contact.linkCopyAria(link.label)}
-        title={copiedKeys.has(link.id) ? t.contact.linkOpenHint(link.label) : t.contact.linkCopyAria(link.label)}
-        className={rowClass}
-      >
-        <RowLabel>{link.label}</RowLabel>
-        <RowValue>{link.handle}</RowValue>
-        <CopySwap
-          active={checkedKeys.has(link.id)}
-          className="justify-items-end"
-          idle={copiedKeys.has(link.id)
-            ? <ArrowUpRight className={iconClass} strokeWidth={2} aria-hidden="true" />
-            : <Copy className={iconClass} strokeWidth={2} aria-hidden="true" />}
-          done={<CopiedMark />}
-        />
-      </a>
-      {copiedKey === link.id ? (
-        <CopyNotice label={t.contact.linkCopied(link.label)} hint={t.contact.linkOpenHint(link.label)} />
-      ) : null}
-      {copyFailed === link.id ? (
-        <CopyFailure message={t.contact.linkCopyFailed} href={link.href} action={t.contact.linkOpenAria(link.label)} external />
-      ) : null}
-    </li>
-  );
-
   return (
-    <>
-      <ul className="border-t border-neutral-200 dark:border-neutral-800 list-none">
-        {telegram && renderLink(telegram)}
+    <ul className="border-t border-neutral-200 dark:border-neutral-800 list-none">
+      {telegram && renderLink(telegram)}
+      <ContactRow
+        href={EMAIL_HREF} wrap label={<LocalizedText>{(c) => c.contact.email}</LocalizedText>}
+        value={<span className="flex flex-wrap select-text"><span>{EMAIL_USER}</span><span className="whitespace-nowrap">{EMAIL_DOMAIN}</span></span>}
+        copied={copiedKeys.has("email")} checked={checkedKeys.has("email")}
+        ariaLabel={copiedKeys.has("email") ? t.contact.emailAria(CONTACT_EMAIL) : t.contact.emailCopyAria(CONTACT_EMAIL)}
+        title={copiedKeys.has("email") ? t.contact.emailOpenHint : t.footer.emailHint}
+        onClick={(e) => onRowClick(e, "email", CONTACT_EMAIL)}
+        notice={copiedKey === "email" ? { label: t.contact.emailCopied, hint: t.contact.emailOpenHint } : null}
+        failure={copyFailed === "email" ? { message: t.contact.emailCopyFailed, action: t.contact.openMail } : null}
+      />
+      {phone ? (
+        <ContactRow
+          href={`tel:${phone.value}`} label={<LocalizedText>{(c) => c.contact.phone}</LocalizedText>}
+          value={<span className="select-text tabular-nums">{phone.display}</span>}
+          copied={copiedKeys.has("phone")} checked={checkedKeys.has("phone")}
+          ariaLabel={copiedKeys.has("phone") ? t.contact.phoneAria(phone.display) : t.contact.phoneCopyAria(phone.display)}
+          title={copiedKeys.has("phone") ? t.contact.phoneOpenHint : t.contact.phoneCopyAria(phone.display)}
+          onClick={(e) => onRowClick(e, "phone", phone.value)}
+          notice={copiedKey === "phone" ? { label: t.contact.phoneCopied, hint: t.contact.phoneOpenHint } : null}
+          failure={copyFailed === "phone" ? { message: t.contact.phoneCopyFailed, action: t.contact.call } : null}
+        />
+      ) : (
         <li>
-          <a
-            href={EMAIL_HREF}
-            onClick={(event) => handleContactClick(event, "email", CONTACT_EMAIL)}
-            className={rowClass}
-            aria-label={copiedKeys.has("email") ? t.contact.emailAria(CONTACT_EMAIL) : t.contact.emailCopyAria(CONTACT_EMAIL)}
-            title={copiedKeys.has("email") ? t.contact.emailOpenHint : t.footer.emailHint}
-          >
-            <RowLabel><LocalizedText>{copy => copy.contact.email}</LocalizedText></RowLabel>
-            <RowValue wrap>
-              {/* Wraps only at "@" on narrow screens. */}
-              <span className="flex flex-wrap select-text">
-                <span>{EMAIL_USER}</span>
-                <span className="whitespace-nowrap">{EMAIL_DOMAIN}</span>
-              </span>
-            </RowValue>
-            <CopySwap
-              active={checkedKeys.has("email")}
-              className="justify-items-end"
-              idle={copiedKeys.has("email")
-                ? <ArrowUpRight className={iconClass} strokeWidth={2} aria-hidden="true" />
-                : <Copy className={iconClass} strokeWidth={2} aria-hidden="true" />}
-              done={<CopiedMark />}
-            />
-          </a>
-          {copiedKey === "email" ? (
-            <CopyNotice label={t.contact.emailCopied} hint={t.contact.emailOpenHint} />
-          ) : null}
-          {copyFailed === "email" ? (
-            <CopyFailure message={t.contact.emailCopyFailed} href={EMAIL_HREF} action={t.contact.openMail} />
-          ) : null}
+          <button type="button" onClick={() => { const next = revealPhone(); setPhone(next); void handleCopy("phone", next.value); }} className={ROW} aria-label={t.contact.phoneRevealAria}>
+            <span className={LABEL}><LocalizedText>{(c) => c.contact.phone}</LocalizedText></span>
+            <span className={`truncate ${VAL}`}><span className="text-neutral-500 dark:text-neutral-400"><LocalizedText>{(c) => c.contact.showNumber}</LocalizedText></span></span>
+            <Eye className={ICON} strokeWidth={2} aria-hidden="true" />
+          </button>
         </li>
-        <li>
-          {phone ? (
-              <a
-                href={`tel:${phone.value}`}
-                onClick={(event) => handleContactClick(event, "phone", phone.value)}
-                className={rowClass}
-                aria-label={copiedKeys.has("phone") ? t.contact.phoneAria(phone.display) : t.contact.phoneCopyAria(phone.display)}
-                title={copiedKeys.has("phone") ? t.contact.phoneOpenHint : t.contact.phoneCopyAria(phone.display)}
-              >
-                <RowLabel><LocalizedText>{copy => copy.contact.phone}</LocalizedText></RowLabel>
-                <RowValue><span className="select-text tabular-nums">{phone.display}</span></RowValue>
-                <CopySwap
-                  active={checkedKeys.has("phone")}
-                  className="justify-items-end"
-                  idle={copiedKeys.has("phone")
-                    ? <ArrowUpRight className={iconClass} strokeWidth={2} aria-hidden="true" />
-                    : <Copy className={iconClass} strokeWidth={2} aria-hidden="true" />}
-                  done={<CopiedMark />}
-                />
-              </a>
-          ) : (
-            <button
-              type="button"
-              onClick={handleRevealPhone}
-              className={rowClass}
-              aria-label={t.contact.phoneRevealAria}
-            >
-              <RowLabel><LocalizedText>{copy => copy.contact.phone}</LocalizedText></RowLabel>
-              <RowValue><span className="text-neutral-500 dark:text-neutral-400"><LocalizedText>{copy => copy.contact.showNumber}</LocalizedText></span></RowValue>
-              <Eye className={iconClass} strokeWidth={2} aria-hidden="true" />
-            </button>
-          )}
-          {copiedKey === "phone" ? (
-            <CopyNotice label={t.contact.phoneCopied} hint={t.contact.phoneOpenHint} />
-          ) : null}
-          {copyFailed === "phone" && phone ? (
-            <CopyFailure message={t.contact.phoneCopyFailed} href={`tel:${phone.value}`} action={t.contact.call} />
-          ) : null}
-        </li>
-        {otherLinks.map(renderLink)}
-      </ul>
-    </>
+      )}
+      {otherLinks.map(renderLink)}
+    </ul>
   );
 };
 
-type ContactDialogProps = {
-  /** Uncontrolled usage: the element that opens the dialog. */
-  trigger?: ReactNode;
-  /** Controlled usage (e.g. from the navbar). */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  /** Where focus goes on close when there is no trigger (controlled usage). */
-  returnFocusRef?: RefObject<HTMLElement | null>;
-};
-
-export const ContactDialog = ({ trigger, open, onOpenChange, returnFocusRef }: ContactDialogProps) => {
+export const ContactDialog = ({ trigger, open, onOpenChange, returnFocusRef }: {
+  trigger?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; returnFocusRef?: RefObject<HTMLElement | null>;
+}) => {
   const { t } = useI18n();
   const feedback = useCopyFeedback<CopyKey>(6000);
   return (
-  <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-    {trigger ? <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger> : null}
-    <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-[60] flex items-end md:items-center justify-center md:p-6 bg-black/40 dark:bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none">
-        <DialogPrimitive.Content
-          onOpenAutoFocus={(event) => {
-            // Radix skips links when auto-focusing, which lands on the phone row;
-            // start from the first contact row (Telegram) instead.
-            const firstRow = event.target instanceof HTMLElement
-              ? event.target.querySelector<HTMLElement>("li > a, li > button")
-              : null;
-            if (!firstRow) return;
-            event.preventDefault();
-            firstRow.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            const target = returnFocusRef?.current;
-            if (!target?.isConnected) return;
-            event.preventDefault();
-            target.focus();
-          }}
-          className="relative w-full md:max-w-[38rem] max-h-[90dvh] overflow-y-auto bg-background border-t md:border border-neutral-200 dark:border-neutral-800 rounded-t-3xl md:rounded-3xl shadow-2xl px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] md:p-10 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:zoom-in-95 data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none"
-        >
-          <div aria-hidden="true" className="md:hidden absolute top-3 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-neutral-300 dark:bg-neutral-700" />
-          <p className="font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400 mb-3">
-            <LocalizedText>{copy => copy.contact.eyebrow}</LocalizedText>
-          </p>
-          <DialogPrimitive.Title className="text-heading-2 text-gray-900 dark:text-white">
-            <LocalizedText>{copy => copy.contact.title}</LocalizedText>
-          </DialogPrimitive.Title>
-          <DialogPrimitive.Description className="mt-2 mb-8 text-body-sm text-neutral-500 dark:text-neutral-400">
-            <LocalizedText>{copy => copy.contact.availability}</LocalizedText>
-          </DialogPrimitive.Description>
-          <ContactList feedback={feedback} />
-          <DialogPrimitive.Close
-            className="touch-no-ring absolute right-4 top-4 md:right-6 md:top-6 translate-y-1.5 p-2 rounded-full text-neutral-500 hover:text-gray-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt"
-            aria-label={t.contact.close}
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[60] flex items-end md:items-center justify-center md:p-6 bg-black/40 dark:bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none">
+          <Dialog.Content
+            onOpenAutoFocus={(e) => { const first = e.target instanceof HTMLElement ? e.target.querySelector<HTMLElement>("li > a, li > button") : null; if (first) { e.preventDefault(); first.focus({ preventScroll: true }); } }}
+            onCloseAutoFocus={(e) => { const target = returnFocusRef?.current; if (target?.isConnected && target.offsetParent !== null) { e.preventDefault(); target.focus({ preventScroll: true }); } }}
+            className="relative w-full md:max-w-[38rem] max-h-[90dvh] overflow-y-auto bg-background border-t md:border border-neutral-200 dark:border-neutral-800 rounded-t-3xl md:rounded-3xl shadow-2xl px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] md:p-10 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:zoom-in-95 data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none"
           >
-            <X className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
-          </DialogPrimitive.Close>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Overlay>
-    </DialogPrimitive.Portal>
-  </DialogPrimitive.Root>
+            <div aria-hidden="true" className="md:hidden absolute top-3 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-neutral-300 dark:bg-neutral-700" />
+            <p className="font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400 mb-3"><LocalizedText>{(c) => c.contact.eyebrow}</LocalizedText></p>
+            <Dialog.Title className="text-heading-2 text-gray-900 dark:text-white"><LocalizedText>{(c) => c.contact.title}</LocalizedText></Dialog.Title>
+            <Dialog.Description className="mt-2 mb-8 text-body-sm text-neutral-500 dark:text-neutral-400"><LocalizedText>{(c) => c.contact.location}</LocalizedText></Dialog.Description>
+            <ContactList feedback={feedback} />
+            <Dialog.Close className="touch-no-ring absolute right-4 top-4 md:right-6 md:top-6 translate-y-1.5 p-2 rounded-full text-neutral-500 hover:text-gray-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt" aria-label={t.contact.close}>
+              <X className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
+            </Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };

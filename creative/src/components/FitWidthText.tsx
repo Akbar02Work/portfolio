@@ -1,50 +1,23 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-type Props = {
-  className?: string;
-  children: ReactNode;
-  /** Re-run fit when these change (fonts/reveal/layout). */
-  deps?: unknown[];
-};
-
-/**
- * Horizontally stretches a single line to the parent width via scaleX,
- * keeping font-size / visual height unchanged.
- */
-export function FitWidthText({ className, children, deps = [] }: Props) {
+export function FitWidthText({ className, children, deps = [] }: { className?: string; children: ReactNode; deps?: unknown[] }) {
   const ref = useRef<HTMLElement>(null);
-
   useLayoutEffect(() => {
-    const el = ref.current;
-    const parent = el?.parentElement;
+    const el = ref.current, parent = el?.parentElement;
     if (!el || !parent) return;
-
+    let disposed = false;
+    // scrollWidth ignores CSS transform — no need to reset scaleX(1) and force reflow.
     const fit = () => {
-      const available = parent.clientWidth;
-      if (available <= 0) return;
-
-      el.style.transform = "scaleX(1)";
-      const natural = el.scrollWidth;
-      if (natural <= 0) return;
-
-      const scale = available / natural;
-      el.style.transform = `scaleX(${scale})`;
+      if (disposed) return;
+      const available = parent.clientWidth, natural = el.scrollWidth;
+      if (available > 0 && natural > 0) el.style.transform = `scaleX(${available / natural})`;
     };
-
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(parent);
-
-    const fontsReady = document.fonts?.ready;
-    fontsReady?.then(fit);
-
-    return () => ro.disconnect();
+    void document.fonts?.ready.then(fit);
+    return () => { disposed = true; ro.disconnect(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-
-  return (
-    <em ref={ref} className={className}>
-      {children}
-    </em>
-  );
+  return <em ref={ref} className={className}>{children}</em>;
 }

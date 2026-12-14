@@ -1,4 +1,4 @@
-const DEV_BUSINESS_URL = "http://127.0.0.1:5173/";
+const DEV_BUSINESS_URL = "http://127.0.0.1:1618/";
 const PROD_BUSINESS_URL = "/";
 
 export function getBusinessUrl(): string {

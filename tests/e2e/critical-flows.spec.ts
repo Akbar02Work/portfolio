@@ -144,3 +144,41 @@ test("mobile gallery loads adjacent screenshots, then fetches more as needed", a
   await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
   await expect.poll(screens).toContain("/projects/voicenotes/screen-02-dark.avif");
 });
+
+test("the promo stays centered and mounted across gallery breakpoints", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 830 });
+  await page.goto("/projects/voicenotes");
+  const video = page.locator("video");
+  await video.waitFor();
+  const original = await video.elementHandle();
+  for (const width of [390, 720, 1280]) {
+    await page.setViewportSize({ width, height: 830 });
+    await expect.poll(() => video.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return Math.abs(rect.left + rect.width / 2 - window.innerWidth / 2);
+    })).toBeLessThan(1);
+    expect(await original.evaluate((el) => el.isConnected)).toBe(true);
+  }
+});
+
+test("touch drag from the language link switches the mobile menu to Russian", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "Touch drag uses Chromium input events.");
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto("/");
+    await page.locator("[data-mobile-menu-trigger]").tap();
+    const box = (await page.getByRole("dialog").getByRole("link", { name: "English" }).boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    for (const dx of [0, 8, 16, 24, 32, 38]) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: dx === 0 ? "touchStart" : "touchMove",
+        touchPoints: [{ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(page).toHaveURL(/\/ru$/);
+    await expect(page.getByRole("dialog")).toBeHidden();
+  } finally {
+    await page.close();
+  }
+});

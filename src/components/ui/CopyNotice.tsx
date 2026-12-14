@@ -5,19 +5,9 @@ export const CopyNotice = ({ label, hint }: { label: string; hint: string }) => 
   </div>
 );
 
-type CopyFailureProps = {
-  message: string;
-  href: string;
-  action: string;
-  external?: boolean;
-};
-
-/** Leave the original control available for retry, even if clipboard access is blocked. */
-export const CopyFailure = ({ message, href, action, external }: CopyFailureProps) => (
+export const CopyFailure = ({ message, href, action, external }: { message: string; href: string; action: string; external?: boolean }) => (
   <p role="alert" className="my-3 text-body-sm text-gray-600 dark:text-slate-300">
     {message}{" "}
-    <a className="underline underline-offset-4" href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
-      {action}
-    </a>
+    <a className="underline underline-offset-4" href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>{action}</a>
   </p>
 );

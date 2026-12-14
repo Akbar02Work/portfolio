@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev-portfolios.mjs",
+    "dev:business": "vite",
     "dev:pair": "node scripts/dev-portfolios.mjs",
     "dev:pair:stop": "node scripts/dev-portfolios.mjs --stop",
     "build": "npm run build:business",
@@ -27,10 +28,10 @@
     "analyze": "ANALYZE=true vite build",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.vitest.json",
     "check:bundle": "node scripts/check-bundle.js",
-    "ci:business": "npm run lint:all && npm run typecheck && npm run test && npm run test:scripts && npm run build:business && npm run check:bundle",
+    "ci:business": "npm run lint:all && npm run typecheck && npm run test && npm run test:scripts && npm run check:bundle",
     "ci:full": "npm run ci && playwright test",
     "ci": "npm run lint:creative && npm run check:creative-drift && npm run check:bundle:creative && npm run ci:business",
-    "test:scripts": "node --test scripts/__tests__/*.test.mjs",
+    "test:scripts": "npm run build:business && node --test scripts/__tests__/*.test.mjs",
     "check:bundle:creative": "node scripts/check-bundle.js creative/dist --all"
   },
   "dependencies": {

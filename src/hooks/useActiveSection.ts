@@ -1,210 +1,63 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { scrollBehavior } from "@/lib/motion";
 
-type UseActiveSectionOptions<T extends string> = {
-  isHome: boolean;
-  pathname: string;
-  sectionIds: readonly T[];
-  detailSection: T | "";
-  homeSection: T;
-  offsetPx: number;
-};
+type Options<T extends string> = { isHome: boolean; pathname: string; sectionIds: readonly T[]; detailSection: T | ""; homeSection: T; offsetPx: number };
+const INTERRUPT_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
+const INTERRUPT_EVENTS = ["wheel", "touchstart", "touchmove", "pointerdown"] as const;
 
-export const useActiveSection = <T extends string>({
-  isHome,
-  pathname,
-  sectionIds,
-  detailSection,
-  homeSection,
-  offsetPx,
-}: UseActiveSectionOptions<T>) => {
-  const [activeSection, setActiveSection] = useState<T | "">(
-    isHome ? homeSection : detailSection
-  );
-  const observedSectionRef = useRef(activeSection);
-  const scrollCleanupRef = useRef<(() => void) | null>(null);
+export const useActiveSection = <T extends string>({ isHome, pathname, sectionIds, detailSection, homeSection, offsetPx }: Options<T>) => {
+  const [activeSection, setActiveSection] = useState<T | "">(isHome ? homeSection : detailSection);
+  const observedRef = useRef(activeSection), cleanupRef = useRef<(() => void) | null>(null);
 
-  const updateActiveSection = useCallback((nextSection: T | "") => {
-    observedSectionRef.current = nextSection;
-    if (scrollCleanupRef.current) return;
-    setActiveSection((previous) => previous === nextSection ? previous : nextSection);
+  const updateActive = useCallback((next: T | "") => {
+    observedRef.current = next;
+    if (!cleanupRef.current) setActiveSection((prev) => (prev === next ? prev : next));
   }, []);
 
   const scrollToSection = useCallback((sectionId: T) => {
     const section = document.getElementById(sectionId);
     if (sectionId !== homeSection && !section) return;
-
-    scrollCleanupRef.current?.();
-    setActiveSection(sectionId);
-    let settleTimer: number;
-
-    function finishScroll() {
-      window.clearTimeout(settleTimer);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("wheel", interruptScroll);
-      window.removeEventListener("touchstart", interruptScroll);
-      window.removeEventListener("touchmove", interruptScroll);
-      window.removeEventListener("pointerdown", interruptScroll);
-      window.removeEventListener("keydown", onKeyDown);
-      scrollCleanupRef.current = null;
+    cleanupRef.current?.(); setActiveSection(sectionId);
+    let timer = 0;
+    const finish = () => {
+      window.clearTimeout(timer); window.removeEventListener("scroll", onScroll);
+      INTERRUPT_EVENTS.forEach((ev) => window.removeEventListener(ev, interrupt));
+      window.removeEventListener("keydown", onKeyDown); cleanupRef.current = null;
+    };
+    function interrupt(e?: Event) {
+      if ((e?.type === "pointerdown" || e?.type === "touchstart") && e.target instanceof Element && e.target.closest("[data-nav-section]")) return;
+      finish(); window.scrollTo({ top: window.scrollY, behavior: "instant" }); setActiveSection(observedRef.current);
     }
+    function onKeyDown(e: KeyboardEvent) { if (!e.defaultPrevented && INTERRUPT_KEYS.has(e.key)) interrupt(); }
+    function onScroll() { window.clearTimeout(timer); timer = window.setTimeout(() => { finish(); setActiveSection(observedRef.current); }, 160); }
 
-    function resumeTracking() {
-      finishScroll();
-      setActiveSection(observedSectionRef.current);
-    }
-
-    function interruptScroll(event?: Event) {
-      // A new section click replaces the target without flashing the section
-      // currently passing beneath the header between pointerdown and click.
-      if ((event?.type === "pointerdown" || event?.type === "touchstart") &&
-        event.target instanceof Element && event.target.closest("[data-nav-section]")) return;
-      finishScroll();
-      window.scrollTo({ top: window.scrollY, behavior: "instant" });
-      setActiveSection(observedSectionRef.current);
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented) return;
-      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
-        interruptScroll();
-      }
-    }
-
-    // Wait for scrolling to settle, including browsers without scrollend support.
-    // Each new click replaces the previous target and its listeners.
-    function onScroll() {
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(resumeTracking, 160);
-    }
-
-    scrollCleanupRef.current = finishScroll;
+    cleanupRef.current = finish;
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("wheel", interruptScroll, { passive: true });
-    window.addEventListener("touchstart", interruptScroll, { passive: true });
-    window.addEventListener("touchmove", interruptScroll, { passive: true });
-    window.addEventListener("pointerdown", interruptScroll, { passive: true });
+    INTERRUPT_EVENTS.forEach((ev) => window.addEventListener(ev, interrupt, { passive: true }));
     window.addEventListener("keydown", onKeyDown);
     onScroll();
-
-    if (sectionId === homeSection) {
-      window.scrollTo({ top: 0, behavior: scrollBehavior() });
-    } else {
-      section?.scrollIntoView({ behavior: scrollBehavior() });
-    }
+    if (sectionId === homeSection) window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    else section?.scrollIntoView({ behavior: scrollBehavior() });
   }, [homeSection]);
 
-  useEffect(() => () => scrollCleanupRef.current?.(), [isHome, pathname]);
+  useEffect(() => () => cleanupRef.current?.(), [isHome, pathname]);
 
   useEffect(() => {
-    if (!isHome) {
-      updateActiveSection(detailSection);
-      return;
-    }
-
-    const sections = sectionIds
-      .map((id) => document.getElementById(id))
-      .filter((section): section is HTMLElement => Boolean(section));
-
-    if (sections.length === 0) return;
-
-    if (typeof IntersectionObserver === "undefined") {
-      let rafId = 0;
-
-      const updateFromPosition = () => {
-        let closest = sections[0]!;
-        let minDistance = Number.POSITIVE_INFINITY;
-
-        for (const section of sections) {
-          const distance = Math.abs(
-            section.getBoundingClientRect().top - offsetPx
-          );
-          if (distance < minDistance) {
-            minDistance = distance;
-            closest = section;
-          }
-        }
-
-        const nextId = closest.id as T;
-        updateActiveSection(nextId);
-      };
-
-      const onScroll = () => {
-        if (rafId) return;
-        rafId = window.requestAnimationFrame(() => {
-          rafId = 0;
-          updateFromPosition();
-        });
-      };
-
-      updateFromPosition();
-      window.addEventListener("scroll", onScroll, { passive: true });
-      window.addEventListener("resize", onScroll);
-
-      return () => {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-        }
-        window.removeEventListener("scroll", onScroll);
-        window.removeEventListener("resize", onScroll);
-      };
-    }
-
-    const sectionStates = new Map<
-      string,
-      { top: number; isIntersecting: boolean }
-    >();
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          sectionStates.set(entry.target.id, {
-            top: entry.boundingClientRect.top,
-            isIntersecting: entry.isIntersecting,
-          });
-        }
-
-        const visibleSections = Array.from(sectionStates.entries()).filter(
-          ([, data]) => data.isIntersecting
-        );
-
-        if (visibleSections.length === 0) return;
-
-        visibleSections.sort(
-          (a, b) => Math.abs(a[1].top - offsetPx) - Math.abs(b[1].top - offsetPx)
-        );
-
-        const nextId = visibleSections[0]![0] as T;
-        updateActiveSection(nextId);
-      },
-      {
-        rootMargin: `-${offsetPx}px 0px -20% 0px`,
-        threshold: [0, 0.25, 0.5, 0.75, 1],
-      }
-    );
-
-    sections.forEach((section) => {
-      sectionStates.set(section.id, {
-        top: Number.POSITIVE_INFINITY,
-        isIntersecting: false,
-      });
-      observer.observe(section);
-    });
-
+    if (!isHome) { updateActive(detailSection); return; }
+    const sections = sectionIds.map((id) => document.getElementById(id)).filter((s): s is HTMLElement => Boolean(s));
+    if (!sections.length) { updateActive(homeSection); return; }
+    if (typeof IntersectionObserver === "undefined") return;
+    const visible = new Set<HTMLElement>(), topMargin = window.innerHeight > offsetPx + 40 ? offsetPx : 0;
+    const observer = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) visible.add(e.target as HTMLElement); else visible.delete(e.target as HTMLElement);
+      if (!visible.size) return;
+      let best = sections[0]!, bestDist = Infinity;
+      for (const el of visible) { const d = Math.abs(el.getBoundingClientRect().top - offsetPx); if (d < bestDist) { bestDist = d; best = el; } }
+      updateActive(best.id as T);
+    }, { rootMargin: `-${topMargin}px 0px -20% 0px`, threshold: [0, 0.25, 0.5, 0.75, 1] });
+    sections.forEach((s) => observer.observe(s));
     return () => observer.disconnect();
-  }, [
-    detailSection,
-    homeSection,
-    isHome,
-    offsetPx,
-    pathname,
-    sectionIds,
-    updateActiveSection,
-  ]);
+  }, [detailSection, homeSection, isHome, offsetPx, pathname, sectionIds, updateActive]);
 
-  return {
-    activeSection,
-    setActiveSection,
-    scrollToSection,
-  };
+  return { activeSection, setActiveSection, scrollToSection };
 };

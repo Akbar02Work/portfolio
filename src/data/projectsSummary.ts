@@ -1,51 +1,47 @@
 import type { Locale } from "../i18n/locales.ts";
 import { comingSoonCards, publicProjectsCatalogByLocale } from "./projectCatalog.ts";
 
-// The portfolio card describes the author's work. Case descriptions and the
-// shared Creative catalog keep their existing product copy.
-const cardDescriptions: Record<Locale, Partial<Record<string, string>>> = {
+const cardCopy: Record<Locale, Partial<Record<string, { lead: string; summary: string }>>> = {
   en: {
-    voicenotes: "I independently designed and built an Android voice notes app, from the Compose interface to cloud and local AI processing.",
-    lumingo: "I'm building Lumingo — a language-learning product for Web and Android with a personal learning path and guidance from Lumi.",
+    voicenotes: {
+      lead: "I don’t want to lose a thought just because I lost my signal.",
+      summary: "I built an Android app that saves the recording first. It can transcribe Russian speech right on the phone or wait for the connection to return.",
+    },
+    lumingo: {
+      lead: "I want to open my study plan and know what to do today.",
+      summary: "I’m building Lumingo for the web and Android, with AI helping me write and review code. Lumi helps you fit a language lesson into the time you have today.",
+    },
   },
   ru: {
-    voicenotes: "Самостоятельно спроектировал и разработал Android-приложение для голосовых заметок: от интерфейса на Compose до облачной и локальной AI-обработки.",
-    lumingo: "Создаю Lumingo — продукт для изучения языков на Web и Android с персональным планом обучения и подсказками от Lumi.",
+    voicenotes: {
+      lead: "Я не хочу терять мысль только потому, что пропала связь.",
+      summary: "Поэтому моё приложение сначала сохраняет голосовую заметку. Русскую речь оно может расшифровать прямо на телефоне, а для обработки в облаке дождётся сети.",
+    },
+    lumingo: {
+      lead: "Хочу открыть план занятий и сразу понять, что учить сегодня.",
+      summary: "Я делаю веб-версию и приложение для Android. Пишу и проверяю код вместе с AI. А Lumi помогает подобрать занятие по языку на то время, которое у вас есть сегодня.",
+    },
   },
 };
 
-const toWebpPath = (imagePath: string): string =>
-  imagePath.replace(/\.(?:png|jpe?g)$/i, ".webp");
+const leadsFor = (slug: string) => ({ en: cardCopy.en[slug]?.lead, ru: cardCopy.ru[slug]?.lead });
 
-const cardsFor = (locale: Locale) => publicProjectsCatalogByLocale[locale].map((project) => ({
-  id: project.id,
-  title: project.title,
-  slug: project.slug,
-  summary: cardDescriptions[locale][project.slug] ?? project.description,
-  year: project.year,
-  media: project.media,
-  promo: project.promo,
-  platforms: (project.platforms ?? []).map(({ id, label, status, mediaType }) => ({ id, label, status, mediaType })),
-  platformPreviews: (project.platforms ?? []).flatMap(({ id, label, mediaType, summary }) => {
-    const preview = project.gallery.find((screen) => screen.platform === id);
-    if (!preview) return [];
-    return [{
-      id, label, mediaType, summary,
-      image: toWebpPath(preview.imageUrl),
-      alt: preview.caption || project.media.alt,
-    }];
+const cardsFor = (locale: Locale) => publicProjectsCatalogByLocale[locale].map((p) => ({
+  id: p.id, title: p.title, slug: p.slug, leads: leadsFor(p.slug),
+  summary: cardCopy[locale][p.slug]?.summary ?? p.description,
+  year: p.year, media: p.media, promo: p.promo, image: p.coverImage,
+  platforms: (p.platforms ?? []).map(({ id, label, status, mediaType }) => ({ id, label, status, mediaType })),
+  platformPreviews: (p.platforms ?? []).flatMap(({ id, label, mediaType, summary }) => {
+    const preview = p.gallery.find((s) => s.platform === id);
+    return preview ? [{ id, label, mediaType, summary, image: preview.imageUrl, alt: preview.caption || p.media.alt }] : [];
   }),
-  image: toWebpPath(project.coverImage),
 }));
 
 export type ProjectSummary = ReturnType<typeof cardsFor>[number];
-
 export const projectsSummaryByLocale = { en: cardsFor("en"), ru: cardsFor("ru") };
 export const comingSoon = comingSoonCards.map((card) => ({
   ...card,
-  descriptions: {
-    en: cardDescriptions.en[card.slug] ?? card.title,
-    ru: cardDescriptions.ru[card.slug] ?? card.title,
-  },
+  leads: leadsFor(card.slug),
+  descriptions: { en: cardCopy.en[card.slug]?.summary ?? card.title, ru: cardCopy.ru[card.slug]?.summary ?? card.title },
 }));
 export type ComingSoonCard = (typeof comingSoon)[number];

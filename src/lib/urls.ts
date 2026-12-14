@@ -1,9 +1,4 @@
-const isAbsoluteUrl = (path: string) =>
-  /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(path) || path.startsWith("data:");
+const ABSOLUTE_SCHEME = /^(?:https?:|data:|mailto:|tel:|blob:)/i;
 
-export const withBase = (path: string) => {
-  if (isAbsoluteUrl(path)) {
-    return path;
-  }
-  return `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
-};
+export const withBase = (path: string): string =>
+  ABSOLUTE_SCHEME.test(path) ? path : `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;

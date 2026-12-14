@@ -1,188 +1,109 @@
-import fs from "fs";
-import path from "path";
-import * as ts from "typescript";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
-const cwd = process.cwd();
-const projectArg = process.argv[2] || "tsconfig.app.json";
-const projectPath = path.resolve(cwd, projectArg);
+const allTypeOnly = (bindings) =>
+  bindings?.elements?.length > 0 && bindings.elements.every((item) => item.isTypeOnly);
 
-function loadTsConfig(configPath) {
-  const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
-  if (configFile.error) {
-    const message = ts.flattenDiagnosticMessageText(configFile.error.messageText, "\n");
-    throw new Error(`Failed to read ${configPath}: ${message}`);
-  }
-
-  const parsed = ts.parseJsonConfigFileContent(
-    configFile.config,
-    ts.sys,
-    path.dirname(configPath),
-  );
-
-  if (parsed.errors?.length) {
-    const message = parsed.errors
-      .map((err) => ts.flattenDiagnosticMessageText(err.messageText, "\n"))
-      .join("\n");
-    throw new Error(`Failed to parse ${configPath}:\n${message}`);
-  }
-
-  return parsed;
-}
-
-function toPosix(filePath) {
-  return filePath.split(path.sep).join("/");
-}
-
-function relativeToRoot(root, filePath) {
-  return toPosix(path.relative(root, filePath));
-}
-
-function collectModuleSpecifiers(sourceFile) {
+export function extractRuntimeSpecifiers(source, filename = "source.ts") {
+  const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest);
   const specs = [];
 
   function visit(node) {
     if (ts.isImportDeclaration(node)) {
-      if (!node.importClause?.isTypeOnly && ts.isStringLiteral(node.moduleSpecifier)) {
-        specs.push(node.moduleSpecifier.text);
-      }
+      const clause = node.importClause;
+      if (clause?.isTypeOnly || (!clause?.name && allTypeOnly(clause?.namedBindings))) return;
+      if (ts.isStringLiteral(node.moduleSpecifier)) specs.push(node.moduleSpecifier.text);
     } else if (ts.isExportDeclaration(node)) {
-      if (!node.isTypeOnly && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-        specs.push(node.moduleSpecifier.text);
-      }
-    } else if (ts.isCallExpression(node)) {
-      if (
-        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-        node.arguments.length === 1 &&
-        ts.isStringLiteral(node.arguments[0])
-      ) {
-        specs.push(node.arguments[0].text);
-      }
+      if (node.isTypeOnly || allTypeOnly(node.exportClause)) return;
+      if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) specs.push(node.moduleSpecifier.text);
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const specifier = node.arguments[0];
+      if (specifier && ts.isStringLiteralLike(specifier)) specs.push(specifier.text);
     }
-
     ts.forEachChild(node, visit);
   }
 
-  visit(sourceFile);
+  visit(file);
   return specs;
 }
 
-function canonicalizeCycle(nodes) {
-  if (nodes.length === 0) return "";
-  const rotations = nodes.map((_, i) => nodes.slice(i).concat(nodes.slice(0, i)));
-  const normalized = rotations.map((rotation) => rotation.join("->"));
-  normalized.sort();
-  return normalized[0];
-}
-
-function formatCycle(signature) {
-  const parts = signature.split("->");
-  return `${parts.join(" -> ")} -> ${parts[0]}`;
-}
-
-function main() {
-  const parsed = loadTsConfig(projectPath);
-  const compilerOptions = parsed.options;
-  const fileNames = parsed.fileNames.map((file) => path.resolve(file));
-  const fileSet = new Set(fileNames);
-  const graph = new Map();
-
-  const moduleResolutionHost = {
-    fileExists: ts.sys.fileExists,
-    readFile: ts.sys.readFile,
-    directoryExists: ts.sys.directoryExists,
-    getCurrentDirectory: ts.sys.getCurrentDirectory,
-    getDirectories: ts.sys.getDirectories,
-    realpath: ts.sys.realpath,
-  };
-
-  const resolveCache = new Map();
-
-  function resolveModule(specifier, fromFile) {
-    const cacheKey = `${fromFile}::${specifier}`;
-    if (resolveCache.has(cacheKey)) return resolveCache.get(cacheKey);
-
-    const result = ts.resolveModuleName(
-      specifier,
-      fromFile,
-      compilerOptions,
-      moduleResolutionHost,
-    );
-    const resolvedFile = result.resolvedModule?.resolvedFileName;
-    const resolved = resolvedFile ? path.resolve(resolvedFile) : null;
-    const finalResolved =
-      resolved && !resolved.includes("node_modules") && fileSet.has(resolved) ? resolved : null;
-
-    resolveCache.set(cacheKey, finalResolved);
-    return finalResolved;
+export const canonicalizeCycle = (nodes) => {
+  if (!nodes.length) return "";
+  let best = nodes.join("->");
+  for (let i = 1; i < nodes.length; i++) {
+    const rot = [...nodes.slice(i), ...nodes.slice(0, i)].join("->");
+    if (rot < best) best = rot;
   }
+  return best;
+};
 
-  for (const file of fileNames) {
-    const text = fs.readFileSync(file, "utf8");
-    const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.ES2020, true);
-    const specs = collectModuleSpecifiers(sourceFile);
-    const deps = new Set();
-
-    for (const specifier of specs) {
-      const resolved = resolveModule(specifier, file);
-      if (resolved) deps.add(resolved);
+/** Enumerate all elementary directed cycles via Tarjan SCC + Johnson-bounded DFS. */
+export function findCycles(graph, formatNode = (n) => n) {
+  let index = 0;
+  const indices = new Map(), lowlink = new Map(), onStack = new Set(), stack = [], sccs = [];
+  const strongConnect = (v) => {
+    indices.set(v, index); lowlink.set(v, index++); stack.push(v); onStack.add(v);
+    for (const w of graph.get(v) ?? []) {
+      if (!indices.has(w)) { strongConnect(w); lowlink.set(v, Math.min(lowlink.get(v), lowlink.get(w))); }
+      else if (onStack.has(w)) lowlink.set(v, Math.min(lowlink.get(v), indices.get(w)));
     }
+    if (lowlink.get(v) === indices.get(v)) {
+      const scc = []; let w;
+      do { w = stack.pop(); onStack.delete(w); scc.push(w); } while (w !== v);
+      if (scc.length > 1 || graph.get(v)?.has(v)) sccs.push(scc);
+    }
+  };
+  for (const n of graph.keys()) if (!indices.has(n)) strongConnect(n);
 
+  const cycles = new Map();
+  for (const scc of sccs) {
+    const members = new Set(scc), ordered = [...scc].sort();
+    for (let s = 0; s < ordered.length; s++) {
+      const start = ordered[s], allowed = new Set(ordered.slice(s)), pathStack = [start], inPath = new Set([start]);
+      const dfs = (u) => {
+        for (const v of graph.get(u) ?? []) {
+          if (!members.has(v) || !allowed.has(v)) continue;
+          if (v === start) {
+            const sig = canonicalizeCycle(pathStack.map(formatNode));
+            if (!cycles.has(sig)) cycles.set(sig, `${sig.split("->").join(" -> ")} -> ${sig.split("->")[0]}`);
+          } else if (!inPath.has(v)) {
+            inPath.add(v); pathStack.push(v); dfs(v); pathStack.pop(); inPath.delete(v);
+          }
+        }
+      };
+      dfs(start);
+    }
+  }
+  return [...cycles.values()].sort();
+}
+
+export function checkProjectCycles(projectArg = "tsconfig.app.json", cwd = process.cwd()) {
+  const configPath = path.resolve(cwd, projectArg);
+  const { config, error } = ts.readConfigFile(configPath, ts.sys.readFile);
+  if (error) throw new Error(ts.flattenDiagnosticMessageText(error.messageText, "\n"));
+  const { options, fileNames, errors } = ts.parseJsonConfigFileContent(config, ts.sys, path.dirname(configPath));
+  if (errors.length) throw new Error(ts.flattenDiagnosticMessageText(errors[0].messageText, "\n"));
+
+  const files = new Set(fileNames.filter((file) => !/\.d\.[cm]?ts$/.test(file)));
+  const cache = ts.createModuleResolutionCache(cwd, ts.createGetCanonicalFileName(ts.sys.useCaseSensitiveFileNames), options);
+  const graph = new Map();
+  for (const file of files) {
+    const deps = new Set();
+    for (const spec of extractRuntimeSpecifiers(fs.readFileSync(file, "utf8"), file)) {
+      const { resolvedModule } = ts.resolveModuleName(spec, file, options, ts.sys, cache);
+      if (resolvedModule && files.has(resolvedModule.resolvedFileName)) deps.add(resolvedModule.resolvedFileName);
+    }
     graph.set(file, deps);
   }
-
-  const visiting = new Set();
-  const visited = new Set();
-  const stack = [];
-  const cycles = new Map();
-
-  function dfs(node) {
-    if (visiting.has(node)) {
-      const index = stack.indexOf(node);
-      const cycleNodes = stack.slice(index).map((file) => relativeToRoot(cwd, file));
-      const signature = canonicalizeCycle(cycleNodes);
-      if (!cycles.has(signature)) {
-        cycles.set(signature, formatCycle(signature));
-      }
-      return;
-    }
-
-    if (visited.has(node)) return;
-
-    visiting.add(node);
-    stack.push(node);
-
-    const deps = graph.get(node);
-    if (deps) {
-      for (const dep of deps) {
-        dfs(dep);
-      }
-    }
-
-    stack.pop();
-    visiting.delete(node);
-    visited.add(node);
-  }
-
-  for (const file of fileNames) {
-    if (!visited.has(file)) dfs(file);
-  }
-
-  if (cycles.size > 0) {
-    console.error("Import cycles detected:");
-    let i = 1;
-    for (const cycle of cycles.values()) {
-      console.error(`${i}) ${cycle}`);
-      i += 1;
-    }
-    process.exit(1);
-  } else {
-    console.log("No import cycles found.");
-  }
+  return findCycles(graph, (f) => path.relative(cwd, f).split(path.sep).join("/"));
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const cycles = checkProjectCycles(process.argv[2] || "tsconfig.app.json");
+    if (cycles.length) { console.error("Import cycles detected:"); cycles.forEach((c, i) => console.error(`${i + 1}) ${c}`)); process.exit(1); }
+    console.log("No import cycles found.");
+  } catch (err) { console.error(err instanceof Error ? err.message : String(err)); process.exit(1); }
 }

@@ -1,24 +1,8 @@
 import type { Locale } from "@/i18n/locales";
 
-export type ArchitectureNode = {
-  /** Mono caption, e.g. "01 · Capture". */
-  step: string;
-  title: string;
-  detail: string;
-};
+export type ArchitectureNode = { step: string; title: string; detail: string };
+type ArchitectureDiagram = { label: string; before: ArchitectureNode[]; branches: ArchitectureNode[]; branchJoiner: string; after: ArchitectureNode[] };
 
-export type ArchitectureDiagram = {
-  label: string;
-  /** Linear stages before the fork. */
-  before: ArchitectureNode[];
-  /** Alternative strategies chosen per note. */
-  branches: ArchitectureNode[];
-  branchJoiner: string;
-  /** Linear stages after the fork. */
-  after: ArchitectureNode[];
-};
-
-/** Processing diagrams per project slug; only cases with a diagram appear here. */
 export const architectureBySlug: Record<string, Record<Locale, ArchitectureDiagram>> = {
   voicenotes: {
     en: {

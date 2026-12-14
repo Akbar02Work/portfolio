@@ -53,18 +53,18 @@ from its lockfile:
 ```bash
 npm ci
 npm --prefix creative ci
-npm run dev:pair
+npm run dev
 ```
 
-The pair supervisor runs Business at `http://127.0.0.1:5173/` and Creative at
-`https://127.0.0.1:5174/` (local HTTPS). It uses POSIX process groups and is intended
+The pair supervisor runs Business at `http://127.0.0.1:1618/` and Creative at
+`https://127.0.0.1:2618/` (local HTTPS). It uses POSIX process groups and is intended
 for Linux/macOS. Occupied ports cause startup to fail without stopping their owner.
 `npm run dev:pair:stop` stops only this checkout's supervisor and children.
 
 Both servers listen on 127.0.0.1 by default. To test from another device on a
 trusted network, run `VITE_DEV_HOST=0.0.0.0 npm run dev:pair`.
 
-For Business alone use `npm run dev`; for Creative alone use
+For Business alone use `npm run dev:business`. For Creative alone use
 `npm --prefix creative run dev`. Three quick logo clicks on the Business home
 page open a chooser for Creative and Old. Creative's Business link returns to
 the main site.
@@ -127,7 +127,7 @@ run `npx playwright test --browser=firefox` or `--browser=webkit` after a build.
 | `VITE_SOURCEMAP=true` | Enables production source maps; CI sets it for verification |
 | `VITE_BASE_URL` | Vite base path; root defaults to `/`, embedded Creative uses `/creative/` |
 | `VITE_CREATIVE_URL` / `VITE_BUSINESS_URL` | Overrides cross-app destinations in Business / Creative |
-| `VITE_DEV_HOST` / `VITE_DEV_PORT` | Business dev host/port; default port is 5173 |
+| `VITE_DEV_HOST` / `VITE_DEV_PORT` | Business dev host/port; default port is 1618 |
 | `ANALYZE=true` | Bundle visualization via `npm run analyze` |
 
 `VITE_*` values are build-time client configuration, not a place for private keys.
