@@ -172,11 +172,11 @@ const projectDefinitions = [
       captions: "/projects/voicenotes/promo-v3-en.vtt?v=10b",
       light: {
         video: "/projects/voicenotes/promo-v3-light-9x19.mp4?v=10b",
-        poster: "/projects/voicenotes/promo-v3-light-9x19-poster.webp?v=10b",
+        poster: "/projects/voicenotes/promo-v3-light-9x19-poster.webp?v=10b-2",
       },
       dark: {
         video: "/projects/voicenotes/promo-v3-dark-9x19.mp4?v=10b",
-        poster: "/projects/voicenotes/promo-v3-dark-9x19-poster.webp?v=10b",
+        poster: "/projects/voicenotes/promo-v3-dark-9x19-poster.webp?v=10b-2",
       },
     },
     socialImage: "/projects/voicenotes/promo-v3-social.png",
