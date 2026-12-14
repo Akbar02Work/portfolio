@@ -11,7 +11,7 @@ export const nextMenuIndex = (key: string, current: number, length: number): num
   return null;
 };
 
-export const useProjectsMenu = ({ projects, closeDelayMs = 220 }: { projects: ProjectSummary[]; closeDelayMs?: number }) => {
+export const useProjectsMenu = ({ projects }: { projects: ProjectSummary[] }) => {
   const [isProjectsMenuOpen, setOpen] = useState(false);
   const projectsMenuRef = useRef<HTMLDivElement | null>(null);
   const projectsTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -24,8 +24,8 @@ export const useProjectsMenu = ({ projects, closeDelayMs = 220 }: { projects: Pr
   const closeProjectsMenuNow = useCallback(() => { clearTimer(); setOpen(false); }, [clearTimer]);
   const scheduleCloseProjectsMenu = useCallback(() => {
     clearTimer();
-    timerRef.current = window.setTimeout(() => { timerRef.current = null; setOpen(false); }, closeDelayMs);
-  }, [clearTimer, closeDelayMs]);
+    timerRef.current = window.setTimeout(() => { timerRef.current = null; setOpen(false); }, 220);
+  }, [clearTimer]);
 
   useEffect(() => clearTimer, [clearTimer]);
 

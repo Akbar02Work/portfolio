@@ -1,58 +1,15 @@
-/**
- * Machine-Checked Formal Invariants & Exhaustive Finite-State Proofs.
- * Proves algebraic, combinatorial, and finite-state invariants across the full domain (no sampling gaps).
- */
 import { describe, expect, it } from "vitest";
-import { LOCALES, localeFromPath, localizePath, stripLocale, type Locale } from "@/i18n/locales";
+import { LOCALES } from "@/i18n/locales";
 import { stepCriticallyDampedSpring, toMiddleIndex, wrapRealIndex } from "@/hooks/useLoopCarousel";
 import { nextMenuIndex } from "@/hooks/useProjectsMenu";
-import { parseThemeMode, resolveTheme, type ThemeMode } from "@/hooks/useTheme";
 import { aboutContent } from "@/data/about";
 import { architectureBySlug } from "@/data/architecture";
 import { projectsCatalog } from "@/data/projectCatalog";
 import { projectTranslationsRu } from "@/data/i18n/projects.ru";
 
-describe("Formal Proof INV-1.1 / INV-1.2: Locale Routing Algebraic Laws", () => {
-  const prefixes = ["", "/ru", "/RU", "/Ru", "/rU", "/ru/ru", "/RU/ru", "//", "/ru//", "/ru///", "/russia"];
-  const tails = ["", "/", "/projects/voicenotes", "/projects/voicenotes/", "/evil.com", "//evil.com", "/ru"];
-  const suffixes = ["", "?preview=1", "#about", "?a=1#b"];
-
-  it("exhaustively proves stripLocale idempotence, non-open-redirect, and localizePath involution over 352 canonical path forms", () => {
-    let checked = 0;
-    for (const pre of prefixes) {
-      for (const tail of tails) {
-        for (const suf of suffixes) {
-          const raw = pre || tail ? `${pre}${tail}${suf}` : `/${suf}`;
-          const s1 = stripLocale(raw);
-          const s2 = stripLocale(s1);
-          expect(s2, `idempotence(${raw})`).toBe(s1);
-          expect(s1.startsWith("//"), `open-redirect(${raw})`).toBe(false);
-          expect(s1.startsWith("/"), `leading-slash(${raw})`).toBe(true);
-
-          for (const target of LOCALES) {
-            const loc1 = localizePath(raw, target);
-            const loc2 = localizePath(loc1, target);
-            expect(loc2, `localize-idempotence(${raw}, ${target})`).toBe(loc1);
-            expect(loc1.startsWith("//"), `localize-open-redirect(${raw}, ${target})`).toBe(false);
-            const [pathOnly] = loc1.split(/[?#]/);
-            expect(localeFromPath(pathOnly!), `localeFromPath(${loc1})`).toBe(target);
-            // Round-trip: localize(raw, target) -> strip -> matches canonical stripped path
-            const strippedLoc = stripLocale(pathOnly!);
-            const strippedBase = stripLocale(raw.split(/[?#]/)[0] || "/");
-            expect(strippedLoc, `roundtrip(${raw}, ${target})`).toBe(strippedBase);
-            checked++;
-          }
-        }
-      }
-    }
-    expect(checked).toBe(prefixes.length * tails.length * suffixes.length * LOCALES.length);
-  });
-});
-
-describe("Formal Proof INV-2.1: Exhaustive Carousel Modular Arithmetic & Spring Convergence", () => {
-  it("exhaustively proves modular invariants and wrap-seam geometry for all total in [0..8] and all loop indices", () => {
-    let cases = 0;
-    for (let total = 0; total <= 8; total++) {
+describe("Carousel", () => {
+  it("keeps the selected slide when recentering across either seam", () => {
+    for (let total = 0; total <= 12; total++) {
       const copies = total === 1 ? 1 : 3;
       const maxIdx = Math.max(1, total * copies);
       for (let i = -total; i <= maxIdx + total; i++) {
@@ -72,7 +29,6 @@ describe("Formal Proof INV-2.1: Exhaustive Carousel Modular Arithmetic & Spring 
             expect(mid).toBeLessThan(2 * total);
           }
         }
-        cases++;
       }
       // Re-centering any visible copy preserves the selected slide, including both seams.
       for (let from = total; from < 2 * total; from++) {
@@ -83,10 +39,9 @@ describe("Formal Proof INV-2.1: Exhaustive Carousel Modular Arithmetic & Spring 
         }
       }
     }
-    expect(cases).toBeGreaterThan(150);
   });
 
-  it("proves closed-form critically damped spring satisfies semigroup composition law S(dt1+dt2) === S(dt2) o S(dt1) and global convergence", () => {
+  it("matches two half steps to a full spring step and settles at the target", () => {
     const positions = [-1500, -100, 0, 250, 2000];
     const velocities = [-800, 0, 600];
     const targets = [-500, 0, 900];
@@ -95,7 +50,6 @@ describe("Formal Proof INV-2.1: Exhaustive Carousel Modular Arithmetic & Spring 
     for (const pos of positions) {
       for (const vel of velocities) {
         for (const target of targets) {
-          // Exact semigroup property: two half-steps equal one full step (impossible for Euler!)
           for (const dt of dts) {
             const one = stepCriticallyDampedSpring(pos, vel, target, dt * 2);
             const half = stepCriticallyDampedSpring(pos, vel, target, dt);
@@ -103,7 +57,6 @@ describe("Formal Proof INV-2.1: Exhaustive Carousel Modular Arithmetic & Spring 
             expect(Math.abs(one.pos - two.pos)).toBeLessThan(1e-9);
             expect(Math.abs(one.vel - two.vel)).toBeLessThan(1e-7);
           }
-          // Global asymptotic convergence: after t = 2.5s (omega*t = 30), error < 1e-7
           const settled = stepCriticallyDampedSpring(pos, vel, target, 2.5);
           expect(Math.abs(settled.pos - target)).toBeLessThan(1e-7);
           expect(Math.abs(settled.vel)).toBeLessThan(1e-6);
@@ -113,15 +66,13 @@ describe("Formal Proof INV-2.1: Exhaustive Carousel Modular Arithmetic & Spring 
   });
 });
 
-describe("Formal Proof INV-3.2: Exhaustive Menu Keyboard Navigation Table", () => {
-  it("proves nextMenuIndex always returns valid in-bounds index or null over all (key x index x len) triples", () => {
+describe("Menu keyboard navigation", () => {
+  it("wraps arrow keys and handles empty menus and missing focus", () => {
     const keys = ["ArrowDown", "ArrowUp", "Home", "End", "Enter", "Escape", "Tab", "a"];
-    let transitions = 0;
     for (let len = 0; len <= 8; len++) {
       for (let idx = -1; idx < len; idx++) {
         for (const key of keys) {
           const next = nextMenuIndex(key, idx, len);
-          transitions++;
           if (len === 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(key)) {
             expect(next).toBeNull();
           } else {
@@ -140,29 +91,11 @@ describe("Formal Proof INV-3.2: Exhaustive Menu Keyboard Navigation Table", () =
         }
       }
     }
-    expect(transitions).toBeGreaterThan(280);
   });
 });
 
-describe("Formal Proof INV-3.1: Exhaustive Theme State Truth Table", () => {
-  it("proves total determinism and idempotence of parseThemeMode x resolveTheme over all canonical + quoted inputs", () => {
-    const raws = ["light", "dark", "system", '"light"', '"dark"', '"system"', "", "auto", '""', "DARK", "null"];
-    for (const raw of raws) {
-      const mode: ThemeMode = parseThemeMode(raw);
-      expect(["light", "dark", "system"]).toContain(mode);
-      // Idempotence on canonical output
-      expect(parseThemeMode(mode)).toBe(mode);
-      expect(parseThemeMode(`"${mode}"`)).toBe(mode);
-      for (const sysDark of [false, true]) {
-        const resolved = resolveTheme(mode, sysDark);
-        expect(resolved).toBe(mode === "system" ? (sysDark ? "dark" : "light") : mode);
-      }
-    }
-  });
-});
-
-describe("Formal Proof INV-4.1: Cross-Locale Data Structural Bijections", () => {
-  it("proves exact cardinality and key alignment across EN and RU for aboutContent, architectureBySlug, and projectCatalog", () => {
+describe("Translations", () => {
+  it("keeps English and Russian content aligned", () => {
     const enAbout = aboutContent.en, ruAbout = aboutContent.ru;
     expect(ruAbout.meta.length).toBe(enAbout.meta.length);
     expect(ruAbout.bio.length).toBe(enAbout.bio.length);
@@ -171,8 +104,7 @@ describe("Formal Proof INV-4.1: Cross-Locale Data Structural Bijections", () => 
     expect(ruAbout.education.length).toBe(enAbout.education.length);
 
     for (const [slug, diagrams] of Object.entries(architectureBySlug)) {
-      const locales: Locale[] = [...LOCALES];
-      for (const loc of locales) expect(diagrams[loc], `${slug}.${loc}`).toBeDefined();
+      for (const loc of LOCALES) expect(diagrams[loc], `${slug}.${loc}`).toBeDefined();
       expect(diagrams.ru.before.length, `${slug}.before`).toBe(diagrams.en.before.length);
       expect(diagrams.ru.branches.length, `${slug}.branches`).toBe(diagrams.en.branches.length);
       expect(diagrams.ru.after.length, `${slug}.after`).toBe(diagrams.en.after.length);

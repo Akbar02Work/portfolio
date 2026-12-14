@@ -8,7 +8,6 @@ export const slidingIndicatorTransition =
 const HIDDEN_CLIP = "inset(0 100% 0 0)";
 type ItemBox = { value: string; left: number; top: number; width: number; height: number; el: HTMLElement };
 type LabelBox = { el: HTMLElement; left: number; right: number; width: number };
-export type DragMetrics = { step: number; maxX: number; baseLeft: number };
 
 const applyClips = (labels: LabelBox[], pillLeft: number, pillWidth: number) => {
   const pillRight = pillLeft + pillWidth;
@@ -21,23 +20,23 @@ const applyClips = (labels: LabelBox[], pillLeft: number, pillWidth: number) => 
 };
 
 /** Shared sliding pill with cached layout geometry (zero reflows during drag) and transition-synced label clips. */
-export const useSlidingIndicator = (value: string, { position = null, itemsKey = "" }: { position?: number | null; itemsKey?: string } = {}) => {
+export const useSlidingIndicator = (value: string, { itemsKey = "" }: { itemsKey?: string } = {}) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
-  const selRef = useRef({ value, position });
+  const selRef = useRef<{ value: string; position: number | null }>({ value, position: null });
   const cacheRef = useRef<{ items: ItemBox[]; labels: LabelBox[]; rootLeft: number; initialized: boolean }>({ items: [], labels: [], rootLeft: 0, initialized: false });
-  const applyRef = useRef<((dragPos?: number | null) => void) | null>(null);
+  const applyRef = useRef<(() => void) | null>(null);
 
-  const setDragPosition = useCallback((dragPos: number | null) => { selRef.current.position = dragPos; applyRef.current?.(dragPos); }, []);
-  const getDragMetrics = useCallback((): DragMetrics => {
+  const setDragPosition = useCallback((dragPos: number | null) => { selRef.current.position = dragPos; applyRef.current?.(); }, []);
+  const getDragMetrics = useCallback(() => {
     const { items } = cacheRef.current;
     const first = items[0], second = items[1], last = items[items.length - 1];
     return first && second && last
-      ? { step: Math.max(1, second.left - first.left), maxX: Math.max(0, last.left - first.left), baseLeft: first.left }
-      : { step: 38, maxX: 38, baseLeft: 0 };
+      ? { step: Math.max(1, second.left - first.left), maxX: Math.max(0, last.left - first.left) }
+      : { step: 38, maxX: 38 };
   }, []);
 
-  useIsomorphicLayoutEffect(() => { selRef.current = { value, position }; applyRef.current?.(); }, [value, position, itemsKey]);
+  useIsomorphicLayoutEffect(() => { selRef.current = { value, position: null }; applyRef.current?.(); }, [value, itemsKey]);
 
   useIsomorphicLayoutEffect(() => {
     const root = rootRef.current, indicator = indicatorRef.current;
@@ -59,10 +58,10 @@ export const useSlidingIndicator = (value: string, { position = null, itemsKey =
       cacheRef.current = { items, labels, rootLeft: ox, initialized: cacheRef.current.initialized };
     };
 
-    const apply = (overridePos?: number | null) => {
+    const apply = () => {
       stopSync();
       const cache = cacheRef.current, selected = selRef.current.value;
-      const draggedPos = overridePos !== undefined ? overridePos : selRef.current.position;
+      const draggedPos = selRef.current.position;
       if (!cache.items.length) measure();
       const target = cache.items.find((i) => i.value === selected);
       if (!target?.width) {

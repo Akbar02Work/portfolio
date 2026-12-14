@@ -23,8 +23,7 @@ import { ContactDialog } from "@/components/contact/ContactDialog";
 import { ProjectPlatformTabs } from "@/components/project/ProjectPlatformTabs";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import PromoPlayer, { clampSeekTime, formatTime } from "@/components/project/PromoPlayer";
-import { stepCriticallyDampedSpring, toMiddleIndex, useLoopCarousel, wrapRealIndex } from "@/hooks/useLoopCarousel";
-import { nextMenuIndex } from "@/hooks/useProjectsMenu";
+import { toMiddleIndex, useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { eagerPictureRef } from "@/lib/picture";
 import { fallbackProjectStyle } from "@/constants/projectStyles";
 
@@ -136,7 +135,7 @@ describe("B17: LocalizedText zero-CLS dual-layer & data-nosnippet invariants", (
 });
 
 describe("B23–B24: ThemeMenu & PageTransitionProvider state machines", () => {
-  it("B23: ThemeMenu keeps closed items tabIndex=-1, opens at last on ArrowUp, wraps via nextMenuIndex, and closes on outside pointerdown", () => {
+  it("B23: ThemeMenu keeps closed items tabIndex=-1, opens at last on ArrowUp, and closes on outside pointerdown", () => {
     render(<Providers><ThemeMenu /></Providers>);
     const trigger = screen.getByRole("button", { name: /select theme/i });
     const items = () => screen.getAllByRole("menuitem", { hidden: true });
@@ -149,10 +148,6 @@ describe("B23–B24: ThemeMenu & PageTransitionProvider state machines", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(document.activeElement).toBe(items()[items().length - 1]);
     for (const item of items()) expect(item.tabIndex).toBe(0);
-
-    // ArrowUp when activeElement is outside items (index === -1) lands on last item (fixes INV-3.2)
-    expect(nextMenuIndex("ArrowUp", -1, 3)).toBe(2);
-    expect(nextMenuIndex("ArrowDown", -1, 3)).toBe(0);
 
     // Outside pointerdown closes menu
     fireEvent.pointerDown(document.body);
@@ -341,34 +336,7 @@ describe("B31: Clipboard 4x4 matrix, useCopyFeedback async race, and ContactDial
 });
 
 describe("B33–B37: Carousel, LanguageSwitch, PlatformTabs, MediaFrame, and PromoPlayer", () => {
-  it("B33: useLoopCarousel model matches wrapRealIndex/toMiddleIndex and spring converges monotonically", () => {
-    assertProperty(arb.tuple(arb.integer(1, 12), arb.integer(-30, 30)), ([total, rawIdx]) => {
-      const real = wrapRealIndex(rawIdx, total);
-      expect(real).toBeGreaterThanOrEqual(0);
-      expect(real).toBeLessThan(total);
-      const mid = toMiddleIndex(rawIdx, total);
-      if (total === 1) expect(mid).toBe(0);
-      else {
-        expect(mid).toBeGreaterThanOrEqual(total);
-        expect(mid).toBeLessThan(2 * total);
-        expect(wrapRealIndex(mid, total)).toBe(real);
-      }
-    });
-
-    // Closed-form spring convergence
-    assertProperty(arb.tuple(arb.double(-2000, 2000), arb.double(-1000, 1000), arb.double(-2000, 2000)), ([pos0, vel0, target]) => {
-      let pos = pos0, vel = vel0;
-      for (let step = 0; step < 120; step++) {
-        const next = stepCriticallyDampedSpring(pos, vel, target, 1 / 60);
-        expect(Number.isFinite(next.pos)).toBe(true);
-        expect(Number.isFinite(next.vel)).toBe(true);
-        pos = next.pos; vel = next.vel;
-      }
-      expect(Math.abs(pos - target)).toBeLessThan(1e-3);
-      expect(Math.abs(vel)).toBeLessThan(1e-2);
-    }, { runs: 100 });
-
-    // Initial hook state
+  it("B33: starts on the first slide in the middle copy", () => {
     const { result } = renderHook(() => useLoopCarousel(4));
     expect(result.current.loopCopies).toBe(3);
     expect(result.current.middleStart).toBe(4);

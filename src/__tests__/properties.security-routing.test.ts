@@ -1,7 +1,3 @@
-/**
- * Historical Bug Property Tests — Security, Routing, i18n, SEO, Storage, Theme, Monitoring.
- * Covers bug families: B01, B02, B04, B05, B10, B11, B12, B14, B15, B16, B18, B20, B21, B22, B42, B43.
- */
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { arb, assertProperty } from "@/test/property";
 import { sanitizeUrl } from "@/lib/urlSanitizer";
@@ -45,6 +41,10 @@ describe("B01–B02: URL sanitization & external allowlist properties", () => {
       expect(sanitizeUrl(`${scheme}${rest}`)).toBeNull();
     });
 
+    for (const invalid of ["", "/relative/path", "http://example.com"]) {
+      expect(sanitizeUrl(invalid)).toBeNull();
+    }
+
     // Userinfo phishing (INV-1.5a)
     assertProperty(
       arb.tuple(safeSegmentArb, safeSegmentArb, arb.constantFrom("github.com", "lumingo.me", "t.me", "play.google.com")),
@@ -73,6 +73,10 @@ describe("B01–B02: URL sanitization & external allowlist properties", () => {
   });
 
   it("B02: external URL allowlist rejects suffix spoofing, userinfo, http, and non-default ports", () => {
+    for (const invalid of ["not-a-url", "mailto:user@example.com", "https://evil.example.com"]) {
+      expect(isAllowedExternalUrl(invalid)).toBe(false);
+    }
+    expect(isAllowedExternalUrl("https://subdomain.t.me/channel")).toBe(true);
     const allowedDomains = arb.constantFrom("github.com", "linkedin.com", "t.me", "lumingo.me", "play.google.com");
     assertProperty(arb.tuple(allowedDomains, safeSegmentArb), ([host, seg]) => {
       expect(isAllowedExternalUrl(`https://${host}/${seg}`)).toBe(true);
@@ -199,6 +203,9 @@ describe("B14–B16: Locale routing, preferredLocale, and dictionary isomorphism
     expect(localeFromPath("/Ru/projects/voicenotes")).toBe("ru");
     expect(localizePath("/ru//evil.com", "en")).toBe("/evil.com");
     expect(localizePath("/RU", "ru")).toBe("/ru");
+    expect(localizePath("/", "ru")).toBe("/ru");
+    expect(localizePath("https://example.com", "ru")).toBe("https://example.com");
+    expect(localizePath("/projects/voicenotes?platform=web#top", "ru")).toBe("/ru/projects/voicenotes?platform=web#top");
   });
 
   it("B14: localizePath preserves query & hash, never emits '//', and is idempotent per target locale", () => {
@@ -208,6 +215,7 @@ describe("B14–B16: Locale routing, preferredLocale, and dictionary isomorphism
       expect(localizePath(out, target)).toBe(out);
       const [pathPart] = out.split(/[?#]/);
       expect(localeFromPath(pathPart!)).toBe(target);
+      expect(stripLocale(out)).toBe(stripLocale(raw));
       // Query and hash preserved verbatim
       const rawSuffix = raw.slice(raw.search(/[?#]/) === -1 ? raw.length : raw.search(/[?#]/));
       const outSuffix = out.slice(out.search(/[?#]/) === -1 ? out.length : out.search(/[?#]/));
@@ -230,6 +238,10 @@ describe("B14–B16: Locale routing, preferredLocale, and dictionary isomorphism
         expect(picked).toBe(cisSet.has(primary) ? "ru" : "en");
       }
     });
+    expect(preferredLocale("", ["RU"])).toBe("ru");
+    expect(preferredLocale("", ["run"])).toBe("en");
+    expect(preferredLocale("", ["uz-Latn-UZ"])).toBe("ru");
+    expect(preferredLocale("de", [])).toBe("en");
     // Region subtag "-RU" on English must NOT trigger Russian
     expect(preferredLocale(null, ["en-RU"])).toBe("en");
   });
@@ -260,7 +272,7 @@ describe("B14–B16: Locale routing, preferredLocale, and dictionary isomorphism
   });
 });
 
-describe("B18, B20–B22, B42–B43: SEO syncHeadTags, storage resilience, theme parsing, monitoring", () => {
+describe("B18, B20–B22, B42: SEO syncHeadTags, storage resilience, theme parsing, monitoring", () => {
   afterEach(() => {
     document.head.querySelectorAll("[data-seo]").forEach((el) => el.remove());
     vi.restoreAllMocks();
@@ -328,20 +340,14 @@ describe("B18, B20–B22, B42–B43: SEO syncHeadTags, storage resilience, theme
       if (mode !== "system") expect(resolved).toBe(mode);
       else expect(resolved).toBe(systemDark ? "dark" : "light");
     });
-    expect(parseThemeMode('"dark"')).toBe("dark");
-    expect(parseThemeMode('"light"')).toBe("light");
-    expect(parseThemeMode('"system"')).toBe("system");
+    for (const mode of ["light", "dark", "system"]) {
+      expect(parseThemeMode(mode)).toBe(mode);
+      expect(parseThemeMode(JSON.stringify(mode))).toBe(mode);
+    }
     expect(parseThemeMode('""')).toBe("system");
   });
 
-  it("B42–B43: initMonitoring is gated safely in test/non-prod and jest-dom matchers are active", () => {
+  it("B42: initializes safely outside production", () => {
     expect(() => initMonitoring()).not.toThrow();
-    // B43: verify testing-library/jest-dom matchers wired in setup.ts
-    const el = document.createElement("div");
-    el.setAttribute("data-ok", "true");
-    document.body.appendChild(el);
-    expect(el).toBeInTheDocument();
-    expect(el).toHaveAttribute("data-ok", "true");
-    el.remove();
   });
 });

@@ -38,24 +38,6 @@ export const arb = {
     };
   },
 
-  integer(min = -100, max = 100): Arbitrary<number> {
-    return {
-      generate: (rng) => rng.int(min, max),
-      shrink(v) {
-        const out: number[] = [];
-        const target = min <= 0 && max >= 0 ? 0 : min > 0 ? min : max;
-        if (v === target) return out;
-        out.push(target);
-        let cur = v;
-        while (Math.abs(cur - target) > 1) {
-          cur = target + Math.trunc((cur - target) / 2);
-          if (cur !== v && cur !== target) out.push(cur);
-        }
-        return out;
-      },
-    };
-  },
-
   double(min = -1000, max = 1000): Arbitrary<number> {
     return {
       generate: (rng) => min + rng.next() * (max - min),
