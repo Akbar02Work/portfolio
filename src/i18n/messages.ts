@@ -2,7 +2,8 @@ const en = {
   hiddenVersions: {
     title: "You found the hidden versions",
     description: "Choose a version to explore.",
-    creative: "An experimental version. Best viewed on a desktop.",
+    creative: "The same projects told through motion and sound.",
+    signalLab: "The previous Creative. Desktop only.",
     old: "The previous version of this portfolio.",
   },
   nav: {
@@ -127,7 +128,8 @@ const ru: Messages = {
   hiddenVersions: {
     title: "Вы нашли скрытые версии",
     description: "Выберите версию для просмотра.",
-    creative: "Экспериментальная версия. Лучше смотреть на ПК.",
+    creative: "Те же проекты, но с движением и звуком.",
+    signalLab: "Прежняя креативная версия. Только для ПК.",
     old: "Предыдущая версия портфолио.",
   },
   nav: {

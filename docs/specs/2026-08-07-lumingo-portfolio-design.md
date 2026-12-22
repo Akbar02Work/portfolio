@@ -46,10 +46,12 @@ three Web screens and one iOS development image. Android screenshots are display
 directly; Web uses browser framing. Prepare actual screenshots or clearly identify
 mockups before enabling the case; the current hidden state is intentional.
 
-Creative keeps its presentation in `creative/src/siteData.ts` and links to the
-Business case. Public visibility/order are injected from the catalog at build
-time. Publication changes require refreshing the embedded Creative output with
-`npm run build:creative` on Linux/macOS.
+Creative (`public/creative/`) has its own unlisted Lumingo page, independent of the
+catalog flag. Signal Lab, the previous Creative, keeps its presentation in
+`signal-lab/src/siteData.ts` and links to the Business case. Its public
+visibility/order are injected from the catalog at build time. Publication changes
+require refreshing the embedded Signal Lab output with `npm run build:signal-lab`
+on Linux/macOS.
 
 ## Future publication check
 
@@ -58,8 +60,8 @@ Publication requires a new request from the owner. Before changing the flag:
 1. Confirm media, platform status and EN/RU claims.
 2. Check direct platform URLs, invalid-query fallback, tab/history synchronization
    and the single-platform AI Voice Notes case.
-3. Rebuild Creative, run relevant project tests and the release checks from the
+3. Rebuild Signal Lab, run relevant project tests and the release checks from the
    [root README](../../README.md#checks).
-4. Confirm EN/RU routes, navigation, Creative and sitemap include the intended case.
+4. Confirm EN/RU routes, navigation, Signal Lab and sitemap include the intended case.
 
 The CV links to this hidden case are deliberately retained until publication.

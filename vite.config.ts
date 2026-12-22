@@ -70,11 +70,14 @@ export default defineConfig(({ mode }) => {
       react(),
       publicProjectDataPlugin,
       {
-        name: "old-archive-dev-routes",
+        name: "static-version-dev-routes",
         apply: "serve",
         configureServer(server: ViteDevServer) {
           server.middlewares.use((req, res, next) => {
             const url = new URL(req.url ?? "/", "http://localhost");
+            const creativePath = `${server.config.base}creative`;
+            if (url.pathname === creativePath) { res.writeHead(307, { Location: `${creativePath}/${url.search}` }); res.end(); return; }
+            if (url.pathname === `${creativePath}/`) req.url = `${creativePath}/index.html${url.search}`;
             const archivePath = `${server.config.base}old`;
             if (url.pathname === archivePath) { res.writeHead(307, { Location: `${archivePath}/${url.search}` }); res.end(); return; }
             if (url.pathname === `${archivePath}/` || url.pathname === `${archivePath}/projects` || url.pathname.startsWith(`${archivePath}/projects/`) || url.pathname === `${archivePath}/easter`) {

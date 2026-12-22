@@ -10,7 +10,7 @@
       ]
     },
     {
-      "source": "/(avatar.*|creative/avatar.*)\\.(png|webp|avif)",
+      "source": "/(avatar.*|signal-lab/avatar.*)\\.(png|webp|avif)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -46,7 +46,7 @@
       ]
     },
     {
-      "source": "/creative/fonts/(.*)",
+      "source": "/creative/(fonts|img|audio)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -64,7 +64,16 @@
       ]
     },
     {
-      "source": "/creative/assets/(.*)",
+      "source": "/signal-lab/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/signal-lab/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -108,12 +117,21 @@
       "source": "/creative",
       "destination": "/creative/",
       "permanent": false
+    },
+    {
+      "source": "/signal-lab",
+      "destination": "/signal-lab/",
+      "permanent": false
     }
   ],
   "rewrites": [
     {
       "source": "/creative/",
       "destination": "/creative/index.html"
+    },
+    {
+      "source": "/signal-lab/",
+      "destination": "/signal-lab/index.html"
     },
     {
       "source": "/old/",

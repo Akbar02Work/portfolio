@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pidFile = path.join(root, ".dev-portfolios.pid"), socketPath = path.join(root, ".dev-portfolios.sock"), logFile = path.join(root, ".dev-portfolios.log");
 const sites = [
   { name: "business", cwd: root, port: 1618, url: "http://127.0.0.1:1618/" },
-  { name: "creative", cwd: path.join(root, "creative"), port: 2618, url: "https://127.0.0.1:2618/" },
+  { name: "signal-lab", cwd: path.join(root, "signal-lab"), port: 2618, url: "https://127.0.0.1:2618/" },
 ];
 const children = new Map(), restartTimers = new Set();
 let shuttingDown = false, ownsPidFile = false;

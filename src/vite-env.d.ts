@@ -2,6 +2,6 @@
 
 interface ImportMetaEnv {
   readonly VITE_SENTRY_DSN?: string;
-  /** Production/local URL of the Creative (wow) portfolio */
-  readonly VITE_CREATIVE_URL?: string;
+  /** Production/local URL of Signal Lab, the previous Creative */
+  readonly VITE_SIGNAL_LAB_URL?: string;
 }

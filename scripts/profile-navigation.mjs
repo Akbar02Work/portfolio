@@ -33,11 +33,13 @@ try {
     await page.waitForTimeout(2500);
     for (const stage of (projectFlow ? ["project-open", "project-return"] : ["creative-first", "business-return", "creative-return"])) {
       const started = projectFlow ? await page.evaluate(() => performance.now()) : 0;
-      const linkName = projectFlow ? (stage === "project-open" ? "Open case study" : "Back to projects") : (stage.startsWith("creative") ? "Creative" : "Business");
+      const linkName = stage === "project-open" ? "Open case study" : "Back to projects";
       if (!projectFlow && stage.startsWith("creative")) {
         const logo = page.locator("nav").getByRole("link").first();
         for (let c = 0; c < 3; c++) await logo.click();
         await page.getByRole("dialog").getByRole("link", { name: /^Creative/ }).click();
+      } else if (!projectFlow) {
+        await page.goto(origin); // Creative has no link back to Business.
       } else {
         await page.getByRole("link", { name: linkName, exact: true }).click();
       }

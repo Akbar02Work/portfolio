@@ -2,7 +2,7 @@ import { LocalizedText } from "@/components/ui/LocalizedText";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, X } from "lucide-react";
 import type { RefObject } from "react";
-import { getCreativeUrl, getOldUrl } from "@/constants/siteVersions";
+import { getCreativeUrl, getOldUrl, getSignalLabUrl } from "@/constants/siteVersions";
 import { useI18n } from "@/i18n/useI18n";
 import { NAV_FOCUS } from "./navigation";
 
@@ -10,6 +10,7 @@ export const HiddenVersionsDialog = ({ open, onOpenChange, returnFocusRef }: { o
   const { t } = useI18n();
   const versions = open ? [
     { title: "Creative", description: "creative" as const, href: getCreativeUrl() },
+    { title: "Signal Lab", description: "signalLab" as const, href: getSignalLabUrl() },
     { title: "Old", description: "old" as const, href: getOldUrl() },
   ] : [];
 

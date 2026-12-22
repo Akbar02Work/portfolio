@@ -4,7 +4,7 @@ import { sanitizeUrl } from "@/lib/urlSanitizer";
 import { isAllowedExternalUrl } from "@/lib/externalLinks";
 import { withBase } from "@/lib/urls";
 import { storage } from "@/lib/storage";
-import { getCreativeUrl, getOldUrl } from "@/constants/siteVersions";
+import { getCreativeUrl, getOldUrl, getSignalLabUrl } from "@/constants/siteVersions";
 import { buildProjectUrl } from "@/constants/routes";
 import {
   LOCALES,
@@ -131,10 +131,11 @@ describe("B04–B05: Privacy & Draft Isolation catalog invariants", () => {
 });
 
 describe("B10–B12: Trailing slashes, withBase, and project route builders", () => {
-  it("B10: getCreativeUrl & getOldUrl always preserve trailing slashes and intro query", () => {
-    const creative = new URL(getCreativeUrl(), window.location.origin);
-    expect(creative.pathname.endsWith("/")).toBe(true);
-    expect(creative.searchParams.get("intro")).toBe("1");
+  it("B10: version URLs always keep the trailing slash; only Signal Lab asks for its intro", () => {
+    const signalLab = new URL(getSignalLabUrl(), window.location.origin);
+    expect(signalLab.pathname.endsWith("/")).toBe(true);
+    expect(signalLab.searchParams.get("intro")).toBe("1");
+    expect(getCreativeUrl().endsWith("/creative/")).toBe(true);
     expect(getOldUrl().endsWith("/old/")).toBe(true);
   });
 

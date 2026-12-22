@@ -15,9 +15,9 @@ import { canonicalizeCycle, checkProjectCycles, extractRuntimeSpecifiers, findCy
 import { extractInitialAssets } from "../check-bundle.js";
 import { compileRoute, createStaticServer, isSafePathname, parseRange } from "../serve-static.mjs";
 import { enforceArchiveHtml } from "../archive-old.mjs";
-import { diffDirectories, isGeneratedAsset } from "../embed-creative.mjs";
+import { diffDirectories, isGeneratedAsset } from "../embed-signal-lab.mjs";
 import { escapeHtml, renderRouteHtml, stripRouteSeo, validateRoutes } from "../prerender.ts";
-import { createFbo, createProgram } from "../../creative/src/components/shaderPrograms.ts";
+import { createFbo, createProgram } from "../../signal-lab/src/components/shaderPrograms.ts";
 import { publicProjectsCatalog } from "../../src/data/projectCatalog.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -267,7 +267,7 @@ test("B08: parseRange obeys RFC 9110 across 500 random sizes & headers, and stat
   }
 });
 
-test("B06 & B18 & B40 & B41: archive-old, prerender ($& immunity), check-bundle (--all/comments), and embed-creative drift invariants", () => {
+test("B06 & B18 & B40 & B41: archive-old, prerender ($& immunity), check-bundle (--all/comments), and embed-signal-lab drift invariants", () => {
   // B06 / INV-5.2: enforceArchiveHtml replaces existing index,follow robots meta with noindex,nofollow
   const existingRobots = '<html><head><meta name="robots" content="index, follow" /></head><body></body></html>';
   const archived = enforceArchiveHtml(existingRobots);
@@ -305,11 +305,11 @@ test("B06 & B18 & B40 & B41: archive-old, prerender ($& immunity), check-bundle 
   `;
   assert.deepEqual(extractInitialAssets(fakeHtml).sort(), ["chunk.js", "entry.js", "main.css"]);
 
-  // B41: embed-creative ignores .DS_Store, includes ARCHIVE.txt & assets, and detects byte drift
+  // B41: embed-signal-lab ignores .DS_Store, includes ARCHIVE.txt & assets, and detects byte drift
   assert.equal(isGeneratedAsset(".DS_Store"), false);
   assert.equal(isGeneratedAsset("ARCHIVE.txt"), true);
   assert.equal(isGeneratedAsset("assets/index.js"), true);
-  assert.deepEqual(diffDirectories(path.join(root, "creative/dist"), path.join(publicDir, "creative")), []);
+  assert.deepEqual(diffDirectories(path.join(root, "signal-lab/dist"), path.join(publicDir, "signal-lab")), []);
 
   const tmp = mkdtempSync(path.join(os.tmpdir(), "drift-"));
   try {
@@ -435,10 +435,10 @@ test("Regression (verification pass): CSS longhands, fullscreen rule split, shad
   assert.doesNotMatch(css, /:-webkit-full-screen[^{]*,[^{]*:fullscreen/);
 
   // curl() must stay divergence-free: (dn/dy, -dn/dx).
-  const shader = readFileSync(path.join(root, "creative/src/components/shaderPrograms.ts"), "utf8");
+  const shader = readFileSync(path.join(root, "signal-lab/src/components/shaderPrograms.ts"), "utf8");
   assert.ok(shader.includes("noise(p-vec2(e,0.0))-noise(p+vec2(e,0.0))"), "curl y-component sign flipped");
 
-  const cc = readFileSync(path.join(root, "creative/src/index.css"), "utf8");
+  const cc = readFileSync(path.join(root, "signal-lab/src/index.css"), "utf8");
   assert.match(cc.match(/\.grain\s*\{[^}]*\}/)[0], /mix-blend-mode:\s*overlay/);
 
   const loader = readFileSync(path.join(root, "src/components/ui/ServerLoader.tsx"), "utf8");

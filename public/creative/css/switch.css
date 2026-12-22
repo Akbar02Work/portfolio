@@ -1,0 +1,19 @@
+/* the language switch is a speech bubble */
+.lng{position:relative;flex:none;display:grid;grid-template-columns:1fr 1fr;place-items:center;width:112px;height:44px;min-height:0;border-radius:99px;background:color-mix(in srgb,currentColor 15%,transparent);font-size:16px;font-weight:700;letter-spacing:0;color:inherit}
+.lng .th{position:absolute;top:4px;bottom:4px;left:4px;width:52px;background:currentColor;border-radius:18px 18px 18px 5px;transform-origin:20% 100%;transition:transform .5s cubic-bezier(.3,1.5,.5,1),border-radius .3s}
+.lng[data-on=en] .th{transform:translateX(52px);border-radius:18px 18px 5px 18px;transform-origin:80% 100%}
+.sd{position:relative;display:grid;overflow:hidden;height:24px;line-height:24px;width:52px;text-align:center}.sd u{grid-area:1/1;text-decoration:none;transition:transform .4s cubic-bezier(.3,1.4,.5,1)}.sd u+u{transform:translateY(110%)}.sd.act{color:var(--lc,var(--on))}
+@media(hover:hover){.lng:hover .sd:not(.act) u{transform:translateY(-110%)}.lng:hover .sd:not(.act) u+u{transform:none}.lng[data-on=ru]:hover .th{transform:rotate(-7deg) scale(1.04)}.lng[data-on=en]:hover .th{transform:translateX(52px) rotate(7deg) scale(1.04)}}
+.lng.hop .th{animation:hop-r .5s cubic-bezier(.4,0,.3,1) forwards}.lng[data-on=en].hop .th{animation-name:hop-l}.lng.hop .sd.act{color:inherit}.lng.hop .sd:not(.act){color:var(--lc,var(--on));transition:color .1s .2s}.lng.hop .sd u{transform:none!important}.lng.hop .sd u+u{transform:translateY(110%)!important}
+@keyframes hop-r{0%{transform:none}22%{transform:scale(1.16,.74)}58%{transform:translate(30px,-19px) scale(.9,1.14) rotate(12deg)}84%{transform:translateX(52px) scale(1.14,.82)}to{transform:translateX(52px)}}
+@keyframes hop-l{0%{transform:translateX(52px)}22%{transform:translateX(52px) scale(1.16,.74)}58%{transform:translate(22px,-19px) scale(.9,1.14) rotate(-12deg)}84%{transform:scale(1.14,.82)}to{transform:none}}
+.lng.land{animation:land .55s cubic-bezier(.3,1.4,.5,1)}@keyframes land{40%{transform:scale(1.14,.86)}70%{transform:scale(.95,1.07)}}
+.base .lng{border:0;padding:0;font-size:16px;text-decoration:none;--lc:#12162e}
+/* the greeting; [data-hello] holds the same picture while the page loads */
+.hello-box,html[data-hello]::before{position:fixed;inset:0;z-index:9999}
+.hello-box{display:grid;place-items:center}.hello-box b{display:flex;overflow:hidden;padding:.06em .1em .16em}.hello-box span{display:block}
+.hello-box b,html[data-hello]::before{font:900 min(34vw,74svh)/1 "Sofia Sans Extra Condensed","Arial Narrow",sans-serif;letter-spacing:-.015em}
+html[data-hello]::before{display:grid;place-items:center;padding-bottom:.1em}
+html[data-hello=en]::before{content:"Hello!"}html[data-hello=ru]::before{content:"Привет!"}
+.hello-box[data-to=en],html[data-hello=en]::before{background:#2f6fa5;color:#fbf3e2}.hello-box[data-to=ru],html[data-hello=ru]::before{background:#f0761f;color:#24130a}
+@media(max-width:760px){.lng{width:52px;grid-template-columns:1fr}.lng .sd.act{display:none}.lng .sd{color:var(--lc,var(--on));z-index:1;width:auto}.lng .th,.lng[data-on=en] .th{left:0;top:0;bottom:0;width:100%;transform:none}.lng.hop .th{animation:hop-s .5s!important}@keyframes hop-s{30%{transform:scale(1.15,.75)}60%{transform:translateY(-14px) scale(.9,1.15)}}}

@@ -1,0 +1,338 @@
+import { $, $$, board, calm, clamp, ease, lerp, out, scrub, span } from "./core.js";
+import { tr } from "./lang.js";
+
+const XC = '900 100px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
+const HELLO = [
+  ["Hola!", "испанский"], ["Bonjour!", "французский"], ["안녕!", "корейский"], ["Ciao!", "итальянский"], ["Hallo!", "немецкий"], ["Olá!", "португальский"], ["Merhaba!", "турецкий"], ["Hello!", "английский"], ["Привет!", "русский"],
+  ["こんにちは!", "японский"], ["Salom!", "узбекский"], ["Cześć!", "польский"], ["你好!", "китайский"], ["Прывітанне!", "белорусский"], ["Γεια!", "греческий"], ["नमस्ते!", "хинди"], ["Hej!", "шведский"], ["გამარჯობა!", "грузинский"],
+  ["مرحبا!", "арабский"], ["Сәлем!", "казахский"], ["Ahoj!", "чешский"], ["Xin chào!", "вьетнамский"], ["Բարև!", "армянский"], ["Hei!", "финский"], ["สวัสดี!", "тайский"], ["Szia!", "венгерский"], ["שלום!", "иврит"], ["Jambo!", "суахили"],
+];
+const POSES = ["lumi-main", "lumi-wink", "lumi-cool", "lumi-support"].map((n) => `img/${n}.webp`);
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const split = (el) => { el.append(...[...el.getAttribute("aria-label")].map((c) => { const s = document.createElement("span"); s.textContent = c; s.ariaHidden = "true"; return s; })); return [...el.children]; };
+const fine = matchMedia("(hover:hover)").matches && !calm;
+
+/* ---------- Cover ---------- */
+const hero = $(".hero"), box = $(".name"), stage = $(".stage"), man = $(".man"), tabs = $$(".tabs button"), panes = $$(".pane");
+let cover = 0, run = 0; // `run` cancels scenes of the cover that was left
+
+/* Every word fills the line. Letters rise out of a mask and lean gently towards the pointer. */
+const words = $$(".word").map((el) => {
+  const text = el.textContent;
+  el.textContent = "";
+  return { el, on: false, t0: 0, k: 1, L: [...text].map((ch) => { const s = document.createElement("span"); s.textContent = ch; el.append(s); return { el: s, w: 0, a: 1, b: 1 }; }) };
+});
+let px = null, raf = 0, last = 0, shift = 0;
+const measure = () => {
+  const W = box.clientWidth, tall = Math.min(innerHeight * (innerWidth > 1000 ? 0.64 : 0.46), innerWidth * 0.84);
+  for (const w of words) {
+    w.el.style.fontSize = "100px";
+    const n = w.L.reduce((s, l) => s + l.el.offsetWidth, 0), f = Math.min(tall * (w === words[0] || innerWidth <= 1000 ? 1 : 0.61), (W / n) * 100);
+    w.el.style.fontSize = `${f}px`;
+    for (const l of w.L) l.w = l.el.offsetWidth;
+    w.k = W / w.L.reduce((s, l) => s + l.w, 0);
+  }
+};
+const frame = (now) => {
+  const dt = Math.min(50, now - last || 16), soft = 1 - Math.exp(-dt / 190), W = box.clientWidth;
+  last = now;
+  let busy = false;
+  words.forEach((w, n) => {
+    const on = n === cover, sum = w.L.reduce((s, l) => s + l.w, 0);
+    let x = 0, total = 0;
+    for (const l of w.L) {
+      const mid = (x + l.w / 2) / sum;
+      x += l.w;
+      const goal = on && px !== null ? 1 + 0.42 * Math.exp(-(((mid - px) / 0.17) ** 2)) : 1;
+      l.a += (goal - l.a) * soft; l.b += (l.a - l.b) * soft; // two stages: eases in and out, never overshoots
+      if (Math.abs(goal - l.b) > 0.0006) busy = true;
+      total += l.w * l.b;
+    }
+    x = 0;
+    w.L.forEach((l, i) => {
+      const t = calm ? 1 : clamp((now - w.t0 - i * (w.on ? 65 : 18)) / (w.on ? 1500 : 620));
+      if (t < 1) busy = true;
+      const y = w.on ? (1 - t) ** 5 * 118 : -118 * ease(t), k = (l.b * W) / total;
+      l.el.style.visibility = w.t0 === 0 || (!w.on && t === 1) ? "hidden" : "visible";
+      l.el.style.transform = `translate3d(${x}px,${y}%,0) scaleX(${k})`;
+      x += l.w * k;
+    });
+  });
+  const s = px === null ? 0 : (px - 0.5) * 22;
+  shift += (s - shift) * soft * 0.6;
+  if (Math.abs(s - shift) > 0.1) busy = true;
+  $("img", man).style.translate = `${shift.toFixed(2)}px 0`;
+  raf = busy ? requestAnimationFrame(frame) : 0;
+};
+const go = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+
+/* The verbs keep turning over letter by letter for as long as the cover is on screen. */
+const VERBS = ["придумываю", "рисую", "пишу", "ломаю", "чиню", "довожу до ума"].map(tr);
+let seen = true;
+new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(hero);
+const verbs = async (id) => {
+  const vb = $(".vb"), roll = { duration: 1050, easing: "cubic-bezier(.72,0,.16,1)", fill: "both" };
+  const set = (text) => { const n = document.createElement("i"); n.append(...[...text].map((ch) => { const s = document.createElement("s"); s.textContent = ch; return s; })); vb.append(n); return n; };
+  vb.replaceChildren();
+  if (calm) { set(VERBS.at(-1)); return; }
+  for (let i = 0, old = null; ; i++) {
+    const v = VERBS[i % VERBS.length], n = set(v), wasOld = old, first = i ? 0 : 450;
+    [...n.children].forEach((s, k) => s.animate({ transform: ["translateY(115%)", "none"] }, { ...roll, delay: first + k * 28 }));
+    if (old) [...old.children].forEach((s, k) => s.animate({ transform: ["none", "translateY(-115%)"] }, { ...roll, delay: k * 28 }));
+    old = n;
+    await wait(first + (v === VERBS.at(-1) ? 3600 : 2150));
+    wasOld?.remove();
+    while (!seen && id === run) await wait(250);
+    if (id !== run) return;
+  }
+};
+
+/* The finished note slides over the recording, then its parts settle one after another. */
+const BANDS = [[0, 0.105], [0.105, 0.18], [0.18, 0.317], [0.317, 0.52], [0.52, 1]], MARKS = [[0.352, 0.404, 0.455], [0.088, 0.433, 0.31]];
+const develop = (phone) => {
+  const [rec, note] = $$("img", phone), page = document.createElement("div");
+  page.className = "pg";
+  note.replaceWith(page);
+  const bands = BANDS.map(([a, b], i) => { const n = note.cloneNode(); if (i) n.alt = ""; n.style.clipPath = `inset(${a * 100}% 0 ${(1 - b) * 100}%)`; page.append(n); return n; });
+  const marks = MARKS.map(([x, y, w]) => { const m = document.createElement("i"); m.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%`; page.append(m); return m; });
+  return (t) => {
+    const up = ease(span(t, 0, 0.52));
+    rec.style.transform = `translateY(${-10 * up}%) scale(${1 - 0.1 * up})`; rec.style.opacity = 1 - 0.55 * up;
+    page.style.visibility = t > 0 ? "visible" : "hidden";
+    page.style.transform = `translateY(${(1 - up) * 101}%)`; page.style.borderRadius = `${(1 - up) * 12}% ${(1 - up) * 12}% 0 0 / ${(1 - up) * 6}% ${(1 - up) * 6}% 0 0`;
+    bands.forEach((b, i) => { const k = i ? out(span(t, 0.24 + i * 0.075, 0.6 + i * 0.075)) : 1; b.style.transform = `translateY(${(1 - k) * 16}%)`; b.style.opacity = k; });
+    marks.forEach((m, i) => { m.style.transform = `scaleX(${ease(span(t, 0.78 + i * 0.08, 0.92 + i * 0.08))})`; });
+  };
+};
+
+/* Voice Notes: he speaks, the filler is struck out and drops, the rest is pulled into the recording and comes back as a note. */
+const rec = $(".rec"), turnPage = develop(rec);
+const speak = async (id) => {
+  const root = $(".talks");
+  root.replaceChildren();
+  rec.getAnimations().forEach((a) => { if (!(a instanceof CSSTransition)) a.cancel(); });
+  turnPage(calm ? 1 : 0);
+  if (calm) return;
+  await wait(950);
+  const W = stage.clientWidth, H = stage.clientHeight, LIFE = 2100;
+  const goal = [rec.offsetLeft + rec.offsetWidth * 0.5 - root.offsetLeft, rec.offsetTop + rec.offsetHeight * 0.8 - root.offsetTop];
+  for (const [i, [text, keep]] of [["так,"], ["у старого моста", 1], ["э-э…"], ["в 6:30", 1], ["ну,"], ["взять штатив", 1], ["короче,"]].entries()) {
+    if (id !== run) return;
+    const s = document.createElement("span"), k = [];
+    s.textContent = tr(text); s.className = keep ? "k" : ""; root.append(s);
+    for (let j = 0; j <= 40; j++) {
+      const t = j / 40, a = out(span(t, 0, 0.42)), x = W * (keep ? 0.12 : 0.07) * a + W * 0.04 * t, y = H * ((keep ? -0.07 : 0.012) * a - 0.012 * t);
+      if (keep) {
+        const c = ease(span(t, 0.36, 1));
+        k.push({ transform: `translate(${lerp(x, goal[0], c)}px,${lerp(y, goal[1], c * c) - Math.sin(c * Math.PI) * H * 0.05}px) translate(${-50 * c}%,-50%) rotate(${Math.sin(c * Math.PI) * 9}deg) scale(${lerp(0.35, 1, a) * lerp(1, 0.24, c)})`, opacity: Math.min(span(t, 0, 0.1), 1 - span(t, 0.93, 1)) });
+      } else {
+        const c = span(t, 0.46, 1);
+        k.push({ transform: `translate(${x + c * W * 0.03}px,${y + c * c * H * 0.4}px) translate(0,-50%) rotate(${c * c * (i % 4 ? 32 : -26)}deg) scale(${lerp(0.35, 1, a)})`, opacity: Math.min(span(t, 0, 0.1), 1 - span(t, 0.62, 0.95)) * 0.8 });
+      }
+    }
+    s.animate(k, { duration: LIFE, fill: "both" });
+    if (keep) rec.animate({ scale: ["1", "1.022", "1"] }, { duration: 520, delay: LIFE - 130, easing: "ease-in-out" });
+    else { const cut = document.createElement("i"); s.append(cut); cut.animate({ transform: ["scaleX(0)", "none"] }, { duration: 380, delay: 640, easing: "cubic-bezier(.7,0,.2,1)", fill: "both" }); }
+    await wait(520);
+  }
+  await wait(1250);
+  if (id !== run) return;
+  rec.animate({ rotate: ["0deg", "-4deg"], scale: ["1", "1.045", "1.03"] }, { duration: 1700, easing: "cubic-bezier(.6,0,.15,1)", fill: "forwards" });
+  const t0 = performance.now();
+  const tick = (now) => { if (id !== run) return; const t = clamp((now - t0) / 1900); turnPage(t); if (t < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+};
+
+/* Lumi runs in, climbs onto his shoulder and says hello. Every press sends her somewhere else. */
+const lumi = $(".lumi"), hi = $(".lumi .hi"), SPOTS = [[0.8, 0.385], [0.49, 0.03], [0.17, 0.4], [1.12, 0.5]]; // where her feet land, in shares of the stage
+let at = [-1, 0.6], spot = 0, busyLumi = false, hello = 0;
+const pose = (src) => { $("img", lumi).src = src; };
+const jump = (to, { ms = 620, up = 0.14, spin = 0 } = {}) => {
+  const W = stage.clientWidth, H = stage.clientHeight, w = lumi.offsetWidth, k = [], a = at;
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16, x = lerp(a[0], to[0], t) * W - w / 2, y = lerp(a[1], to[1], t) * H - Math.sin(t * Math.PI) * up * H - w * 0.86;
+    const sq = i === 16 ? "scale(1.14,.82)" : i === 0 ? "scale(1.08,.88)" : "scale(.96,1.05)";
+    k.push({ transform: `translate(${x}px,${y}px) rotate(${spin * t}deg) ${sq}` });
+  }
+  at = to;
+  const [x, y] = [to[0] * W - w / 2, to[1] * H - w * 0.86];
+  lumi.style.transform = `translate(${x}px,${y}px)`;
+  return lumi.animate(k, { duration: ms }).finished.then(() => lumi.animate({ transform: [`translate(${x}px,${y}px) scale(1.14,.82)`, `translate(${x}px,${y}px) scale(.96,1.05)`, `translate(${x}px,${y}px)`] }, { duration: 300, easing: "ease-out" })).catch(() => {});
+};
+const greet = (el, n) => { const [word, lang] = HELLO[n % HELLO.length]; el.innerHTML = `<bdi>${word}</bdi><small>${tr(lang)}</small>`; el.classList.add("on"); clearTimeout(el.off); el.off = setTimeout(() => el.classList.remove("on"), 1900); };
+const play = async (id) => {
+  pose(POSES[0]); hi.classList.remove("on"); lumi.style.visibility = "visible"; spot = 0; busyLumi = true;
+  if (calm) { at = SPOTS[0]; jump(at, { ms: 1, up: 0 }); busyLumi = false; return; }
+  at = [-1.1, 0.5];
+  jump(at, { ms: 1, up: 0 });
+  await wait(450);
+  for (const [to, o] of [[[-0.7, 0.5], {}], [[-0.3, 0.5], {}], [SPOTS[2], { up: 0.16 }], [SPOTS[0], { up: 0.3, ms: 820, spin: 360 }]]) {
+    if (id !== run) return;
+    await jump(to, { ms: 420, up: 0.08, ...o });
+  }
+  if (id !== run) return;
+  pose(POSES[1]); greet(hi, hello++); busyLumi = false;
+  await wait(2600);
+  if (id !== run || spot) return;
+  spot = 1; busyLumi = true;
+  await jump(SPOTS[1], { up: 0.16, ms: 700 });
+  busyLumi = false;
+  if (id === run) { pose(POSES[2]); greet(hi, hello++); }
+};
+lumi.onclick = async () => {
+  if (busyLumi) return;
+  busyLumi = true; spot = (spot + 1) % SPOTS.length;
+  hi.classList.remove("on"); pose(POSES[0]);
+  await jump(SPOTS[spot], { up: 0.22, ms: 760, spin: hello % 2 ? 360 : -360 });
+  pose(POSES[1 + (hello % 3)]); greet(hi, hello++); busyLumi = false;
+};
+
+const scene = (n) => {
+  run += 1;
+  lumi.style.visibility = "hidden"; hi.classList.remove("on");
+  if (n === 0) verbs(run); else if (n === 1) speak(run); else play(run);
+};
+const turn = (next, e) => {
+  if (next === cover) return;
+  const bg = $$(".bg")[next], r = hero.getBoundingClientRect(), x = e?.detail ? e.clientX - r.left : r.width / 2, y = e?.detail ? e.clientY - r.top : r.height * 0.6;
+  words[cover].on = false; words[cover].t0 = performance.now();
+  words[next].on = true; words[next].t0 = performance.now() + (calm ? 0 : 240);
+  $$(".bg").forEach((b, i) => { b.style.zIndex = i === next ? -1 : i === cover ? -2 : -3; });
+  if (!calm) bg.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${Math.hypot(r.width, r.height)}px at ${x}px ${y}px)`] }, { duration: 1100, easing: "cubic-bezier(.65,0,.15,1)" });
+  cover = next; hero.dataset.cover = next;
+  tabs.forEach((b, i) => b.setAttribute("aria-pressed", String(i === next)));
+  panes.forEach((p, i) => { p.classList.toggle("on", false); p.inert = i !== next; });
+  panes[next].classList.add("pre"); void panes[next].offsetWidth; panes[next].classList.remove("pre"); panes[next].classList.add("on");
+  scene(next); go();
+};
+panes.forEach((p) => $$(".l>*,.r>*", p).forEach((el, i) => el.style.setProperty("--n", i)));
+panes[0].classList.add("on");
+$$(".bg").forEach((b, i) => { b.style.zIndex = -1 - i; });
+man.onclick = (e) => turn((cover + 1) % 3, e);
+tabs.forEach((b, i) => { b.onclick = (e) => turn(i, e); });
+$(".cv").addEventListener("click", (e) => { const c = e.currentTarget; c.classList.add("go"); setTimeout(() => c.classList.remove("go"), 2400); });
+document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => { measure(); words[0].on = true; words[0].t0 = performance.now() + 60; go(); scene(0); });
+addEventListener("resize", () => { measure(); go(); if (cover === 2) jump(at, { ms: 1, up: 0 }); });
+if (fine) {
+  hero.addEventListener("pointermove", (e) => { px = (e.clientX - box.offsetLeft) / box.clientWidth; go(); });
+  hero.addEventListener("pointerleave", () => { px = null; go(); });
+}
+
+// Decode the phone screens ahead of time so that scrolling into them does not stall.
+addEventListener("load", async () => { for (const i of $$(".fan img, .rec img, .lumi img")) await i.decode().catch(() => {}); });
+
+/* ---------- AI Voice Notes: the title sounds by itself, one short scroll settles it ---------- */
+{
+  const sec = $(".vn"), title = $(".vn h2"), L = split(title), F = $$(".fan .phone"), reveal = develop(F[1]);
+  let p = 0, live = false, id = 0;
+  const wave = (now) => {
+    const quiet = ease(span(p, 0.02, 0.24)), t = now / 1000;
+    L.forEach((s, i) => {
+      const v = 0.3 + 0.95 * Math.abs(Math.sin(t * 2.1 + i * 0.85) * Math.sin(t * 1.3 + i * 0.37));
+      s.style.transform = `scaleY(${lerp(v, 1, quiet)})`;
+    });
+    id = live && quiet < 1 && !calm ? requestAnimationFrame(wave) : 0;
+  };
+  const kick = () => { id ||= requestAnimationFrame(wave); };
+  new IntersectionObserver(([e]) => { live = e.isIntersecting; if (live) kick(); }).observe(sec);
+  scrub(sec, (v) => {
+    p = v; kick();
+    const wide = innerWidth > 1000, lift = ease(span(p, 0.1, 0.42)), fan = out(span(p, 0.4, 0.78));
+    title.style.transform = `translateY(${-lift * (wide ? 30 : 34)}svh)`;
+    F.forEach((f, i) => {
+      const k = i - 1, up = out(span(p, k ? 0.24 : 0.1, k ? 0.62 : 0.52));
+      f.style.transform = `translate(calc(-50% + ${(k * (wide ? 78 : 46) + (wide ? 14 : 0)) * fan}%), calc(${wide ? -36 : -44}% + ${(1 - up) * 105}svh)) rotate(${k * 8 * fan}deg) scale(${k ? 0.86 : 1})`;
+    });
+    reveal(span(p, 0.6, 0.97));
+  });
+}
+
+/* ---------- Lumingo: she hops along the name, every letter answers in its own language ---------- */
+{
+  const sec = $(".lu"), h2 = $(".lu h2"), L = split(h2), cat = $(".lu .cat"), img = $("img", cat), hey = $(".hi", cat), cards = $$(".cards>li"), hours = $(".hrs b"), why = $$(".why button"), todo = $(".todo");
+  let P = [], tops = [], kick = 0, p = 0, said = -1, picked = false;
+  // Another goal gives another task for today.
+  const TASKS = [["Заказать еду в кафе", "12 новых фраз", "Quiero или quisiera", "Диалог в кафе"], ["Рассказать о себе команде", "10 новых фраз", "Soy или estoy", "Диалог на созвоне"], ["Спросить дорогу", "9 новых фраз", "Está или hay", "Диалог на улице"], ["Описать картинку", "14 новых фраз", "Fue или era", "Рассказ на минуту"]].map((t) => t.map(tr));
+  why.forEach((b, i) => { b.onclick = () => {
+    picked = true;
+    why.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    [...$$("b", todo), ...$$("span", todo)].forEach((el, j) => {
+      if (el.textContent === TASKS[i][j]) return;
+      el.textContent = TASKS[i][j];
+      if (!calm) el.animate({ transform: ["translateY(70%)", "none"], opacity: [0, 1] }, { duration: 600, delay: j * 70, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
+    });
+  }; });
+  const c = document.createElement("canvas").getContext("2d");
+  const build = () => {
+    const fs = parseFloat(getComputedStyle(h2).fontSize), o = h2.offsetTop;
+    c.font = `900 ${fs}px Unbounded, sans-serif`;
+    tops = L.map((s) => { const m = c.measureText(s.textContent), base = (fs - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent; return [o + base - m.actualBoundingBoxAscent, m.actualBoundingBoxAscent]; });
+    P = [[-cat.offsetWidth, o + fs * 0.4], ...L.map((s, i) => [s.offsetLeft + s.offsetWidth / 2, tops[i][0]])];
+    const card = cards[2], list = card.parentElement, narrow = innerWidth <= 1000;
+    const left = list.offsetLeft - (narrow ? list.offsetWidth / 2 : list.offsetWidth / 2);
+    P.push([left + card.offsetLeft + card.offsetWidth * (narrow ? 0.84 : 0.8), list.offsetTop + card.offsetTop + 4]);
+  };
+  const draw = (v) => {
+    p = v;
+    const n = P.length - 1, u = span(p, 0, 0.8) * n, j = Math.min(n - 1, Math.floor(u)), f = u >= n ? 1 : u - j;
+    const m = clamp((f - 0.22) / 0.78), a = P[j], b = P[j + 1], w = cat.offsetWidth, H = innerHeight; // sits 22% of a step, then flies
+    const dip = j > 0 ? Math.sin(clamp(f / 0.22) * Math.PI) * 0.26 : 0;
+    L.forEach((s, i) => {
+      const lit = clamp(u - i - 0.86, 0, 0.14) / 0.14;
+      s.style.color = `color-mix(in srgb, #24130a ${Math.round(lit * 100)}%, #d85f0c)`;
+      s.style.transform = `scale(${i === j - 1 ? 1 + dip * 0.16 : 1},${i === j - 1 ? 1 - dip : 1})`;
+    });
+    const sink = j > 0 && j <= L.length ? dip * tops[j - 1][1] : 0, x = lerp(a[0], b[0], m) - w / 2;
+    const y = lerp(a[1], b[1], m) - Math.sin(m * Math.PI) * H * 0.13 - w * 0.86 + sink;
+    cat.style.transform = `translate(${x}px,${y}px) rotate(${j === n - 1 ? m * 360 : Math.sin(m * Math.PI) * 14}deg) scale(${1 + dip * 0.3},${1 - dip * 0.5})`;
+    hey.classList.toggle("fl", x > innerWidth * (innerWidth > 1000 ? 0.7 : 0.44));
+    const word = f >= 1 ? n : j;
+    if (j === n - 1 && m > 0 && f < 1) hey.classList.remove("on"); // no bubble during the flip
+    if (word !== said) { said = word; if (word > 0) greet(hey, word - 1); else hey.classList.remove("on"); }
+    const done = u >= n - 0.02;
+    if (kick !== +done) { kick = +done; img.src = done ? POSES[2] : POSES[0]; }
+    cards[2].classList.toggle("on", done);
+    if (!picked) why[0].setAttribute("aria-pressed", String(p > 0.44));
+    cards.forEach((card, i) => { const t = out(span(p, 0.26 + i * 0.17, 0.46 + i * 0.17)); card.style.transform = `translateY(${(1 - t) * 90}svh) rotate(${lerp(i % 2 ? 24 : -24, [-2, 1.5, -1][i], t)}deg)`; });
+    const h = ease(span(p, 0.5, 0.72));
+    hours.textContent = Math.round(h * 157); cards[1].style.setProperty("--v", h * 0.872); cards[1].classList.toggle("on", h > 0.97);
+  };
+  build();
+  const again = scrub(sec, draw);
+  const fresh = () => { build(); again(); };
+  document.fonts.load("900 100px Unbounded", "Lumingo").catch(() => {}).then(fresh);
+  addEventListener("resize", fresh);
+  let k = 0;
+  cat.onclick = () => { greet(hey, ++k + 2); if (!calm) img.animate({ transform: ["none", "translateY(-90%) rotate(180deg)", "rotate(360deg)"] }, { duration: 700, easing: "cubic-bezier(.4,0,.3,1)" }); };
+}
+
+/* ---------- Bio: a phrase opens in place and takes the section into its colour ---------- */
+{
+  const ab = $(".ab"), bio = $(".bio"), Q = $$(".q");
+  const set = (q, open) => { q.setAttribute("aria-expanded", String(open)); q.nextElementSibling.hidden = !open; };
+  for (const q of Q) {
+    const m = q.nextElementSibling;
+    let i = 0;
+    m.innerHTML = m.textContent.replace(/[^\s]+/g, (w) => `<i style="--i:${i++}">${w}</i>`);
+    q.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); q.click(); } };
+    q.onclick = () => {
+      const open = m.hidden, y = q.getBoundingClientRect().top;
+      for (const o of Q) set(o, o === q && open);
+      bio.classList.add("used");
+      ab.style.backgroundColor = open ? q.dataset.c : "";
+      scrollBy({ top: q.getBoundingClientRect().top - y, behavior: "instant" }); // keep the pressed phrase under the pointer
+    };
+  }
+}
+
+/* ---------- Footer: the headline makes room for the contact stripes ---------- */
+{
+  const f = $("footer"), h2 = $("footer h2"), L = split(h2), rows = board($(".rows"));
+  scrub(f, (p) => {
+    const t = ease(span(p, 0.08, 0.36)), wide = innerWidth > 1000, s = wide ? 0.235 : 0.42, W = innerWidth, H = f.firstElementChild.clientHeight, fs = parseFloat(getComputedStyle(h2).fontSize);
+    const pad = wide ? Math.min(56, W * 0.04) : 20, wordW = L.reduce((a, l) => a + l.offsetWidth, 0);
+    h2.style.transform = `translate(${lerp(0, pad - ((W - wordW) / 2) * s, t)}px,${lerp(0, H * (wide ? 0.115 : 0.1) - (H / 2) * s, t)}px) scale(${lerp(1, s, t)})`;
+    if (fs) rows.forEach((r, i) => { const q = out(span(p, 0.3 + i * 0.09, 0.62 + i * 0.09)); r.style.transform = `translateX(${(i % 2 ? 101 : -101) * (1 - q)}%)`; });
+  });
+  scrub(f, (p) => L.forEach((l, i) => { const t = out(span(p, 0.35 + i * 0.05, 0.7 + i * 0.05)); l.style.transform = `translateY(${(1 - t) * 60}%) scaleY(${lerp(0.15, 1, t)})`; l.style.transformOrigin = "50% 100%"; }), { enter: true });
+}

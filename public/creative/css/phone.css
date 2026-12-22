@@ -1,0 +1,14 @@
+/* The phone. Its body is a mesh drawn in js/body.js on the canvas .shell; here is only what lies on it: the live screen.
+   --w is the body width in px; --g runs -1..1 with the turn and moves the reflection over the screen. */
+.shell{position:absolute;left:0;top:0;z-index:5;pointer-events:none}.gone,.gone+.shell{opacity:0}
+.ph{--w:334px;position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.ph>*{position:absolute;inset:0;border-radius:calc(var(--w)*.058);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.solid .gl{background:none}.gl{background:#060304}
+.fr{position:absolute;inset:calc(var(--w)*.024);border-radius:calc(var(--w)*.036);overflow:hidden;background:#fef7f0}
+.fr>img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;visibility:hidden}.fr>.on{visibility:visible}
+.sb{position:absolute;left:0;right:0;top:0;height:5.6%;display:flex;justify-content:space-between;align-items:center;padding:0 5.5% .7%;background:var(--a-bg);color:var(--a-ink);transition:background-color .6s;font:600 calc(var(--w)*.037)/1 Geologica,sans-serif;letter-spacing:-.02em;z-index:2}.sb span{display:flex;align-items:center;gap:calc(var(--w)*.014)}.sb svg{height:calc(var(--w)*.034);width:auto;display:block}
+.sb::after{content:"";position:absolute;left:50%;top:44.5%;width:3.9%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle at 42% 38%,#4b5a86 0 9%,#141725 20%,#050406 58%);box-shadow:0 0 0 calc(var(--w)*.003) #0000001f}
+/* the reflection that slides over the glass */
+.gz{position:absolute;inset:-20% -160%;z-index:3;pointer-events:none;background:linear-gradient(112deg,#0000 42%,#ffffff70 47%,#ffffff24 52%,#ffffff57 54%,#0000 59%);opacity:calc(var(--a,0)*.9);transform:translateX(calc(var(--g,0)*46%))}
+/* without WebGL the back is a plain plate */
+.bk{transform:rotateY(180deg);background:linear-gradient(168deg,color-mix(in oklab,var(--c) 70%,#190812),color-mix(in oklab,var(--c) 40%,#12060c))}.solid .bk{display:none}.bk svg{position:absolute;left:22%;width:56%;top:45%}

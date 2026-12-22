@@ -17,7 +17,7 @@ const collectRasterImages = async (dir: string): Promise<string[]> => {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if ((entry.name === "old" || entry.name === "creative") && path.resolve(dir) === publicDir) continue;
+      if (["old", "creative", "signal-lab"].includes(entry.name) && path.resolve(dir) === publicDir) continue;
       images.push(...(await collectRasterImages(abs)));
     } else if (rasterExts.has(path.extname(entry.name).toLowerCase()) && !excluded.has(entry.name)) {
       images.push(abs);

@@ -21,13 +21,13 @@ jobs:
       - name: Install Business dependencies
         run: npm ci
 
-      - name: Install Creative dependencies
-        run: npm --prefix creative ci
+      - name: Install Signal Lab dependencies
+        run: npm --prefix signal-lab ci
 
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Full Business and Creative CI pipeline
+      - name: Full CI pipeline
         run: npm run ci:full
         env:
           VITE_SOURCEMAP: "true"

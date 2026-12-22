@@ -54,7 +54,7 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   expect(await (await request.get("/ru")).text()).toContain(`og:image" content="${SITE_URL}/og-image-ru.png"`);
   expect((await request.get("/og-image-ru.png")).status()).toBe(200);
 
-  for (const route of ["/creative/", "/old/", "/old/projects/voicenotes"]) {
+  for (const route of ["/creative/", "/creative/voicenotes.html", "/creative/lumingo.html", "/signal-lab/", "/old/", "/old/projects/voicenotes"]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(200);
     expect(await response.text()).toContain('name="robots" content="noindex, nofollow"');
@@ -68,7 +68,8 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
     "/ru/projects/lumingo",
     "/projects/nonexistent-project-xyz",
     "/assets/missing.js",
-    "/creative/assets/missing.js",
+    "/creative/js/missing.js",
+    "/signal-lab/assets/missing.js",
   ]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(404);
@@ -78,6 +79,7 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   expect(sitemap).toContain(`<loc>${SITE_URL}/ru</loc>`);
   expect(sitemap).toContain(`<loc>${SITE_URL}/ru/projects/voicenotes</loc>`);
   expect(sitemap).not.toContain(`${SITE_URL}/creative/`);
+  expect(sitemap).not.toContain(`${SITE_URL}/signal-lab/`);
   expect(sitemap).not.toContain(`${SITE_URL}/old/`);
   expect(sitemap).not.toContain("/projects/lumingo");
   for (const project of publicProjectsCatalog) expect(sitemap).toContain(`/projects/${project.slug}`);
@@ -98,7 +100,7 @@ test("serves the CV in the language of each home page", async ({ page, request }
 
 test("built scripts omit unpublished case links and content", async () => {
   const drafts = projectsCatalog.filter(({ published }) => !published);
-  for await (const file of glob("dist/{assets,creative/assets}/*.js")) {
+  for await (const file of glob("dist/{assets,signal-lab/assets}/*.js")) {
     const source = await readFile(file, "utf8");
     for (const draft of drafts) {
       expect(source.includes(`projects/${draft.slug}`), file).toBe(false);
