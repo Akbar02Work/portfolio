@@ -55,8 +55,11 @@ if (lang === "en") {
   for (const name of ["aria-label", "alt", "content"]) for (const el of document.querySelectorAll(`[${name}]`)) el.setAttribute(name, tr(el.getAttribute(name)));
   for (const a of document.querySelectorAll('a[href*="_RU.pdf"]')) a.href = a.getAttribute("href").replace("_RU.pdf", "_EN.pdf");
   for (const a of document.querySelectorAll('a[href$="lumingo.me/ru"]')) a.href = "https://www.lumingo.me/en";
-  for (const i of document.querySelectorAll('img[src*="/ru/screen"]')) i.src = i.getAttribute("src").replace("/ru/screen", "/screen");
-  for (const i of document.querySelectorAll('img[src*="img/lumingo-"]')) i.src = i.getAttribute("src").replace(".webp", "-en.webp");
+}
+// The lazy Russian src works without JS. Keep English screens hidden until the URL is selected.
+for (const img of document.querySelectorAll("img[data-screen]")) {
+  if (lang === "en") img.src = img.dataset.screen;
+  if (!img.closest(".reel")) img.loading = "eager";
 }
 root.classList.remove("wait");
 

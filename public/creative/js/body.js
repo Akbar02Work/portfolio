@@ -1,5 +1,5 @@
 // The body of the phone: a real mesh lit by a small studio (WebGL 2). The screen stays live HTML and lies on its front face; both are placed by one matrix.
-import { $, clamp } from "./core.js";
+import { $, calm, clamp } from "./core.js";
 import { COLORS, current, onTint } from "./tint.js";
 
 /* Units: the phone is 1 wide. x to the right, y down, z towards you, the front glass is z = 0 and the back is z = -T. */
@@ -14,6 +14,8 @@ const METAL = 0, BACK = 1, FRONT = 2, SEAM = 3, RING = 4, LENS = 5;
 /* ---------- The mesh: outlines (angle u) swept along profiles (rows v). Every row knows its direction, so the normals are exact. ---------- */
 const mesh = () => {
   const V = [], I = [], Q = Math.PI / 2;
+  // Match winding to the outward normal. The projection flips the page's downward Y axis.
+  const triangle = (a, b, c, sign) => { if (sign > 0) I.push(a, c, b); else I.push(a, b, c); };
   const curve = (f, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = 1e-4, a = f(t - e), b = f(t + e); return [...f(t), b[0] - a[0], b[1] - a[1]]; });
   /** A polyline with rounded corners: [across, along, radius]. */
   const path = (pts, n = 6) => pts.flatMap(([x, y, r = 0], i) => {
@@ -31,7 +33,10 @@ const mesh = () => {
       V.push(...p, n[0] * l, n[1] * l, n[2] * l, mat, ...info);
     }
     const w = steps.length;
-    for (let v = 0; v + 1 < rows; v++) for (let u = 0; u < w; u++) { const a = from + v * w + u, b = from + v * w + ((u + 1) % w); I.push(a, b, a + w, b, b + w, a + w); }
+    for (let v = 0; v + 1 < rows; v++) for (let u = 0; u < w; u++) {
+      const a = from + v * w + u, b = from + v * w + ((u + 1) % w);
+      triangle(a, b, a + w, sign); triangle(b, b + w, a + w, sign);
+    }
   };
   const corners = (n) => [0, 1, 2, 3].flatMap((c) => Array.from({ length: n + 1 }, (_, i) => [c, (c + i / n) * Q]));
   const SX = [1, -1, -1, 1], SY = [1, 1, -1, -1];
@@ -48,7 +53,7 @@ const mesh = () => {
     const from = V.length / 10;
     V.push(0, 0, z, 0, 0, sign, mat, 0, 0, 0);
     for (const [c, a] of frame) V.push(SX[c] * (0.5 - R - x) + R * Math.cos(a), SY[c] * (H / 2 - R - y) + R * Math.sin(a), z, 0, 0, sign, mat, 0, 0, 0);
-    for (let i = 0; i < frame.length; i++) I.push(from, from + 1 + i, from + 1 + ((i + 1) % frame.length));
+    for (let i = 0; i < frame.length; i++) triangle(from, from + 1 + i, from + 1 + ((i + 1) % frame.length), sign);
   };
   flat(0.013, 0.013, 0, 1, FRONT);
   wrap(lip, lip, FRONT);
@@ -163,7 +168,7 @@ const linear = (h) => [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2
 /** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. */
 export function phone(rig) {
   const st = rig.parentNode, ph = $(".ph", rig), cv = document.createElement("canvas"), G = {};
-  let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(COLORS[current()][1]), fade = 0;
+  let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(COLORS[current()][1]), fade = null;
   const build = () => {
     const make = (vs, fs) => {
       const p = gl.createProgram();
@@ -200,27 +205,41 @@ export function phone(rig) {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     const u = G.body.u, M = m.scale(w, w, w).toFloat32Array(), f = 1 / (s * w), rot = [0, 1, 2, 4, 5, 6, 8, 9, 10].map((i) => M[i] * f);
     gl.useProgram(G.body.p); gl.bindVertexArray(G.vao); gl.uniformMatrix4fv(u.M, false, M); gl.uniformMatrix3fv(u.Q, false, rot); gl.uniform4f(u.C, ...c, 0, 0); gl.uniform2f(u.S, box[0] / 2, box[1] / 2); gl.uniform1f(u.D, D); gl.uniform3fv(u.tint, color);
+    gl.enable(gl.CULL_FACE);
     gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);
+    gl.disable(gl.CULL_FACE);
   };
   const open = () => { try { gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" }); if (gl) build(); } catch (e) { console.warn(e); gl = null; } rig.classList.toggle("solid", Boolean(gl)); }; // no WebGL: the plain back from phone.css
   cv.className = "shell"; cv.setAttribute("aria-hidden", "true"); rig.after(cv); open();
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); rig.classList.remove("solid"); });
   cv.addEventListener("webglcontextrestored", () => { open(); render(); });
-  onTint((i) => { // the paint follows the colour of the page, which takes .9 s
-    const a = color, b = linear(COLORS[i][1]), t0 = performance.now(); cancelAnimationFrame(fade);
-    const step = (t) => { const p = clamp((t - t0) / 900), e = 1 - (1 - p) ** 3; color = a.map((v, j) => v + (b[j] - v) * e); render(); fade = p < 1 ? requestAnimationFrame(step) : 0; };
-    fade = requestAnimationFrame(step);
+  onTint((i) => {
+    fade = { from: color, to: linear(COLORS[i][1]), start: performance.now() };
   });
   return {
     size() {
+      now = null; // measure() temporarily resets the CSS matrix, even if the pose stays the same
       w = rig.offsetWidth; st0 = [st.clientWidth / 2, st.clientHeight / 2]; mid = [rig.offsetLeft - st0[0], rig.offsetTop - st0[1]]; D = parseFloat(getComputedStyle(st).perspective) || 1700;
-      const k = clamp(devicePixelRatio || 1, 2, 3), h = w * H; box = [Math.ceil(w * 1.95), Math.ceil(h * 1.16 + w * 0.62)];
+      const k = clamp(devicePixelRatio || 1, gl?.getContextAttributes()?.antialias ? 1 : 2, 3), h = w * H; box = [Math.ceil(w * 1.95), Math.ceil(h * 1.16 + w * 0.62)];
       const [cw, ch] = [Math.round(box[0] * k), Math.round(box[1] * k)];
       ph.style.setProperty("--w", `${w}px`); cv.style.width = `${box[0]}px`; cv.style.height = `${box[1]}px`; if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
     },
-    pose(p) {
+    pose(p, time) {
+      // The HTML screen keeps playing while the 3D shell stands still.
+      if (fade) {
+        const t = calm ? 1 : clamp((time - fade.start) / 900);
+        color = fade.from.map((v, j) => v + (fade.to[j] - v) * (1 - (1 - t) ** 3));
+        if (t === 1) fade = null;
+      } else if (now && p.x === now.x && p.y === now.y && p.s === now.s && p.rx === now.rx && p.ry === now.ry && p.rz === now.rz) {
+        return false;
+      }
       const t = (T / 2) * w, turn = (x, y) => new DOMMatrix().translate(x, y, -t).scale(p.s, p.s, p.s).rotateAxisAngle(0, 0, 1, p.rz).rotateAxisAngle(1, 0, 0, p.rx).rotateAxisAngle(0, 1, 0, p.ry).translate(0, 0, t);
-      ph.style.transform = turn(p.x, p.y).toString(); now = { ...p, m: turn(p.x + mid[0], p.y + mid[1]) }; render();
+      ph.style.transform = turn(p.x, p.y).toString(); now = { ...p, m: turn(p.x + mid[0], p.y + mid[1]) };
+      // Which side faces the eye is worked out here: browsers do not agree on backface-visibility and may show the screen through the back.
+      const { m31, m32, m33, m41, m42, m43 } = now.m;
+      ph.classList.toggle("turned", m31 * -m41 + m32 * -m42 + m33 * (D - m43) <= 0);
+      render();
+      return Boolean(fade);
     },
   };
 }

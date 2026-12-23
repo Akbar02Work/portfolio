@@ -24,7 +24,7 @@ let nth = 0;
 const settled = W.map((w) => (w[2] === "k" ? mine.words[nth++] : null));
 let M = [], early = false, box = null; // box: the glass without its tilt, for the two halves of the text
 
-const talk = (p, P, tilt, sink) => {
+const talk = (p, tilt, sink) => {
   if (p > 0.02 && !early) { early = true; hush(); speak(END + 2); ui("end"); } // scrolled before the end: say the rest at once
   if (p <= 0.02) early = false;
   ink.scroll(p);
@@ -114,7 +114,7 @@ const words = (el, i = 0, each = 1) => {
 };
 const CUES = [ends, ...steps.map((l) => [l]), [place], [tintBox]];
 for (const group of CUES.slice(0, 4).concat([[tintBox]])) { let i = 0; for (const el of group) { for (const h of $$("h2", el)) i = words(h, i); for (const p of $$("p", el)) i = words(p, i, 0.4); $$(".bl", el).forEach((b) => { b.style.setProperty("--o", i += 1.5); }); } }
-$(".sws").classList.add("wo", "bl"); $(".sws").style.setProperty("--o", 6);
+$(".sws").style.setProperty("--o", 6);
 $$(".pl").forEach((p, n) => { words($(".t", p), n * 3); $$(".bl", p).forEach((b, i) => b.style.setProperty("--o", 4 + i * 2 + n)); }); $(".or .wo").style.setProperty("--o", 3);
 const cue = (n) => {
   if (n === text) return; text = n;
@@ -124,20 +124,35 @@ const cue = (n) => {
 const START = [0, FIRST, FIND, CHAT, PLACE, PAINT, FIN, LENGTH];
 const show = (n) => { screens.forEach((m, i) => m.classList.toggle("on", i === n)); };
 
-let last = 0;
-const draw = (p) => {
-  last = p;
-  const s = p * LENGTH, said = clamp(s / TALK), P = ease(span(said, 0.14, 0.44)), z = span(said, 0.86, 0.95);
+// Scroll, pointer tilt, the colour fade and the spring share one frame and one WebGL draw.
+let goalTurn = 0, speed = 0, tone = current(), previous = 0, to = [0, 0];
+const reflection = $(".gz", ph);
+const draw = (p, now) => {
+  const dt = clamp((now - previous) / 1000, 0, 0.032);
+  previous = now;
+  if (spin || goalTurn || speed) {
+    speed += ((goalTurn - spin) * 17 - speed * 7.3) * dt;
+    spin += speed * dt;
+    whirl += (clamp(speed / 620, -1, 1) - whirl) * (1 - Math.exp(-dt * 9));
+    if (Math.abs(goalTurn - spin) < 0.05 && Math.abs(speed) < 0.5) spin = goalTurn = speed = whirl = 0;
+  }
+  const s = p * LENGTH, said = clamp(s / TALK), P = ease(span(said, 0.14, 0.44));
   let k = 0; while (k < 6 && s >= START[k + 1]) k++;
   const u = k ? span(s, START[k], START[k] + TURN) : 1, e = ease(u), a = poses[Math.max(0, k - 1)], b = poses[k];
   const dir = b.x >= a.x ? 1 : -1;
   const turn = calm || !k ? 0 : dir * 360 * e + spin, mix = (q) => lerp(a[q], b[q], e);
   const arc = Math.sin(e * Math.PI);
-  // Reflections: --g follows the turn, --a shows them only while the glass is at an angle.
+  if (!k || k === 6) to = [0, 0];
+  const tilting = Math.abs(to[0] - lean[0]) + Math.abs(to[1] - lean[1]) > 0.05;
+  lean = tilting ? lean.map((v, i) => v + (to[i] - v) * 0.09) : to;
   const yaw = mix("ry") + turn + lean[0], sink = (1 - P) * 1.15 * innerHeight, g = Math.sin((yaw * Math.PI) / 180);
-  ph.style.setProperty("--g", g.toFixed(3)); ph.style.setProperty("--a", Math.min(1, Math.abs(g) * 1.6).toFixed(3));
-  shell.pose({ x: mix("x"), y: sink + lerp(a.y ?? 0, b.y ?? 0, e), s: mix("s") * (1 - arc * 0.1 - Math.abs(whirl) * 0.09), rz: mix("rz") + (1 - P) * -9 + arc * dir * 5 + whirl * 5, rx: mix("rx") + lean[1], ry: yaw });
-  talk(said, P, mix("rz") + (1 - P) * -9, sink);
+  reflection.style.transform = `translateX(${g * 46}%)`;
+  reflection.style.opacity = Math.min(1, Math.abs(g) * 1.6) * 0.9;
+  const fading = shell.pose({ x: mix("x"), y: sink + lerp(a.y ?? 0, b.y ?? 0, e), s: mix("s") * (1 - arc * 0.1 - Math.abs(whirl) * 0.09), rz: mix("rz") + (1 - P) * -9 + arc * dir * 5 + whirl * 5, rx: mix("rx") + lean[1], ry: yaw }, now);
+  if (said !== draw.said) {
+    draw.said = said;
+    talk(said, mix("rz") + (1 - P) * -9, sink);
+  }
   const seen = e < 0.5 ? a.img : b.img;
   if (seen !== draw.img) { draw.img = seen; show(seen); }
   pick.classList.toggle("off", seen !== 4); rig.classList.toggle("gone", k === 6 && u >= 1);
@@ -159,6 +174,7 @@ const draw = (p) => {
     stage = at; story.dataset.bar = at > 0 && at < 4 ? "dark" : "light"; story.dataset.page = at > 0 && at < 4 ? "#fef7f0" : at === 4 ? "split" : at === 6 ? "var(--d)" : "var(--c)";
     if (at === 4) fly.start(); else fly.stop();
   }
+  return fading || tilting || spin !== 0 || goalTurn !== 0;
 };
 
 const measure = () => {
@@ -178,9 +194,9 @@ const measure = () => {
     const q = e.getBoundingClientRect(), to = settled[i].getBoundingClientRect(), sy = parseFloat(getComputedStyle(settled[i]).fontSize) / fs;
     return { k: k++, dx: to.left - q.left, dy: to.top + up * sy - base * sy - q.top, sx: to.width / q.width, sy, up: 30 + (k % 3) * 26, r: k % 2 ? 5 : -5 };
   });
-  again();
+  draw.said = -1;
+  fly.size();
 };
-let again = () => {}, spinning = 0;
 
 /* ---------- On the phone or in the cloud: the sound rings around the phone and moves to where you point ---------- */
 const fly = (() => {
@@ -262,7 +278,7 @@ const fly = (() => {
   return {
     start: () => { size(); alive = true; born = heat; step(0, calm ? 0.6 : heat, true); if (calm) paint(); else { last = performance.now(); raf ||= requestAnimationFrame(frame); } },
     stop: () => { alive = false; if (goal) choose(0); },
-    size: () => { if (raf || calm) { size(); step(0, heat, true); paint(); } },
+    size: () => { if (raf || alive) { size(); step(0, heat, true); paint(); } },
   };
 })();
 
@@ -296,27 +312,19 @@ addEventListener("pointerup", (e) => {
 /* ---------- Paint: a new colour turns the phone round once ---------- */
 swatches($(".sws"));
 /* Every new colour gives the phone one more turn. A spring carries it, so quick presses add up instead of starting over. */
-let goalTurn = 0, speed = 0, tone = current();
+const { redraw, kick } = scrub(story, draw, { measure });
+document.fonts.ready.then(redraw);
 onTint((i) => {
-  const dir = i < tone ? -1 : 1; tone = i;
-  if (calm || stage !== 5) { draw(last); return; }
-  goalTurn += 360 * dir; if (spinning) return;
-  let t0 = performance.now();
-  const step = (now) => {
-    const dt = Math.min(0.032, (now - t0) / 1000); t0 = now;
-    speed += ((goalTurn - spin) * 17 - speed * 7.300) * dt; spin += speed * dt; whirl += (clamp(speed / 620, -1, 1) - whirl) * (1 - Math.exp(-dt * 9));
-    const rest = Math.abs(goalTurn - spin) < 0.05 && Math.abs(speed) < 0.5; if (rest) { spin = goalTurn = speed = whirl = 0; }
-    draw(last); spinning = rest ? 0 : requestAnimationFrame(step);
-  };
-  spinning = requestAnimationFrame(step);
+  if (!calm && stage === 5) goalTurn += i < tone ? -360 : 360;
+  tone = i;
+  kick();
 });
-
-again = scrub(story, draw);
-document.fonts.ready.then(measure); measure();
-addEventListener("resize", () => { measure(); fly.size(); });
 if (matchMedia("(hover:hover)").matches && !calm) {
-  let to = [0, 0], raf = 0;
-  const step = () => { lean = lean.map((v, i) => v + (to[i] - v) * 0.09); draw(last); raf = Math.abs(to[0] - lean[0]) + Math.abs(to[1] - lean[1]) > 0.05 ? requestAnimationFrame(step) : 0; };
-  st.addEventListener("pointermove", (e) => { if (stage < 1) { to = [0, 0]; return; } to = [(e.clientX / innerWidth - 0.5) * 10, (0.5 - e.clientY / innerHeight) * 7]; raf ||= requestAnimationFrame(step); });
+  st.addEventListener("pointermove", (e) => {
+    if (stage < 1 || stage === 6) return;
+    to = [(e.clientX / innerWidth - 0.5) * 10, (0.5 - e.clientY / innerHeight) * 7];
+    kick();
+  });
+  st.addEventListener("pointerleave", () => { to = [0, 0]; kick(); });
 }
 addEventListener("load", () => screens[4].decode().catch(() => {}));

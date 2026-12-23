@@ -10,34 +10,41 @@ export const out = (t) => 1 - (1 - t) ** 4;
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-/** Calls draw(progress 0..1) while `el` travels through the viewport, smoothing wheel steps. */
-export function scrub(el, draw, { enter = false } = {}) {
-  let cur = -1, raf = 0;
+/** Draw only on progress changes. Interactive scenes can kick the same loop and return true to keep it running. */
+export function scrub(el, draw, { enter = false, measure } = {}) {
+  let cur = 0, target = 0, raf = 0;
   const goal = () => {
     const r = el.getBoundingClientRect(), h = innerHeight;
     return clamp(enter ? (h - r.top) / Math.min(r.height, h) : -r.top / Math.max(1, r.height - h));
   };
-  const step = () => {
-    const g = goal();
-    cur = calm || cur < 0 || Math.abs(g - cur) < 0.0006 ? g : cur + (g - cur) * 0.17;
-    draw(cur);
-    raf = cur === g ? 0 : requestAnimationFrame(step);
+  const step = (now) => {
+    cur = calm || Math.abs(target - cur) < 0.0006 ? target : cur + (target - cur) * 0.17;
+    const active = draw(cur, now);
+    raf = active || cur !== target ? requestAnimationFrame(step) : 0;
   };
   const kick = () => { raf ||= requestAnimationFrame(step); };
-  addEventListener("scroll", kick, { passive: true });
-  const redraw = () => { cur = goal(); draw(cur); };
+  addEventListener("scroll", () => {
+    target = goal();
+    if (cur !== target) kick();
+  }, { passive: true });
+  const redraw = () => {
+    measure?.();
+    cur = target = goal();
+    if (draw(cur, performance.now())) kick();
+  };
   addEventListener("resize", redraw);
   redraw();
-  return redraw;
+  return { redraw, kick };
 }
 
 /* The bar over the page: takes the ink and the colour of the section passing under it. data-bar: light | dark | cover (the home hero). */
 const COVER = [["dark", "#dba63a"], ["light", "#c52c5e"], ["dark", "#f0761f"]], under = $$("[data-bar]");
 const bar = () => {
   const s = under.find((x) => { const r = x.getBoundingClientRect(); return r.top <= 27 && r.bottom > 27; }) ?? under[0]; if (!s) return;
-  const root = document.documentElement, bg = getComputedStyle(s).backgroundColor, flat = bg === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.body).backgroundColor : bg;
+  const root = document.documentElement;
   const split = s.dataset.page === "split", own = s.dataset.page !== undefined; // a scene that recolours itself: blur alone
-  const [ink, page] = s.dataset.bar === "cover" ? COVER[s.dataset.cover] : [s.dataset.bar, s.dataset.page ?? flat];
+  const [ink, bg] = s.dataset.bar === "cover" ? COVER[s.dataset.cover] : [s.dataset.bar, s.dataset.page ?? getComputedStyle(s).backgroundColor];
+  const page = bg === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.body).backgroundColor : bg;
   if (bar.was === ink + page) return;
   bar.was = ink + page; root.dataset.bar = ink; root.style.setProperty("--page", split ? "var(--d)" : page); root.style.setProperty("--tint", own ? "0%" : "50%");
 };

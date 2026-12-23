@@ -37,7 +37,9 @@ body{background:#dba63a;color:var(--ink);font-family:"Sofia Sans",sans-serif}
 .tabs button{font:900 clamp(34px,3.4vw,54px)/.95 var(--xc);min-height:44px;opacity:.6;transition:opacity .3s,transform .7s var(--soft);transform-origin:100% 50%}.tabs button:hover{opacity:1}.tabs [aria-pressed=true]{opacity:1;transform:scale(1.16)}
 /* CV: a sheet waits behind the button and drops in on click */
 .cv{position:relative;display:inline-block;text-decoration:none;margin-top:42px!important;isolation:isolate}
-.face{display:grid;overflow:hidden;min-height:56px;align-items:center;justify-items:center;padding:0 28px;border-radius:14px;background:#12162e;color:#fbf3e2;font-size:18px;font-weight:600}.face span{grid-area:1/1;transition:transform .6s var(--soft)}.t2{transform:translateY(300%)}
+.face{display:grid;overflow:hidden;min-height:56px;align-items:center;justify-items:center;padding:0 22px;gap:10px;border-radius:14px;background:#12162e;color:#fbf3e2;font-size:18px;font-weight:600}
+.face::before{--i:url(../img/ic/download.svg);grid-area:1/1;width:1.15em;height:1.15em}
+.face span{grid-area:1/2;transition:transform .45s var(--soft)}.t2{transform:translateY(300%)}
 .sheet{position:absolute;z-index:-1;left:22px;bottom:12px;width:62px;height:76px;padding:11px 9px;background:#fff;border-radius:5px;box-shadow:0 8px 18px #5a3a0055;display:grid;align-content:start;gap:6px;transform:rotate(-4deg);transition:transform .7s var(--soft)}
 .sheet i{height:4px;border-radius:2px;background:#c9c3b6;transform-origin:0 50%;transition:transform .6s var(--soft)}.sheet i:first-child{height:8px;width:62%;background:#c52c5e}.sheet i:nth-child(3){width:82%}.sheet i:last-child{width:55%}
 .cv:is(:hover,:focus-visible) .sheet{transform:translateY(-32px) rotate(5deg)}.cv:is(:hover,:focus-visible) .sheet i{animation:type .7s var(--soft) backwards}.sheet i:nth-child(2){animation-delay:.08s!important}.sheet i:nth-child(3){animation-delay:.16s!important}.sheet i:nth-child(4){animation-delay:.24s!important}@keyframes type{from{transform:scaleX(0)}}
@@ -71,7 +73,16 @@ footer h2{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;jus
 .rows{position:absolute!important;left:0;right:0;top:22svh;bottom:76px;z-index:2;overflow:visible!important}.rows li{will-change:transform}
 .base{position:absolute;left:0;right:0;bottom:0;height:76px;z-index:3;align-items:center;font-size:17px;font-weight:600}.base a,.base button{padding:14px 0;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 @media(max-width:1240px),(max-height:780px){.r li:nth-child(2){display:none}}
+/* Keep the fan and cards inside the gap between the caption and the project link. */
+@media(min-width:1001px){
+.cap.w{width:min(1680px,92vw)}
+.fan .phone{height:min(74svh,43vw,820px)}.vn .cap>div{width:min(22vw,23em)}
+.lu .cap>div{width:min(18vw,330px)}.cards{left:51%;gap:min(1.2vw,18px)}.cards>li{width:min(17.4vw,280px)}}
+@media(min-width:1001px) and (max-width:1199px){
+.cap .btn{font-size:15px;padding-inline:12px;gap:6px}.cap p{font-size:18px}
+.cards>li{padding:10px}.hrs{gap:4px;font-size:13px}.hrs b{font-size:31px}.todo ul li{gap:6px;padding-inline:7px}}
 @media(max-width:1000px){
+.lumi .hi.right{left:auto;right:5%;bottom:100%;border-radius:1em 1em .2em 1em;transform-origin:90% 100%}
 .stage{--h:min(62svh,150vw);bottom:9%}[data-cover="1"] .stage{transform:translate(-20%,-2%)}[data-cover="2"] .stage{transform:none}.stage .rec{left:74%;top:16%;height:66%;z-index:1}.name{top:76px}
 .pane{bottom:0;width:100%;padding:110px 20px 78px;display:block}.pane::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent,var(--f,#bd8520) 46%)}.pane:nth-child(2){--f:#9c1d49}.pane:nth-child(3){--f:#d65c0e}
 .l{width:auto;font-size:17px}.l>*+*{margin-top:12px}.r{display:none}.cv{margin-top:40px!important}.sheet{bottom:2px}.big{font-size:clamp(28px,7.6vw,46px)}.face{min-height:52px}
@@ -80,4 +91,14 @@ footer h2{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;jus
 .vn .cap::before{content:"";position:absolute;inset:-90px 0 -60px;z-index:-1;background:linear-gradient(#c52c5e00,#c52c5e 46%)}
 .lu h2{top:15svh}.cards{display:grid;gap:0;left:50%;bottom:auto;top:33svh;width:min(300px,100% - 60px)}.cards>li{grid-area:1/1;width:auto;min-height:252px;padding:16px 18px;font-size:16px}.cards>li:nth-child(2){margin-top:12px}.cards>li:nth-child(3){margin-top:24px}.lu .pf span{display:none}.lu .pf{padding-block:4px}.cat{width:92px}
 .base{font-size:16px}.rows{top:20svh}}
-@media(max-width:1000px) and (max-height:700px){.lu .cap p{display:none}}
+@media(max-width:1000px) and (max-height:760px){
+.pane:nth-child(3) .pfs{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:6px}
+.pane:nth-child(3) .pf{grid-template-columns:auto 1fr;gap:4px;padding:8px;font-size:12px}
+.pane:nth-child(3) .pf::before{grid-row:1;width:18px;height:18px}.pane:nth-child(3) .pf span{grid-column:1/-1}
+.pane:nth-child(3)::before{background:linear-gradient(transparent,var(--f) 38%)}
+.lu .cat .hi.fl{bottom:42%}.lu .cap p{font-size:18px}}
+@media(max-width:1000px) and (max-height:700px){
+.lu .cap p{display:none}.cards>li{min-height:218px;padding:12px}.why{gap:5px}.todo ul{gap:5px}}
+@media(max-width:359px){
+.lu .pfs{gap:6px}.lu .pf{padding:6px 8px;column-gap:5px}.lu .pf::before{width:20px;height:20px}.lu .pf b{font-size:14px}
+.pane .big{font-size:25px}.pane .l{font-size:16px}}

@@ -24,11 +24,17 @@ if (root.classList.contains("lum")) {
   const L = letters("Lumıngo"), cat = $(".run"), img = $("img", cat), hey = $(".hi", cat), dot = document.createElement("i");
   dot.className = "odot"; L[3].append(dot);
   const POSE = ["main", "wink", "main", "cool", "main", "support"].map((n) => `img/lumi-${n}.webp`);
-  for (const n of new Set(POSE)) new Image().src = n;
+  new IntersectionObserver(([e], observer) => {
+    if (!e.isIntersecting) return;
+    observer.disconnect();
+    for (const n of new Set(POSE)) new Image().src = n;
+  }, { rootMargin: "100% 0px" }).observe(root);
   const S = L.map(() => ({ y: 0, v: 0 })), ball = { y: 0, v: 0, r: 0, spin: 0 }, body = { y: 0, v: 0 }, c = document.createElement("canvas").getContext("2d");
   const CROUCH = 0.3, STAY = 3.2; // seconds: getting ready to jump, resting on a letter
   let P = [], fs = 100, at = -1, from = -1, to = -1, t = 1, long = 1, wind = 0, rest = 0.6, way = 1, lean = 1, up = -1, hide = 0, pose = 0;
+  let w, height;
   const build = () => {
+    w = cat.offsetWidth; height = root.clientHeight;
     fs = parseFloat(getComputedStyle(word).fontSize); c.font = `900 ${fs}px Unbounded, sans-serif`;
     const m0 = c.measureText("L"), base = (fs - (m0.fontBoundingBoxAscent + m0.fontBoundingBoxDescent)) / 2 + m0.fontBoundingBoxAscent;
     dot.style.top = `${base - fs * 0.85}px`;
@@ -55,10 +61,10 @@ if (root.classList.contains("lum")) {
     body.v += (-120 * body.y - 10 * body.v) * d; body.y += body.v * d;
     if (ball.y < 0 || ball.v < 0) { ball.v += fs * 9 * d; ball.y += ball.v * d; ball.r += ball.spin * d; if (ball.y > 0) { ball.y = 0; ball.v = ball.v > fs ? -ball.v * 0.36 : 0; ball.r = 0; ball.spin = 0; } }
     dot.style.transform = `translate(${Math.sin((ball.r * Math.PI) / 180) * fs * 0.08}px,${ball.y}px) rotate(${ball.r}deg)`;
-    const w = cat.offsetWidth, a = from < 0 ? [-w, P[0][1], 0] : P[from], b = P[Math.max(0, to)], air = wind > 0 ? 0 : t, q = air * air * (3 - 2 * air) * 0.55 + air * 0.45; // soft take-off and landing
+    const a = from < 0 ? [-w, P[0][1], 0] : P[from], b = P[Math.max(0, to)], air = wind > 0 ? 0 : t, q = air * air * (3 - 2 * air) * 0.55 + air * 0.45; // soft take-off and landing
     const crouch = Math.sin((1 - wind / CROUCH) * Math.PI) * (wind > 0), here = wind > 0 ? from : at, sink = (wind > 0 || t === 1) && here >= 0 ? S[here].y * 0.4 * P[here][2] : 0;
     const dip = up < 0 ? 0 : Math.sin(clamp(up / 0.2) * Math.PI) * 0.3, fly = up < 0.14 ? 0 : (up - 0.14) / 0.3, idle = t === 1 && up < 0 ? Math.sin(now * 2.1) : 0, arc = Math.sin(q * Math.PI);
-    const x = lerp(a[0], b[0], q) - w / 2, y = lerp(a[1], b[1], q) - arc * root.clientHeight * (0.1 + 0.02 * Math.abs(b[0] - a[0]) / w) - w * 0.8 + sink - (fly * (1 + fly)) * root.clientHeight * 0.55;
+    const x = lerp(a[0], b[0], q) - w / 2, y = lerp(a[1], b[1], q) - arc * height * (0.1 + 0.02 * Math.abs(b[0] - a[0]) / w) - w * 0.8 + sink - (fly * (1 + fly)) * height * 0.55;
     const sq = t < 1 && !wind ? -Math.sin(q * Math.PI * 2) * 0.1 * (q < 0.5) - 0.05 * arc : clamp(-body.y, -0.25, 0.3) + crouch * 0.22 + idle * 0.018 + dip - Math.min(0.22, fly * 0.4);
     cat.style.transform = `translate(${x}px,${y}px) rotate(${t < 1 && !wind ? Math.sin(q * Math.PI * 2) * -7 * lean : idle * 1.6}deg) scale(${1 + sq * 0.5},${1 - sq * 0.7})`;
   };

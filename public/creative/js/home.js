@@ -20,26 +20,33 @@ let cover = 0, run = 0; // `run` cancels scenes of the cover that was left
 const words = $$(".word").map((el) => {
   const text = el.textContent;
   el.textContent = "";
-  return { el, on: false, t0: 0, k: 1, L: [...text].map((ch) => { const s = document.createElement("span"); s.textContent = ch; el.append(s); return { el: s, w: 0, a: 1, b: 1 }; }) };
+  return { el, on: false, t0: 0, width: 0, L: [...text].map((ch) => { const s = document.createElement("span"); s.textContent = ch; el.append(s); return { el: s, w: 0, a: 1, b: 1 }; }) };
 });
-let px = null, raf = 0, last = 0, shift = 0;
+const portrait = $("img", man);
+let px = null, raf = 0, last = 0, shift = 0, width = 0, left = 0;
 const measure = () => {
-  const W = box.clientWidth, tall = Math.min(innerHeight * (innerWidth > 1000 ? 0.64 : 0.46), innerWidth * 0.84);
+  width = box.clientWidth; left = box.offsetLeft;
+  const tall = Math.min(innerHeight * (innerWidth > 1000 ? 0.64 : 0.46), innerWidth * 0.84);
+  // Read all three words at each size before changing any font again.
+  for (const w of words) w.el.style.fontSize = "100px";
+  const sizes = words.map((w, i) => {
+    const n = w.L.reduce((s, l) => s + l.el.offsetWidth, 0);
+    return Math.min(tall * (!i || innerWidth <= 1000 ? 1 : 0.61), (width / n) * 100);
+  });
+  words.forEach((w, i) => { w.el.style.fontSize = `${sizes[i]}px`; });
   for (const w of words) {
-    w.el.style.fontSize = "100px";
-    const n = w.L.reduce((s, l) => s + l.el.offsetWidth, 0), f = Math.min(tall * (w === words[0] || innerWidth <= 1000 ? 1 : 0.61), (W / n) * 100);
-    w.el.style.fontSize = `${f}px`;
     for (const l of w.L) l.w = l.el.offsetWidth;
-    w.k = W / w.L.reduce((s, l) => s + l.w, 0);
+    w.width = w.L.reduce((s, l) => s + l.w, 0);
   }
 };
 const frame = (now) => {
-  const dt = Math.min(50, now - last || 16), soft = 1 - Math.exp(-dt / 190), W = box.clientWidth;
+  const dt = Math.min(50, now - last || 16), soft = 1 - Math.exp(-dt / 190), W = width;
   last = now;
   let busy = false;
   words.forEach((w, n) => {
-    const on = n === cover, sum = w.L.reduce((s, l) => s + l.w, 0);
-    let x = 0, total = 0;
+    if (!w.width || !w.t0) return;
+    const on = n === cover, sum = w.width;
+    let x = 0, total = 0, hidden = !w.on;
     for (const l of w.L) {
       const mid = (x + l.w / 2) / sum;
       x += l.w;
@@ -51,25 +58,29 @@ const frame = (now) => {
     x = 0;
     w.L.forEach((l, i) => {
       const t = calm ? 1 : clamp((now - w.t0 - i * (w.on ? 65 : 18)) / (w.on ? 1500 : 620));
-      if (t < 1) busy = true;
+      if (t < 1) { busy = true; hidden = false; }
       const y = w.on ? (1 - t) ** 5 * 118 : -118 * ease(t), k = (l.b * W) / total;
-      l.el.style.visibility = w.t0 === 0 || (!w.on && t === 1) ? "hidden" : "visible";
+      l.el.style.visibility = !w.on && t === 1 ? "hidden" : "visible";
       l.el.style.transform = `translate3d(${x}px,${y}%,0) scaleX(${k})`;
       x += l.w * k;
     });
+    if (hidden) { w.t0 = 0; for (const l of w.L) l.a = l.b = 1; }
   });
   const s = px === null ? 0 : (px - 0.5) * 22;
   shift += (s - shift) * soft * 0.6;
   if (Math.abs(s - shift) > 0.1) busy = true;
-  $("img", man).style.translate = `${shift.toFixed(2)}px 0`;
+  portrait.style.translate = `${shift.toFixed(2)}px 0`;
   raf = busy ? requestAnimationFrame(frame) : 0;
 };
 const go = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
 
 /* The verbs keep turning over letter by letter for as long as the cover is on screen. */
 const VERBS = ["придумываю", "рисую", "пишу", "ломаю", "чиню", "довожу до ума"].map(tr);
-let seen = true;
-new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(hero);
+let seen = true, resume;
+new IntersectionObserver(([e]) => {
+  seen = e.isIntersecting;
+  if (seen) resume?.();
+}).observe(hero);
 const verbs = async (id) => {
   const vb = $(".vb"), roll = { duration: 1050, easing: "cubic-bezier(.72,0,.16,1)", fill: "both" };
   const set = (text) => { const n = document.createElement("i"); n.append(...[...text].map((ch) => { const s = document.createElement("s"); s.textContent = ch; return s; })); vb.append(n); return n; };
@@ -82,7 +93,7 @@ const verbs = async (id) => {
     old = n;
     await wait(first + (v === VERBS.at(-1) ? 3600 : 2150));
     wasOld?.remove();
-    while (!seen && id === run) await wait(250);
+    if (!seen && id === run) await new Promise((resolve) => { resume = resolve; });
     if (id !== run) return;
   }
 };
@@ -109,7 +120,6 @@ const develop = (phone) => {
 const rec = $(".rec"), turnPage = develop(rec);
 const speak = async (id) => {
   const root = $(".talks");
-  root.replaceChildren();
   rec.getAnimations().forEach((a) => { if (!(a instanceof CSSTransition)) a.cancel(); });
   turnPage(calm ? 1 : 0);
   if (calm) return;
@@ -146,6 +156,7 @@ const speak = async (id) => {
 /* Lumi runs in, climbs onto his shoulder and says hello. Every press sends her somewhere else. */
 const lumi = $(".lumi"), hi = $(".lumi .hi"), SPOTS = [[0.8, 0.385], [0.49, 0.03], [0.17, 0.4], [1.12, 0.5]]; // where her feet land, in shares of the stage
 let at = [-1, 0.6], spot = 0, busyLumi = false, hello = 0;
+const landing = (i) => i === 3 && innerWidth <= 1000 ? [0.87, 0.53] : SPOTS[i];
 const pose = (src) => { $("img", lumi).src = src; };
 const jump = (to, { ms = 620, up = 0.14, spin = 0 } = {}) => {
   const W = stage.clientWidth, H = stage.clientHeight, w = lumi.offsetWidth, k = [], a = at;
@@ -155,8 +166,10 @@ const jump = (to, { ms = 620, up = 0.14, spin = 0 } = {}) => {
     k.push({ transform: `translate(${x}px,${y}px) rotate(${spin * t}deg) ${sq}` });
   }
   at = to;
+  hi.classList.toggle("right", to[0] > 0.7);
   const [x, y] = [to[0] * W - w / 2, to[1] * H - w * 0.86];
   lumi.style.transform = `translate(${x}px,${y}px)`;
+  if (calm) return;
   return lumi.animate(k, { duration: ms }).finished.then(() => lumi.animate({ transform: [`translate(${x}px,${y}px) scale(1.14,.82)`, `translate(${x}px,${y}px) scale(.96,1.05)`, `translate(${x}px,${y}px)`] }, { duration: 300, easing: "ease-out" })).catch(() => {});
 };
 const greet = (el, n) => { const [word, lang] = HELLO[n % HELLO.length]; el.innerHTML = `<bdi>${word}</bdi><small>${tr(lang)}</small>`; el.classList.add("on"); clearTimeout(el.off); el.off = setTimeout(() => el.classList.remove("on"), 1900); };
@@ -176,19 +189,24 @@ const play = async (id) => {
   if (id !== run || spot) return;
   spot = 1; busyLumi = true;
   await jump(SPOTS[1], { up: 0.16, ms: 700 });
-  busyLumi = false;
-  if (id === run) { pose(POSES[2]); greet(hi, hello++); }
+  if (id !== run) return;
+  busyLumi = false; pose(POSES[2]); greet(hi, hello++);
 };
 lumi.onclick = async () => {
   if (busyLumi) return;
+  const id = run;
   busyLumi = true; spot = (spot + 1) % SPOTS.length;
   hi.classList.remove("on"); pose(POSES[0]);
-  await jump(SPOTS[spot], { up: 0.22, ms: 760, spin: hello % 2 ? 360 : -360 });
+  await jump(landing(spot), { up: 0.22, ms: 760, spin: hello % 2 ? 360 : -360 });
+  if (id !== run) return;
   pose(POSES[1 + (hello % 3)]); greet(hi, hello++); busyLumi = false;
 };
 
 const scene = (n) => {
   run += 1;
+  resume?.(); resume = undefined;
+  lumi.getAnimations().forEach((a) => a.cancel());
+  $(".talks").replaceChildren();
   lumi.style.visibility = "hidden"; hi.classList.remove("on");
   if (n === 0) verbs(run); else if (n === 1) speak(run); else play(run);
 };
@@ -211,10 +229,14 @@ $$(".bg").forEach((b, i) => { b.style.zIndex = -1 - i; });
 man.onclick = (e) => turn((cover + 1) % 3, e);
 tabs.forEach((b, i) => { b.onclick = (e) => turn(i, e); });
 $(".cv").addEventListener("click", (e) => { const c = e.currentTarget; c.classList.add("go"); setTimeout(() => c.classList.remove("go"), 2400); });
-document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => { measure(); words[0].on = true; words[0].t0 = performance.now() + 60; go(); scene(0); });
-addEventListener("resize", () => { measure(); go(); if (cover === 2) jump(at, { ms: 1, up: 0 }); });
+document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => {
+  measure();
+  if (!run) { words[0].on = true; words[0].t0 = performance.now() + 60; scene(0); }
+  go();
+});
+addEventListener("resize", () => { measure(); go(); if (cover === 2) jump(busyLumi ? at : landing(spot), { ms: 1, up: 0 }); });
 if (fine) {
-  hero.addEventListener("pointermove", (e) => { px = (e.clientX - box.offsetLeft) / box.clientWidth; go(); });
+  hero.addEventListener("pointermove", (e) => { if (width) { px = (e.clientX - left) / width; go(); } });
   hero.addEventListener("pointerleave", () => { px = null; go(); });
 }
 
@@ -226,14 +248,14 @@ addEventListener("load", async () => { for (const i of $$(".fan img, .rec img, .
   const sec = $(".vn"), title = $(".vn h2"), L = split(title), F = $$(".fan .phone"), reveal = develop(F[1]);
   let p = 0, live = false, id = 0;
   const wave = (now) => {
-    const quiet = ease(span(p, 0.02, 0.24)), t = now / 1000;
+    const quiet = calm ? 1 : ease(span(p, 0.02, 0.24)), t = now / 1000;
     L.forEach((s, i) => {
       const v = 0.3 + 0.95 * Math.abs(Math.sin(t * 2.1 + i * 0.85) * Math.sin(t * 1.3 + i * 0.37));
       s.style.transform = `scaleY(${lerp(v, 1, quiet)})`;
     });
     id = live && quiet < 1 && !calm ? requestAnimationFrame(wave) : 0;
   };
-  const kick = () => { id ||= requestAnimationFrame(wave); };
+  const kick = () => { if (live) id ||= requestAnimationFrame(wave); };
   new IntersectionObserver(([e]) => { live = e.isIntersecting; if (live) kick(); }).observe(sec);
   scrub(sec, (v) => {
     p = v; kick();
@@ -250,7 +272,7 @@ addEventListener("load", async () => { for (const i of $$(".fan img, .rec img, .
 /* ---------- Lumingo: she hops along the name, every letter answers in its own language ---------- */
 {
   const sec = $(".lu"), h2 = $(".lu h2"), L = split(h2), cat = $(".lu .cat"), img = $("img", cat), hey = $(".hi", cat), cards = $$(".cards>li"), hours = $(".hrs b"), why = $$(".why button"), todo = $(".todo");
-  let P = [], tops = [], kick = 0, p = 0, said = -1, picked = false;
+  let P = [], tops = [], catWidth = 0, kick = 0, p = 0, said = -1, picked = false;
   // Another goal gives another task for today.
   const TASKS = [["Заказать еду в кафе", "12 новых фраз", "Quiero или quisiera", "Диалог в кафе"], ["Рассказать о себе команде", "10 новых фраз", "Soy или estoy", "Диалог на созвоне"], ["Спросить дорогу", "9 новых фраз", "Está или hay", "Диалог на улице"], ["Описать картинку", "14 новых фраз", "Fue или era", "Рассказ на минуту"]].map((t) => t.map(tr));
   why.forEach((b, i) => { b.onclick = () => {
@@ -267,7 +289,8 @@ addEventListener("load", async () => { for (const i of $$(".fan img, .rec img, .
     const fs = parseFloat(getComputedStyle(h2).fontSize), o = h2.offsetTop;
     c.font = `900 ${fs}px Unbounded, sans-serif`;
     tops = L.map((s) => { const m = c.measureText(s.textContent), base = (fs - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent; return [o + base - m.actualBoundingBoxAscent, m.actualBoundingBoxAscent]; });
-    P = [[-cat.offsetWidth, o + fs * 0.4], ...L.map((s, i) => [s.offsetLeft + s.offsetWidth / 2, tops[i][0]])];
+    catWidth = cat.offsetWidth;
+    P = [[-catWidth, o + fs * 0.4], ...L.map((s, i) => [s.offsetLeft + s.offsetWidth / 2, tops[i][0]])];
     const card = cards[2], list = card.parentElement, narrow = innerWidth <= 1000;
     const left = list.offsetLeft - (narrow ? list.offsetWidth / 2 : list.offsetWidth / 2);
     P.push([left + card.offsetLeft + card.offsetWidth * (narrow ? 0.84 : 0.8), list.offsetTop + card.offsetTop + 4]);
@@ -275,7 +298,7 @@ addEventListener("load", async () => { for (const i of $$(".fan img, .rec img, .
   const draw = (v) => {
     p = v;
     const n = P.length - 1, u = span(p, 0, 0.8) * n, j = Math.min(n - 1, Math.floor(u)), f = u >= n ? 1 : u - j;
-    const m = clamp((f - 0.22) / 0.78), a = P[j], b = P[j + 1], w = cat.offsetWidth, H = innerHeight; // sits 22% of a step, then flies
+    const m = clamp((f - 0.22) / 0.78), a = P[j], b = P[j + 1], w = catWidth, H = innerHeight; // sits 22% of a step, then flies
     const dip = j > 0 ? Math.sin(clamp(f / 0.22) * Math.PI) * 0.26 : 0;
     L.forEach((s, i) => {
       const lit = clamp(u - i - 0.86, 0, 0.14) / 0.14;
@@ -292,16 +315,15 @@ addEventListener("load", async () => { for (const i of $$(".fan img, .rec img, .
     const done = u >= n - 0.02;
     if (kick !== +done) { kick = +done; img.src = done ? POSES[2] : POSES[0]; }
     cards[2].classList.toggle("on", done);
-    if (!picked) why[0].setAttribute("aria-pressed", String(p > 0.44));
+    if (!picked && why[0].ariaPressed !== String(p > 0.44)) why[0].ariaPressed = String(p > 0.44);
     cards.forEach((card, i) => { const t = out(span(p, 0.26 + i * 0.17, 0.46 + i * 0.17)); card.style.transform = `translateY(${(1 - t) * 90}svh) rotate(${lerp(i % 2 ? 24 : -24, [-2, 1.5, -1][i], t)}deg)`; });
     const h = ease(span(p, 0.5, 0.72));
-    hours.textContent = Math.round(h * 157); cards[1].style.setProperty("--v", h * 0.872); cards[1].classList.toggle("on", h > 0.97);
+    const count = String(Math.round(h * 157));
+    if (hours.textContent !== count) hours.textContent = count;
+    cards[1].style.setProperty("--v", h * 0.872); cards[1].classList.toggle("on", h > 0.97);
   };
-  build();
-  const again = scrub(sec, draw);
-  const fresh = () => { build(); again(); };
-  document.fonts.load("900 100px Unbounded", "Lumingo").catch(() => {}).then(fresh);
-  addEventListener("resize", fresh);
+  const { redraw } = scrub(sec, draw, { measure: build });
+  document.fonts.load("900 100px Unbounded", "Lumingo").catch(() => {}).then(redraw);
   let k = 0;
   cat.onclick = () => { greet(hey, ++k + 2); if (!calm) img.animate({ transform: ["none", "translateY(-90%) rotate(180deg)", "rotate(360deg)"] }, { duration: 700, easing: "cubic-bezier(.4,0,.3,1)" }); };
 }
@@ -328,11 +350,17 @@ addEventListener("load", async () => { for (const i of $$(".fan img, .rec img, .
 /* ---------- Footer: the headline makes room for the contact stripes ---------- */
 {
   const f = $("footer"), h2 = $("footer h2"), L = split(h2), rows = board($(".rows"));
-  scrub(f, (p) => {
-    const t = ease(span(p, 0.08, 0.36)), wide = innerWidth > 1000, s = wide ? 0.235 : 0.42, W = innerWidth, H = f.firstElementChild.clientHeight, fs = parseFloat(getComputedStyle(h2).fontSize);
-    const pad = wide ? Math.min(56, W * 0.04) : 20, wordW = L.reduce((a, l) => a + l.offsetWidth, 0);
+  let wordW, H;
+  const measure = () => {
+    H = f.firstElementChild.clientHeight;
+    wordW = L.reduce((a, l) => a + l.offsetWidth, 0);
+  };
+  const { redraw } = scrub(f, (p) => {
+    const t = ease(span(p, 0.08, 0.36)), wide = innerWidth > 1000, s = wide ? 0.235 : 0.42, W = innerWidth;
+    const pad = wide ? Math.min(56, W * 0.04) : 20;
     h2.style.transform = `translate(${lerp(0, pad - ((W - wordW) / 2) * s, t)}px,${lerp(0, H * (wide ? 0.115 : 0.1) - (H / 2) * s, t)}px) scale(${lerp(1, s, t)})`;
-    if (fs) rows.forEach((r, i) => { const q = out(span(p, 0.3 + i * 0.09, 0.62 + i * 0.09)); r.style.transform = `translateX(${(i % 2 ? 101 : -101) * (1 - q)}%)`; });
-  });
+    rows.forEach((r, i) => { const q = out(span(p, 0.3 + i * 0.09, 0.62 + i * 0.09)); r.style.transform = `translateX(${(i % 2 ? 101 : -101) * (1 - q)}%)`; });
+  }, { measure });
+  document.fonts.ready.then(redraw);
   scrub(f, (p) => L.forEach((l, i) => { const t = out(span(p, 0.35 + i * 0.05, 0.7 + i * 0.05)); l.style.transform = `translateY(${(1 - t) * 60}%) scaleY(${lerp(0.15, 1, t)})`; l.style.transformOrigin = "50% 100%"; }), { enter: true });
 }

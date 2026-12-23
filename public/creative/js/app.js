@@ -59,17 +59,27 @@ export const mine = { words: $$(".mine p span", list), title: $(".mine b", list)
 
 /* ---------- What each screen does while the page scrolls past it, v = 0..1 ---------- */
 const played = $$(".wv u", note), clock = $("small span", note);
-const readNote = (v) => { const t = span(v, 0.05, 1) * 0.86; played.forEach((b, i) => b.classList.toggle("on", i / BARS < t)); clock.textContent = `0${mm(t * X.length)}`; };
+const readNote = (v) => {
+  const t = span(v, 0.05, 1) * 0.86, bars = Math.ceil(t * BARS), time = `0${mm(t * X.length)}`;
+  if (bars !== readNote.bars) {
+    readNote.bars = bars;
+    played.forEach((b, i) => b.classList.toggle("on", i < bars));
+  }
+  if (clock.textContent !== time) clock.textContent = time;
+};
 
 const field = $(".q span", find), rows = $$(".cd", find).map((el) => ({ el, b: $("b", el), p: $("p", el), at: [$("b", el).textContent, $("p", el).textContent] }));
 let typed = -1;
 const mark = (s, q) => { const i = q ? s.toLowerCase().indexOf(q) : -1; return i < 0 ? s : `${s.slice(0, i)}<mark>${s.slice(i, i + q.length)}</mark>${s.slice(i + q.length)}`; };
 const search = (v) => {
   find.classList.toggle("dn", v > 0.66);
-  const n = Math.round(span(v, 0.12, 0.5) * X.find.length); if (n === typed) return;
+  const n = Math.round(span(v, 0.12, 0.5) * X.find.length);
+  const key = v < 0.56 && n ? X.find[n - 1] : "";
+  if (key !== search.key) { search.key = key; press(find, key); }
+  if (n === typed) return;
   typed = n;
   const q = X.find.slice(0, n); field.textContent = q || U.hint; field.classList.toggle("no", !q);
-  press(find, v < 0.56 ? q.at(-1) : ""); let k = 0;
+  let k = 0;
   for (const r of rows) { // the app looks through titles, summaries and transcripts
     const hit = !q || r.at.some((s) => s.toLowerCase().includes(q));
     r.el.classList.toggle("out", !hit); if (hit) r.el.style.setProperty("--i", k++);
@@ -80,7 +90,12 @@ const search = (v) => {
 const edit = $(".ed span", chat), said = $$(".ai p span", chat);
 const talkTo = (v) => {
   const sent = v > 0.4, n = sent ? 0 : Math.round(span(v, 0.08, 0.36) * X.ask.length);
-  edit.textContent = n ? X.ask.slice(0, n) : U.ask; edit.classList.toggle("no", !n); chat.classList.toggle("ty", n > 0); chat.classList.toggle("dn", sent); press(chat, X.ask[n - 1]);
+  if (n !== talkTo.typed) {
+    talkTo.typed = n;
+    edit.textContent = n ? X.ask.slice(0, n) : U.ask;
+    edit.classList.toggle("no", !n); chat.classList.toggle("ty", n > 0); press(chat, X.ask[n - 1]);
+  }
+  chat.classList.toggle("dn", sent);
   chat.classList.toggle("sent", sent); chat.classList.toggle("wait", v > 0.47 && v < 0.6);
   const m = Math.round(clamp((v - 0.6) / 0.28) * said.length); chat.classList.toggle("told", m > 0); said.forEach((w, i) => w.classList.toggle("on", i < m));
 };
