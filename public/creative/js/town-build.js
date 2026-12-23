@@ -80,7 +80,7 @@ export const build = () => {
     for (const [dir, list] of s.side ?? []) t.at([dir < 0 ? x : r, 0, 0], { ry: (dir * Math.PI) / 2 }, () => t.mount(() => list.forEach(([deep, y, kind], i) => { if (kind === "eye") M.eye(dir * deep, y, 0.32, trim); else if (kind) print(kind, [dir * deep, y, 0.02], 4.3); else M.pane(dir * deep, y, trim, s.shut, rnd(), { h: 1.4, seed: (i + no) % 2 ? no * 3 + i + 1 : 0, paint: s.box }); })));
 
     t.mount(() => { for (const o of holes) {
-      const q = rnd(), z = -o.d + 0.012, late = rnd(); t.wind(() => (late > 0.3 ? late : 0), () => { M.sash(o); if (q < 0.22 && o.kind === "win") M.blind(o, z, tone(C.green, 1.1), 0.3 + rnd() * 0.3); else M.curtains(o, z, s.drape, rnd()); }); M.surround(o, trim, 0.12, o.kind === "win");
+      const q = rnd(), z = -o.d + 0.012, late = rnd(); t.light(late > 0.3 ? late : 0, () => { M.sash(o); if (q < 0.22 && o.kind === "win") M.blind(o, z, tone(C.green, 1.1), 0.3 + rnd() * 0.3); else M.curtains(o, z, s.drape, rnd()); }); M.surround(o, trim, 0.12, o.kind === "win");
       if (!o.rise) M.lintel(o, trim); if (o.kind === "win") M.sill(o, trim);
       const how = o.kind === "win" && q > 0.86 ? "left" : o.kind === "win" && q > 0.78 ? "right" : "open"; M.shutters(o, s.shut, how, rnd());
       if (o.kind === "win" && (o.i + o.f + no) % 2 === 0) M.flowerbox(o, no * 5 + o.f * 3 + o.i, s.box ?? C.terra); else if (o.kind === "win" && q < 0.5) M.pot(o.x0 + 0.2, o.y0, 0.08, 0.1, C.terra) && M.blooms(o.x0 + 0.2, o.y0 + 0.2, 0.08, 0.24, 0.08, no + o.i, 0);

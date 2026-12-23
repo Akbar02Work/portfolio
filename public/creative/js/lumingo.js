@@ -1,7 +1,8 @@
 // The Lumingo page is one day of learning: the scroll walks Lumi through a town, the visitor picks up four words, orders a coffee with them and sees how far the minutes of a day reach.
 import { $, $$, calm, clamp, ease, lerp, scrub, span } from "./core.js";
 import { lang, tr } from "./lang.js";
-import { ISLAND, PIER, PLANKS, VAN, WORDS, hour } from "./town-plan.js";
+import { WORDS, lettering, meaning, orders, reply, target } from "./town-lesson.js";
+import { ISLAND, PIER, PLANKS, VAN, hour } from "./town-plan.js";
 
 const root = $(".town"), st = $(".st", root), cv = $("canvas", st), cues = $$(".cue", st), order = $(".order"), line = $(".line"), tray = $$(".tray li"), chips = $$(".chip"), tell = $(".tell"), shout = $(".shout"), gloss = $(".gloss"), range = $("#m");
 const mild = (t) => t * t * (3 - 2 * t);
@@ -12,9 +13,15 @@ const between = (keys) => (s) => { let i = 0; while (i < keys.length - 2 && s >=
 // eye x y z, look at x y z, field of view, slide of the picture x y
 const HERO = [6, 15, 60, 23, 3, -4, 37, 0, 0.1], HEROT = [-13, 18, 52, 9, 3.4, -4, 50, 0, 0.26];
 const shots = (wide) => {
-  const near = (x, side, d = 18) => (wide ? [x + side * 4.5, 4.6, d, x, 2.5, 0, 34, 0.3, -0.04] : [x + side * 4, 5.4, d * 1.36, x, 2.6, 0, 50, 0, 0.3]);
+  // Keep the whole word beside the desktop card or above the mobile card, including on tall phones.
+  const near = ({ x, w }, side) => {
+    const aspect = innerWidth / innerHeight;
+    const d = 2 + w / (aspect * (wide ? 0.27 : 0.78));
+    return wide ? [x + side * 4.5, 4.6, Math.max(17.5, d), x, 2.5, 1.8, 34, 0.38, -0.04]
+      : [x + side * 4, 5.4, Math.max(23.8, d), x, 2.6, 1.8, 50, 0, 0.3];
+  };
   const K = [[0, ...(wide ? HERO : HEROT)], [0.25, ...(wide ? HERO : HEROT)]];
-  WORDS.forEach((w, i) => { const v = near(w.x, i % 2 ? 1 : -1, w.w > 9 ? 20 : 17.5); K.push([HOLD[i][0], ...v], [HOLD[i][1], ...v]); });
+  WORDS.forEach((w, i) => { const v = near(w, i % 2 ? 1 : -1); K.push([HOLD[i][0], ...v], [HOLD[i][1], ...v]); });
   const cafe = wide ? [50, 4.2, 17.5, 52, 2.7, 1, 34, 0.26, 0.06] : [50, 4.8, 23, 52, 3, 1, 50, 0, 0.3], sea = wide ? [71, 10, 46, 85.5, 1.8, 2, 34, 0, -0.12] : [52, 11.5, 20.5, 80, 0, 4.2, 56, 0, -0.12];
   K.push([CAFE[0], ...cafe], [CAFE[1], ...cafe], [SEA[0], ...sea], [LENGTH, ...sea]);
   return between(K);
@@ -55,25 +62,31 @@ const collect = (n) => {
 const carry = (el, to) => { const a = el.getBoundingClientRect(); to.append(el); const b = el.getBoundingClientRect(); if (!calm) el.animate({ transform: [`translate(${a.left - b.left}px,${a.top - b.top}px)`, "none"] }, { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); };
 const slot = new Map(chips.map((c) => [c, c.parentNode])), home = (c) => carry(c, slot.get(c));
 
-/* ---------- The order. Both polite word orders are right in Spanish, so both pass. ---------- */
-const RIGHT = ["hola quisiera cafe favor", "hola favor quisiera cafe"];
+/* ---------- The order ---------- */
+for (const w of WORDS) {
+  const chip = chipOf(w.id);
+  chip.lang = target; chip.textContent = w.label;
+}
+$("b", gloss).lang = shout.lang = target;
+shout.dataset.text = reply;
 let voice = null, back = 0;
-const listen = () => { voice = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("es")).sort((a, b) => b.localService - a.localService)[0] ?? null; for (const b of $$(".ear")) b.hidden = !voice; };
+const listen = () => { voice = speechSynthesis.getVoices().filter((v) => v.lang.split(/[-_]/)[0].toLowerCase() === target).sort((a, b) => b.localService - a.localService)[0] ?? null; for (const b of $$(".ear")) b.hidden = !voice; };
 if ("speechSynthesis" in window) { listen(); speechSynthesis.addEventListener?.("voiceschanged", listen); }
 const say = (text) => { if (!voice) return; const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.rate = 0.88; speechSynthesis.cancel(); speechSynthesis.speak(u); };
-for (const b of $$(".ear")) b.onclick = () => say(b.closest(".card").dataset.say);
+$$(".ear").forEach((b, i) => { b.onclick = () => say(WORDS[i].label); });
 const check = () => {
   const said = $$(".chip", line).map((c) => c.dataset.w);
   if (said.length < 4) { tell.textContent = tr("Нажимайте на слова по порядку."); return; }
-  if (RIGHT.includes(said.join(" "))) {
+  const phrase = orders[said.join(" ")];
+  if (phrase) {
     done = true; cheer = performance.now(); order.classList.add("done"); for (const c of chips) c.disabled = true;
-    tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); $("h2", tell.parentNode).textContent = tr("Заказ принят"); say(said[1] === "favor" ? "Hola, por favor, quisiera un café." : "Hola, quisiera un café, por favor."); loop.kick(); return;
+    tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); $("h2", tell.parentNode).textContent = tr("Заказ принят"); say(phrase); loop.kick(); return;
   }
-  tell.textContent = tr(said[0] !== "hola" ? "Почти. Начните с приветствия." : "Почти. Quisiera стоит прямо перед тем, чего хочется.");
+  tell.textContent = tr(said[0] !== "hola" ? "Почти. Начните с приветствия." : "Почти. После приветствия скажите «Can I get», а «please» оставьте напоследок.");
   back = setTimeout(() => { for (const c of $$(".chip", line)) home(c); }, 1700); // the words go home by themselves, the hint stays
   if (!calm) line.animate({ transform: ["none", "translateX(-9px)", "translateX(8px)", "translateX(-5px)", "none"] }, 380);
 };
-for (const c of chips) c.onclick = () => { clearTimeout(back); if (c.parentNode === line) home(c); else { carry(c, line); say(c.textContent.replace(",", "")); } check(); };
+for (const c of chips) c.onclick = () => { clearTimeout(back); if (c.parentNode === line) home(c); else { carry(c, line); say(c.textContent); } check(); };
 
 /* ---------- The bridge: six study days a week for nine months, one plank for every six hours ---------- */
 let laid = 0, minutes = +range.value;
@@ -88,10 +101,12 @@ const count = () => {
 range.oninput = () => { count(); loop?.kick(); }; count();
 
 /* ---------- Without a graphics card the same walk is a row of pictures, taken in the same town: [picture, hour, what a narrow screen shows of it] ---------- */
-const STILLS = [["start", 0, 12], ["hola", 0.12, 84], ["quisiera", 0.27, 84], ["cafe", 0.36, 85], ["favor", 0.47, 84], ["luz", 0.6, 75], ["sea", 0.77, 72], ["served", 0.6, 75], ["island", 1, 72]];
+const STILLS = [["start", 0, 12], ["hola", 0.12, 89], ["quisiera", 0.27, 89], ["cafe", 0.36, 89], ["favor", 0.47, 89], ["luz", 0.6, 75], ["sea", 0.77, 72], ["served", 0.6, 75], ["island", 1, 72]];
 let plain = false, still = -1;
 const paint = (n) => {
-  if (n === still) return; still = n; const m = new Image(); m.className = "still"; m.alt = ""; m.src = `img/town/${STILLS[n][0]}.webp`; m.style.objectPosition = `${STILLS[n][2]}% 50%`;
+  if (n === still) return; still = n; const [name, , focus] = STILLS[n], m = new Image();
+  const folder = name === "sea" || name === "island" ? "" : `${target}/`;
+  m.className = "still"; m.alt = ""; m.src = `img/town/${folder}${name}.webp`; m.style.objectPosition = `${focus}% 50%`;
   m.decode().then(() => {
     if (still !== n) return; const rest = $$(".still", st), alone = () => { if (still === n) for (const o of rest) o.remove(); };
     $(".intro").before(m); if (calm) alone(); else m.animate({ opacity: [0, 1] }, 400).finished.then(alone, alone);
@@ -144,12 +159,11 @@ import("./town.js").then((m) => m.town(cv)).then((t) => { if (!t) return flat();
 cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); flat(); });
 
 /* Every sign of the street explains itself. */
-const MEAN = { HOTEL: "Гостиница", "PANADERÍA": "Пекарня", FLORES: "Цветы", "LIBRERÍA": "Книжный магазин", CORREOS: "Почта", HELADOS: "Мороженое", FARMACIA: "Аптека", CINE: "Кино", "CAFÉ LUZ": "Кафе «Свет»", "PUERTO DE LA LUZ": "Гавань Света", B1: "Можно жить и работать" };
 const point = (e) => {
   const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = world?.sign(x, y);
   if (e.pointerType === "mouse") aim = [x / r.width - 0.5, y / r.height - 0.5];
   gloss.classList.toggle("on", Boolean(s)); cv.style.cursor = s ? "help" : ""; if (!s) return;
-  $("b", gloss).textContent = s.text; $("span", gloss).textContent = tr(MEAN[s.text]); const [a, b] = world.tip(s); gloss.style.transform = `translate(${clamp(a, 110, r.width - 110)}px,${b}px)`;
+  $("b", gloss).textContent = lettering(s.text); $("span", gloss).textContent = s.text === "B1" ? tr("Можно жить и работать") : meaning(s.text); const [a, b] = world.tip(s); gloss.style.transform = `translate(${clamp(a, 110, r.width - 110)}px,${b}px)`;
 };
 cv.addEventListener("pointermove", point); cv.addEventListener("pointerdown", (e) => { point(e); const s = $("b", gloss).textContent; if (gloss.classList.contains("on") && s !== "B1") say(s.toLowerCase()); });
 cv.addEventListener("pointerleave", () => gloss.classList.remove("on")); addEventListener("scroll", () => gloss.classList.remove("on"), { passive: true });

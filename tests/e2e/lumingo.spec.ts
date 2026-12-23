@@ -20,6 +20,12 @@ for (const locale of ["ru-RU", "en-US"]) {
         page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
         page.on("pageerror", (e) => problems.push(e.message));
         await open(page);
+        const englishLesson = locale === "ru-RU";
+        await expect(page.locator(".intro h1")).toHaveText(englishLesson ? "Закажите кофе на английском" : "Order a coffee in Russian");
+        await expect(page.locator(".tray .chip")).toHaveText(englishLesson
+          ? ["a coffee", "Hello!", "please", "Can I get"]
+          : ["кофе", "Привет!", "пожалуйста", "Можно"]);
+        await expect(page.locator(".chip").first()).toHaveAttribute("lang", englishLesson ? "en" : "ru");
         for (const s of [0, 1.6, 2.9, 4, 5.2, 6.7, 8.2, 9.2]) { await at(page, s); await page.waitForTimeout(120); }
         expect(await page.evaluate(async () => {
           const lang = await import(new URL("js/lang.js", location.href).href);
@@ -58,7 +64,10 @@ test("Lumingo town: the minutes of a day decide if the bridge is enough", async 
 test("Lumingo town works without WebGL and without motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, { apply: (f, self, args) => (args[0] === "webgl2" ? null : Reflect.apply(f, self, args)) }); });
+  await page.addInitScript(() => localStorage.setItem("locale", "ru"));
   await open(page); await expect(page.locator(".town")).toHaveClass(/plain/);
+  await at(page, 1.7);
+  await expect(page.locator(".still")).toHaveAttribute("src", "img/town/en/hola.webp");
   await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
   await expect(page.locator(".order")).toHaveClass(/done/);
 });

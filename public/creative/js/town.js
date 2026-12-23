@@ -1,7 +1,8 @@
 // The town of the Lumingo page on a canvas (WebGL 2): paper-flat colour, ink outlines, hard shadows. What stands in it is built in town-build.js.
 import { clamp } from "./core.js";
 import { GLASS, GROW, INK, LAMP, LINE, ROOM, SEA, cross, dot, kit, norm, unit } from "./town-kit.js";
-import { PIER, TABLE, WORDS, hour, stir } from "./town-plan.js";
+import { WORDS, lettering } from "./town-lesson.js";
+import { PIER, TABLE, hour, stir } from "./town-plan.js";
 import { paper } from "./town-print.js";
 
 const ink = unit(INK).map((v) => v.toFixed(3)).join(", ");
@@ -101,9 +102,9 @@ export async function town(cv) {
   const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) }; };
   const P = { solid: make(SOLID), edge: make(EDGE), line: make(LINES), print: make(PRINT), cast: make(CAST), castp: make(CASTP), sky: make(SKY) };
   const POSES = ["main", "wink", "cool", "support"].map((n) => { const m = new Image(); m.fetchPriority = "high"; m.src = `img/lumi-${n}.webp`; return { n, m }; });
-  const [world] = await Promise.all([built(), document.fonts.load(font, "¡HOLAÉÍ!").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
-  const texts = [...new Map(world.signs.map((s) => [s.text + s.ink, [s.text + s.ink, s.text, s.ink]])).values()], top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  const { cv: art, cells, read } = paper(texts, WORDS, POSES, small || top < 4096 ? 0.5 : 1);
+  const [world] = await Promise.all([built(), document.fonts.load(font, "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
+  const texts = [...new Map(world.signs.map((s) => [s.text + s.ink, [s.text + s.ink, lettering(s.text), s.ink]])).values()], top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const { cv: art, cells, read } = paper(texts, WORDS, POSES, small || top < 4096 ? 0.5 : 1, lettering);
   for (const { p } of Object.values(P)) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
 
   /* ---------- Bodies ---------- */

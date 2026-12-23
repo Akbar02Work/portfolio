@@ -1,13 +1,6 @@
 // The plan of the town: what the page, the renderer and the builder all have to know. Units are metres: x along the street, y up, z towards the viewer.
-import { C, mix, norm, unit } from "./town-kit.js";
+import { mix, norm, unit } from "./town-kit.js";
 
-/* The words to pick up: giant letters on the pavement. x: middle, w: width in metres. */
-export const WORDS = [
-  { id: "hola", text: ["HOLA"], x: 6, w: 6.6, face: C.orange, side: "#a83f00" },
-  { id: "quisiera", text: ["QUISIERA"], x: 20.5, w: 9.4, face: C.pink, side: "#bf6bb2" },
-  { id: "cafe", text: ["UN", "CAFÉ"], x: 33, w: 5.6, face: C.yellow, side: "#c98a1c" },
-  { id: "favor", text: ["POR", "FAVOR"], x: 44, w: 6.4, face: C.white, side: "#cdb9a4" },
-];
 /* PLANKS boards of the bridge from PIER on, one metre each; ISLAND: its middle; VAN: where Lumi has to jump; TABLE: where the coffee is served; CLOCK: the middle of the dial. */
 export const PLANKS = 30, PIER = 64, ISLAND = 99.5, WATER = -1.7, VAN = { x: 13.6, z: 5.72, roof: 2.5 }, TABLE = [51.4, 1.1, 4.4], CLOCK = [17.4, 11.7, -12.94];
 

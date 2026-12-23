@@ -7,7 +7,7 @@ export const SHEET = {
   bakery: [560, 280], florist: [560, 280], books: [560, 280], post: [560, 280], gelato: [560, 280], pharmacy: [560, 280], bar: [980, 300],
 };
 const font = (s) => `900 ${s}px Unbounded, sans-serif`;
-const tools = (g) => {
+const tools = (g, lettering) => {
   const ink = (l, c = INK) => { if (l) { g.lineWidth = l; g.strokeStyle = c; g.stroke(); } }, fill = (c) => { if (c) { g.fillStyle = c; g.fill(); } };
   return {
     box(x, y, w, h, c, r = 0, l = 3) { g.beginPath(); if (r && g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); fill(c); ink(l); },
@@ -15,7 +15,7 @@ const tools = (g) => {
     poly(p, c, l = 3) { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); fill(c); ink(l); },
     line(p, l = 3, c = INK) { g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); ink(l, c); },
     path(d, c, l = 3) { const p = new Path2D(d); if (c) { g.fillStyle = c; g.fill(p); } if (l) { g.lineWidth = l; g.strokeStyle = INK; g.stroke(p); } },
-    text(s, x, y, size, c, wide) { g.font = font(size); g.letterSpacing = `${-size * 0.04}px`; const w = g.measureText(s).width; if (wide && w > wide) g.font = font((size * wide) / w); g.fillStyle = c; g.textAlign = "center"; g.fillText(s, x, y); },
+    text(s, x, y, size, c, wide) { s = lettering(s); g.font = font(size); g.letterSpacing = `${-size * 0.04}px`; const w = g.measureText(s).width; if (wide && w > wide) g.font = font((size * wide) / w); g.fillStyle = c; g.textAlign = "center"; g.fillText(s, x, y); },
   };
 };
 /** Shelves across the whole drawing; `fn(i, y)` puts things on each. */
@@ -34,7 +34,7 @@ export const DRAW = {
   plate(g, w, h, p) { p.box(4, 4, w - 8, h - 8, C.white, 8, 5); p.box(7, 7, 22, h - 14, C.navy, 3, 0); p.text("LUMI 15", w / 2 + 11, 42, 33, INK, w - 56); },
   latte(g, w, h, p) { p.dot(60, 60, 57, "#7a4320", 0); p.dot(60, 60, 47, "#a9683a", 0); p.path("M60 92C20 62 30 34 47 34q9 0 13 10 4-10 13-10c17 0 27 28-13 58z", C.cream, 0); },
   glow(g, w, h) { const r = g.createRadialGradient(64, 64, 4, 64, 64, 63); r.addColorStop(0, "rgba(255,226,140,.62)"); r.addColorStop(0.45, "rgba(255,206,110,.3)"); r.addColorStop(1, "rgba(255,190,90,0)"); g.fillStyle = r; g.fillRect(0, 0, w, h); },
-  mural(g, w, h, p) { p.box(5, 5, w - 10, h - 10, C.sky, 10, 6); p.dot(w * 0.72, 150, 74, C.yellow, 5); for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(8, 250 + i * 54); for (let x = 8; x <= w - 8; x += 8) g.lineTo(x, 250 + i * 54 + Math.sin(x / 34 + i * 1.7) * 16); g.lineTo(w - 8, h - 8); g.lineTo(8, h - 8); g.closePath(); g.fillStyle = [C.blue, "#7fabf5", C.navy][i]; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); } p.path("M96 262l22-86 120 66q-14 34-40 40h-74q-22-4-28-20z", C.orange, 5); p.text("BUENOS", w * 0.36, 86, 58, C.cream); p.text("DÍAS", w * 0.27, 146, 58, C.cream); },
+  mural(g, w, h, p) { p.box(5, 5, w - 10, h - 10, C.sky, 10, 6); p.dot(w * 0.72, 150, 74, C.yellow, 5); for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(8, 250 + i * 54); for (let x = 8; x <= w - 8; x += 8) g.lineTo(x, 250 + i * 54 + Math.sin(x / 34 + i * 1.7) * 16); g.lineTo(w - 8, h - 8); g.lineTo(8, h - 8); g.closePath(); g.fillStyle = [C.blue, "#7fabf5", C.navy][i]; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); } p.path("M96 262l22-86 120 66q-14 34-40 40h-74q-22-4-28-20z", C.orange, 5); p.text("BUENOS", w * 0.36, 86, 58, C.cream); p.text("DÍAS", w * 0.32, 146, 58, C.cream, w * 0.58); },
   bakery(g, w, h, p) {
     p.box(0, 0, w, h, "#ffd59c", 0, 0); for (let y = 0; y < h; y += 28) p.line([[0, y], [w, y]], 2, "#f2bd7c");
     const loaf = (x, y, r, c) => { p.dot(x, y - r * 0.62, r, c, 4, r * 0.62); for (const d of [-0.4, 0, 0.4]) p.line([[x + d * r - 5, y - r * 0.86], [x + d * r + 5, y - r * 0.42]], 3, C.cream); };
@@ -50,7 +50,7 @@ export const DRAW = {
   pharmacy(g, w, h, p) { p.box(0, 0, w, h, "#def3e3", 0, 0); const paint = [C.green, C.white, C.orange, C.blue, C.pink, C.yellow]; shelves(p, w, [84, 172, 262], (i, y) => { for (let x = 24, n = i; x < w - 10; x += 34, n++) { const c = paint[n % 6]; if (n % 5 === 4) { p.box(x - 14, y - 42, 28, 42, C.white, 2, 3); p.box(x - 3, y - 32, 6, 20, C.red, 0, 0); p.box(x - 10, y - 25, 20, 6, C.red, 0, 0); } else { const a = 34 + (n * 13) % 18; p.box(x - 11, y - a, 22, a, c, 5, 3); p.box(x - 5, y - a - 12, 10, 12, INK, 1, 0); p.box(x - 10, y - a * 0.62, 20, 12, C.cream, 0, 2); } } }, C.white); },
   bar(g, w, h, p) {
     p.box(0, 0, w, h, "#ffd08a", 0, 0); for (let x = 0; x < w; x += 44) p.line([[x, 0], [x, 190]], 2, "#f3ba6a");
-    p.box(26, 26, 232, 130, "#2c3b36", 4, 5); p.text("CAFÉ", 142, 66, 32, C.yellow); for (const [y, a] of [[88, 96], [108, 72], [128, 112]]) { p.line([[46, y], [46 + a, y]], 5, C.cream); p.line([[208, y], [236, y]], 5, C.pink); }
+    p.box(26, 26, 232, 130, "#2c3b36", 4, 5); p.text("CAFÉ", 142, 66, 32, C.yellow, 212); for (const [y, a] of [[88, 96], [108, 72], [128, 112]]) { p.line([[46, y], [46 + a, y]], 5, C.cream); p.line([[208, y], [236, y]], 5, C.pink); }
     for (const y of [88, 170]) { for (let x = 306, n = y; x < 640; x += 30, n += 3) { if (y === 88) { p.box(x - 10, y - 22, 20, 20, [C.white, C.orange, C.pink, C.blue][n % 4], 3, 3); p.dot(x + 13, y - 13, 5, null, 3); } else { const a = 40 + (n * 7) % 18; p.box(x - 8, y - a, 16, a, [C.green, C.orange, C.red, C.navy, C.yellow][n % 5], 4, 3); p.box(x - 4, y - a - 10, 8, 10, C.cream, 0, 2); } } p.box(290, y, 362, 9, C.wood, 2, 3); }
     p.box(700, 74, 226, 120, C.red, 14, 5); p.box(700, 74, 226, 30, C.steel, 12, 5); for (const x of [738, 790, 842, 890]) p.dot(x, 89, 6, C.yellow, 3); p.box(722, 122, 182, 14, C.steel, 4, 4); for (const x of [760, 860]) { p.box(x - 20, 136, 40, 12, INK, 3, 0); p.line([[x - 24, 142], [x - 48, 150]], 7); p.box(x - 13, 166, 26, 18, C.white, 3, 3); }
     p.box(0, 194, w, 16, C.cream, 0, 5); p.box(0, 210, w, h - 210, C.orange, 0, 4); for (let x = 0; x < w; x += 98) p.box(x + 10, 226, 78, h - 240, "#f27f33", 6, 3);
@@ -58,16 +58,20 @@ export const DRAW = {
 };
 
 /** Draws the sheet. `texts`: words of the street with their ink; `words`: the giant letters; `pets`: pictures of Lumi. Returns the canvas, the place of everything on it and a way to read one drawing. */
-export const paper = (texts, words, pets, scale) => {
+export const paper = (texts, words, pets, scale, lettering) => {
   const W = 4096, probe = document.createElement("canvas").getContext("2d"), jobs = [], track = (g, s, k) => { g.font = font(s); g.letterSpacing = `${s * k}px`; };
   for (const w of words) {
-    const two = w.text.length > 1, size = two ? 250 : 330, edge = two ? 22 : 27, rise = w.text.join("").includes("É") ? 0.2 : 0, lead = 0.86; track(probe, size, -0.04);
-    const wide = Math.max(...w.text.map((l) => probe.measureText(l).width)) + edge * 2, high = size * (0.76 + (w.text.length - 1) * (lead + rise)) + edge * 2;
-    jobs.push({ key: w.id, w: wide, h: high, draw(g, a, h) { track(g, size, -0.04); g.textAlign = "center"; const y = (i) => h - edge - size * 0.02 - (w.text.length - 1 - i) * size * (lead + rise); w.text.forEach((l, i) => { g.strokeStyle = INK; g.lineWidth = edge * 1.5; g.strokeText(l, a / 2, y(i)); }); w.text.forEach((l, i) => { g.fillStyle = w.face; g.fillText(l, a / 2, y(i)); }); } });
+    const text = w.label.toUpperCase(), size = Math.min(330, 2100 / text.length), edge = Math.ceil(size * 0.09);
+    track(probe, size, -0.04);
+    const { width, actualBoundingBoxAscent: above, actualBoundingBoxDescent: below } = probe.measureText(text);
+    jobs.push({ key: w.id, w: width + edge * 2, h: above + below + edge * 2, draw(g, a) {
+      track(g, size, -0.04); g.textAlign = "center"; g.strokeStyle = INK; g.lineWidth = edge * 1.5;
+      g.strokeText(text, a / 2, above + edge); g.fillStyle = w.face; g.fillText(text, a / 2, above + edge);
+    } });
   }
   for (const p of pets) jobs.push({ key: p.n, w: 420, h: 420, draw(g) { const m = [p, ...pets].find((o) => o.m.naturalWidth)?.m; if (m) g.drawImage(m, 0, 0, 420, 420); } });
-  for (const [key, text, ink] of texts) { track(probe, 116, -0.03); jobs.push({ key, w: probe.measureText(text).width + 14, h: 132, draw(g, w) { track(g, 116, -0.03); g.textAlign = "center"; g.fillStyle = ink; g.fillText(text, w / 2, 114); } }); }
-  for (const [key, [w, h]] of Object.entries(SHEET)) jobs.push({ key, w, h, draw: (g) => DRAW[key](g, w, h, tools(g)) });
+  for (const [key, text, ink] of texts) { track(probe, 116, -0.03); jobs.push({ key, w: probe.measureText(text).width + 14, h: 132, draw(g, w) { track(g, 116, -0.03); g.textAlign = "center"; g.fillStyle = ink; g.fillText(text, w / 2, 108); } }); }
+  for (const [key, [w, h]] of Object.entries(SHEET)) jobs.push({ key, w, h, draw: (g) => DRAW[key](g, w, h, tools(g, lettering)) });
   let x = 0, y = 0, row = 0; const gap = 8;
   for (const j of [...jobs].sort((a, b) => b.h - a.h)) { j.w = Math.ceil(j.w); j.h = Math.ceil(j.h); if (x + j.w > W) { x = 0; y += row + gap; row = 0; } j.x = x; j.y = y; x += j.w + gap; row = Math.max(row, j.h); }
   const H = 2048, cv = document.createElement("canvas"), g = cv.getContext("2d"), cells = new Map(); cv.width = W * scale; cv.height = H * scale;

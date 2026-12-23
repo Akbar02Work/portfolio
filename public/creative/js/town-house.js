@@ -26,7 +26,7 @@ export const mason = (t, print, sign) => {
     for (const [s, o] of [[a, 1], [b, -1]]) { face([[s, e, z], [s + o * w * 0.75, e, z], [s + o * w * 0.8, mix(e, f, part), z], [m - o * 0.02, f, z], [s, f, z]], [0, 0, 1], c, ROOM); face([[s + o * w * 0.3, e, z + 0.004], [s + o * w * 0.42, e, z + 0.004], [s + o * w * 0.5, mix(e, f, part), z + 0.004], [s + o * w * 1.2, f, z + 0.004], [s + o * w * 0.9, f, z + 0.004], [s + o * w * 0.36, mix(e, f, part), z + 0.004]], [0, 0, 1], k, ROOM); face([[s, mix(e, f, part) - 0.03, z + 0.008], [s + o * w * 0.84, mix(e, f, part) - 0.03, z + 0.008], [s + o * w * 0.84, mix(e, f, part) + 0.03, z + 0.008], [s, mix(e, f, part) + 0.03, z + 0.008]], [0, 0, 1], C.brass, ROOM); }
   });
   /** A roller blind, let down as far as `k`. */
-  const blind = (h, z, c, k) => { const { x0, x1, y0, y1 } = h, y = mix(y1, y0, k); t.bare(() => box(x0 + 0.03, x1 - 0.03, y, y1, z, z + 0.05, c, { back: false })); t.fine(() => { for (let v = y + 0.1; v < y1; v += 0.1) stroke("z", [[x0 + 0.03, v], [x1 - 0.03, v]], z + 0.055, 0.16, { c: tone(c, 0.66) }); }); };
+  const blind = (h, z, c, k) => { const { x0, x1, y0, y1 } = h, y = mix(y1, y0, k); t.bare(() => box(x0 + 0.03, x1 - 0.03, y, y1, z, z + 0.02, c, { back: false })); t.fine(() => { for (let v = y + 0.1; v < y1; v += 0.1) stroke("z", [[x0 + 0.03, v], [x1 - 0.03, v]], z + 0.025, 0.16, { c: tone(c, 0.66) }); }); };
   /** Glass and frame at the back of an opening. */
   const sash = (h, { frame = C.white, leaves = 2, panes = 3, foot = 0.09 } = {}) => {
     const { x0, x1, y0, y1, d, rise = 0 } = h, z = -d, m = (x0 + x1) / 2, inner = rise ? arch(x0 + 0.075, x1 - 0.075, y0 + foot, y1 - 0.075, rise, 12) : rect(x0 + 0.075, x1 - 0.075, y0 + foot, y1 - 0.075);
@@ -56,12 +56,12 @@ export const mason = (t, print, sign) => {
   };
   /** A window that is only laid onto the wall: side walls and back streets. */
   const pane = (x, y, trim, shut, lit, { w = 0.72, h = 1.3, seed = 0, paint = C.terra } = {}) => t.at([x, y, 0], {}, () => {
-    const a = w / 2, o = { x0: -a, x1: a, y0: 0, y1: h, d: 0 }; surround(o, trim, 0.09); t.wind(() => (lit > 0.4 ? lit : 0), () => t.quiet(() => face([[-a, 0, 0.01], [a, 0, 0.01], [a, h, 0.01], [-a, h, 0.01]], [0, 0, 1], C.glass, GLASS)));
+    const a = w / 2, o = { x0: -a, x1: a, y0: 0, y1: h, d: 0 }; surround(o, trim, 0.09); t.light(lit > 0.4 ? lit : 0, () => t.quiet(() => face([[-a, 0, 0.01], [a, 0, 0.01], [a, h, 0.01], [-a, h, 0.01]], [0, 0, 1], C.glass, GLASS)));
     t.bare(() => { box(-0.022, 0.022, 0, h, 0, 0.04, C.white, { back: false }); box(-a, a, h * 0.6, h * 0.6 + 0.04, 0, 0.04, C.white, { back: false }); }); if (shut) for (const s of [-1, 1]) { const u = s < 0 ? -a - 0.46 : a + 0.11, v = u + 0.35; plate(rect(u, v, -0.02, h + 0.02), 0, 0.05, shut, { weight: 0.5 }); t.fine(() => { for (let e = 0.12; e < h; e += 0.12) stroke("z", [[u + 0.05, e], [v - 0.05, e]], 0.056, 0.13, { c: tone(shut, 0.7) }); }); }
     if (seed) flowerbox(o, seed, paint); else sill(o, trim);
   });
   /** A small round window high up under a roof. */
-  const eye = (x, y, r, trim) => t.at([x, y, 0], {}, () => { trace("z", round(20, r + 0.1), 0.004, 0.7); t.bare(() => { rim("z", round(20, r + 0.1), round(20, r), 0, 0.06, trim); t.wind(() => 0.7, () => pull("z", round(20, r), 0, 0.015, C.glass, { k: GLASS, back: false })); box(-r, r, -0.02, 0.02, 0, 0.04, C.white, { back: false }); box(-0.02, 0.02, -r, r, 0, 0.04, C.white, { back: false }); }); stroke("z", round(20, r), 0.064, 0.22, { loop: true }); });
+  const eye = (x, y, r, trim) => t.at([x, y, 0], {}, () => { trace("z", round(20, r + 0.1), 0.004, 0.7); t.bare(() => { rim("z", round(20, r + 0.1), round(20, r), 0, 0.06, trim); t.light(0.7, () => pull("z", round(20, r), 0, 0.015, C.glass, { k: GLASS, back: false })); box(-r, r, -0.02, 0.02, 0, 0.04, C.white, { back: false }); box(-0.02, 0.02, -r, r, 0, 0.04, C.white, { back: false }); }); stroke("z", round(20, r), 0.064, 0.22, { loop: true }); });
   const BLOOM = [[C.pink, C.white], [C.red, C.pink], [C.yellow, C.white], [C.lilac, C.pink], [C.orange, C.yellow]];
   /** A ball of leaves: not quite round, with single leaves standing out of it when seen from nearby. */
   const bush = (x, y, z, q, c, seed, { sy = 1, leaves = 5, n = 11, rows = 7 } = {}) => {
@@ -162,7 +162,7 @@ export const mason = (t, print, sign) => {
   const shop = (x0, x1, s) => {
     const { wood, side = -1, room = C.cream } = s, H = 3.08, D = 1.05, w = 1.12, dx = side < 0 ? x0 + 0.12 : x1 - 0.12 - w, wx0 = side < 0 ? dx + w + 0.14 : x0 + 0.12, wx1 = side < 0 ? x1 - 0.12 : dx - 0.14, light = tone(wood, 1.18), dark = tone(wood, 0.62), foot = 0.62, beam = 2.42;
     // the room
-    t.wind(() => 0.06, () => t.quiet(() => { face([[x0, 0, -D], [x1, 0, -D], [x1, H, -D], [x0, H, -D]], [0, 0, 1], room, ROOM); face([[x0, 0.1, -D], [x1, 0.1, -D], [x1, 0.1, 0], [x0, 0.1, 0]], [0, 1, 0], C.wood2, ROOM); }));
+    t.light(0.06, () => t.quiet(() => { face([[x0, 0, -D], [x1, 0, -D], [x1, H, -D], [x0, H, -D]], [0, 0, 1], room, ROOM); face([[x0, 0.1, -D], [x1, 0.1, -D], [x1, 0.1, 0], [x0, 0.1, 0]], [0, 1, 0], C.wood2, ROOM); }));
     if (s.back) print(s.back, [(wx0 + wx1) / 2, foot + 0.12 + ((wx1 - wx0) * 0.5) / 2, -D + 0.02], wx1 - wx0 - 0.1, { own: 0.86, ratio: 2 });
     // the frame
     t.bare(() => {
@@ -175,7 +175,7 @@ export const mason = (t, print, sign) => {
     stroke("z", rect(wx0, wx1, foot + 0.08, H - 0.12), 0.024, 0.2, { loop: true }); stroke("z", [[x0, 0], [x0, H], [x1, H], [x1, 0]], 0.056, 0.55);
     s.goods?.(wx0 + 0.08, wx1 - 0.08, foot + 0.08, -0.32); print("glass", [(wx0 + wx1) / 2, (foot + 0.08 + beam) / 2, -0.09], wx1 - wx0, { own: 0.5, tall: beam - foot - 0.08 });
     // the door: glazed, a little ajar in the shade of its niche
-    t.at([side < 0 ? dx : dx + w, 0.1, -0.2], { ry: side < 0 ? 0.12 : -0.12 }, () => { const a = side < 0 ? 0 : -w, b = a + w, e = beam - 0.1; t.pen(0.6, () => t.bare(() => { rim("z", rect(a, b, 0, e), rect(a + 0.13, b - 0.13, 0.62, e - 0.14), -0.05, 0, wood, { back: true }); })); t.quiet(() => { face([[a + 0.15, 0.12, 0.005], [b - 0.15, 0.12, 0.005], [b - 0.15, 0.5, 0.005], [a + 0.15, 0.5, 0.005]], [0, 0, 1], light); t.wind(() => 0.3, () => face([[a + 0.12, 0.6, -0.03], [b - 0.12, 0.6, -0.03], [b - 0.12, e - 0.12, -0.03], [a + 0.12, e - 0.12, -0.03]], [0, 0, 1], C.glass, GLASS)); }); stroke("z", rect(a + 0.15, b - 0.15, 0.12, 0.5), 0.01, 0.18, { loop: true, c: dark }); stroke("z", rect(a + 0.13, b - 0.13, 0.62, e - 0.14), 0.01, 0.2, { loop: true }); stroke("z", rect(a, b, 0, e), 0.01, 0.25, { loop: true }); t.pen(0.4, () => tube([[side < 0 ? b - 0.07 : a + 0.07, 0.86, 0.04], [side < 0 ? b - 0.07 : a + 0.07, 1.24, 0.04]], 0.022, C.brass, { n: 6, caps: true })); print("open", [(a + b) / 2, 1.55, 0.03], 0.62, { own: 0.3 }); });
+    t.at([side < 0 ? dx : dx + w, 0.1, -0.2], { ry: side < 0 ? 0.12 : -0.12 }, () => { const a = side < 0 ? 0 : -w, b = a + w, e = beam - 0.1; t.pen(0.6, () => t.bare(() => { rim("z", rect(a, b, 0, e), rect(a + 0.13, b - 0.13, 0.62, e - 0.14), -0.05, 0, wood, { back: true }); })); t.quiet(() => { face([[a + 0.15, 0.12, 0.005], [b - 0.15, 0.12, 0.005], [b - 0.15, 0.5, 0.005], [a + 0.15, 0.5, 0.005]], [0, 0, 1], light); t.light(0.3, () => face([[a + 0.12, 0.6, -0.03], [b - 0.12, 0.6, -0.03], [b - 0.12, e - 0.12, -0.03], [a + 0.12, e - 0.12, -0.03]], [0, 0, 1], C.glass, GLASS)); }); stroke("z", rect(a + 0.15, b - 0.15, 0.12, 0.5), 0.01, 0.18, { loop: true, c: dark }); stroke("z", rect(a + 0.13, b - 0.13, 0.62, e - 0.14), 0.01, 0.2, { loop: true }); stroke("z", rect(a, b, 0, e), 0.01, 0.25, { loop: true }); t.pen(0.4, () => tube([[side < 0 ? b - 0.07 : a + 0.07, 0.86, 0.04], [side < 0 ? b - 0.07 : a + 0.07, 1.24, 0.04]], 0.022, C.brass, { n: 6, caps: true })); print("open", [(a + b) / 2, 1.55, 0.03], 0.62, { own: 0.3 }); });
     t.pen(0.7, () => box(dx - 0.1, dx + w + 0.1, 0, 0.1, -0.2, 0.34, C.stone)); t.quiet(() => { face([[dx + 0.12, 0.105, 0.28], [dx + w - 0.12, 0.105, 0.28], [dx + w - 0.12, 0.105, -0.05], [dx + 0.12, 0.105, -0.05]], [0, 1, 0], tone(C.terra, 0.7)); });
     // pilasters and the board over them
     for (const a of [x0 - 0.13, x1 + 0.13]) t.pen(0.7, () => { box(a - 0.12, a + 0.12, 0, 3.14, 0, 0.12, light); box(a - 0.15, a + 0.15, 0, 0.34, 0, 0.17, wood); box(a - 0.15, a + 0.15, 2.94, 3.14, 0, 0.18, wood); });

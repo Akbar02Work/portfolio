@@ -56,7 +56,7 @@ export const KINDS = ["solid", "quiet", "edge", "line"];
 export const kit = () => {
   let cap = 1 << 16, n = 0, P = new Float32Array(cap * 3), A = new Int8Array(cap * 8), C = new Uint8Array(cap * 4);
   // m: where things stand now, three rows of a turn and then the shift
-  let m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], size = 1, pen = 1, wind = null, fine = 0, airy = false, mode = "ink", now = null, wall = null, warp = null;
+  let m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], size = 1, pen = 1, wind = null, light = 0, fine = 0, airy = false, mode = "ink", now = null, wall = null, warp = null;
   const chunks = [];
   /* A chunk is what is shown or skipped as a whole. `solid` is drawn and casts a shadow, `quiet` is only drawn, `edge` is the ink outline, `line` holds pen lines. Each has three lists: always shown, only from nearby, only from afar. */
   const chunk = (name) => ({ name, solid: [[], [], []], quiet: [[], [], []], edge: [[], [], []], line: [[], [], []], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
@@ -69,7 +69,9 @@ export const kit = () => {
     if (wall && (mode === "ink" || mode === "hull")) { const [r, s] = wall, h = r[0] * X + r[1] * Y + r[2] * Z - s; if (h > -0.08 && h < 0.03) { const l = Math.max(0, 0.005 - h), k = Math.min(0, r[0] * u + r[1] * v + r[2] * w); X += r[0] * l; Y += r[1] * l; Z += r[2] * l; u -= r[0] * k; v -= r[1] * k; w -= r[2] * k; } }
     P[i] = X; P[i + 1] = Y; P[i + 2] = Z;
     A[j] = byte((m[0] * a + m[1] * b + m[2] * c) * q); A[j + 1] = byte((m[3] * a + m[4] * b + m[5] * c) * q); A[j + 2] = byte((m[6] * a + m[7] * b + m[8] * c) * q); A[j + 3] = fine === 1 ? 127 : 0;
-    A[j + 4] = byte(u * g); A[j + 5] = byte(v * g); A[j + 6] = byte(w * g); A[j + 7] = wind ? byte(wind(x, y, z) * 127) : 0;
+    A[j + 4] = byte(u * g); A[j + 5] = byte(v * g); A[j + 6] = byte(w * g);
+    // The shader shares one byte between the night lighting of glass/interiors and wind on other materials.
+    A[j + 7] = k === GLASS || k === ROOM ? light : wind ? byte(wind(x, y, z) * 127) : 0;
     const h = rgb(col); C[o] = h[0]; C[o + 1] = h[1]; C[o + 2] = h[2]; C[o + 3] = k;
     const { lo, hi } = now; if (X < lo[0]) lo[0] = X; if (X > hi[0]) hi[0] = X; if (Y < lo[1]) lo[1] = Y; if (Y > hi[1]) hi[1] = Y; if (Z < lo[2]) lo[2] = Z; if (Z > hi[2]) hi[2] = Z;
     return n++;
@@ -187,6 +189,7 @@ export const kit = () => {
     mount(fn) { const was = wall, q = norm([m[2], m[5], m[8]]); wall = [q, q[0] * m[9] + q[1] * m[10] + q[2] * m[11]]; fn(); wall = was; },
     /** `f(x, y, z)` moves every point of the shapes made inside: nothing that grows is quite round. */
     warp(f, fn) { const was = warp; warp = f; fn(); warp = was; },
+    light(value, fn) { const was = light; light = byte(value * 127); fn(); light = was; },
     /** `f(x, y, z)`, 0..1: how much of the wind every point of the shape takes. */
     wind(f, fn) { const was = wind; wind = f; fn(); wind = was; },
     /** Shapes made inside `fn` stand at a place of their own; `ry`, `rx`, `rz` turn them, `s` scales them, `flip` mirrors them left to right. */
