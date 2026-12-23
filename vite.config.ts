@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, normalizePath, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
+import { readFileSync } from "node:fs";
 import path from "path";
 import { comingSoon, projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
 import { projectsCatalog, publicProjectsCatalogByLocale } from "./src/data/projectCatalog.ts";
@@ -101,8 +102,17 @@ export default defineConfig(({ mode }) => {
             const url = new URL(req.url ?? "/", "http://localhost");
             const archivePath = `${server.config.base}old`;
             if (url.pathname === archivePath) { res.writeHead(307, { Location: `${archivePath}/${url.search}` }); res.end(); return; }
-            if (url.pathname === `${archivePath}/` || url.pathname === `${archivePath}/projects` || url.pathname.startsWith(`${archivePath}/projects/`) || url.pathname === `${archivePath}/easter`) {
-              req.url = `${archivePath}/index.html${url.search}`;
+            if (url.pathname.startsWith(`${archivePath}/`)) {
+              const archiveRoute = url.pathname.slice(archivePath.length);
+              if (/^\/(easter|projects)\/?$/.test(archiveRoute)) {
+                const notFound = readFileSync(path.join(server.config.publicDir, "404.html"));
+                res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
+                res.end(notFound);
+                return;
+              }
+              if (archiveRoute === "/" || /^\/projects\/[^/]+\/?$/.test(archiveRoute)) {
+                req.url = `${archivePath}/index.html${url.search}`;
+              }
             }
             next();
           });

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const frozenSnapshotRef = "c148376";
+const archivePatch = path.join(root, "scripts", "archive-old-no-easter.patch");
 const siteUrl = "https://www.akbar02work.com";
 
 export const enforceArchiveHtml = (html, canonicalSiteUrl = siteUrl) => {
@@ -41,6 +42,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const commit = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`], {
     cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"],
   }).trim();
+  const isFrozenSnapshot = commit.startsWith(frozenSnapshotRef);
   const worktree = mkdtempSync(path.join(os.tmpdir(), "portfolio-old-"));
   const dest = path.join(root, "public", "old");
   let worktreeAdded = false;
@@ -49,6 +51,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     execFileSync("git", ["worktree", "add", "--detach", worktree, commit], { cwd: root, stdio: "inherit" });
     worktreeAdded = true;
+    if (isFrozenSnapshot) {
+      execFileSync("git", ["apply", archivePatch], { cwd: worktree, stdio: "inherit" });
+    }
     runNpm(["ci"], worktree);
     runNpm(["run", "build"], worktree, { VITE_BASE_URL: "/old/" });
 
@@ -56,7 +61,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     mkdirSync(path.dirname(dest), { recursive: true });
     const output = path.join(worktree, "dist");
     const excluded = new Set(
-      (commit.startsWith(frozenSnapshotRef) ? [
+      (isFrozenSnapshot ? [
         "sitemap.xml", "android-chrome-192x192.png", "android-chrome-512x512.png",
         "projects/money-manager/placeholder.png", "projects/quiz-learnwords/placeholder.png", "projects/loyalist/placeholder.png",
       ] : []).map((f) => path.join(output, f)),

@@ -1,6 +1,8 @@
 // The end of a project page: the next project introduces itself in its own manner.
-import { $, calm, clamp, lerp, motion } from "./core.js";
+import { $, calm, clamp, lerp, motion, toTop } from "./core.js";
 import { lang } from "./lang.js";
+
+$(".ftr .up").onclick = toTop;
 
 const root = $(".nx"), word = $(".wd2", root), label = $(".lb", root);
 const letters = (text) => [...text].map((c) => { const s = document.createElement("span"); s.textContent = c; word.append(s); return s; });

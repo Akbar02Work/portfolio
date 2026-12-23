@@ -1,0 +1,37 @@
+/* "Take a look inside the app". Without scripts: six pictures with their words. With them (.live): one pinned stage, js/demo.js */
+.show{position:relative;background:#fff3e6}
+.show h2{font-size:clamp(36px,7.6vw,132px);text-align:center}
+.show h3{font-size:clamp(30px,3.7vw,66px)}.demo p{margin-top:.8em;font-size:clamp(17px,1.5vw,23px);line-height:1.4;font-weight:500}
+.show:not(.live) .st{position:static;height:auto;padding:90px clamp(20px,4vw,56px)}.show:not(.live) .demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:48px 32px;margin-top:60px}.show:not(.live) h3{font-size:26px}.show:not(.live) img{margin-top:20px;border:4px solid #1f1a14;border-radius:28px}
+
+.live .st{--pw:min(38.5svh,24vw,430px);min-height:0;touch-action:pan-y}
+.live h2{position:absolute;left:4vw;right:4vw;top:max(84px,15svh);z-index:1;pointer-events:none}
+.tone{position:absolute;inset:0;pointer-events:none}
+.live .demo li{position:absolute;z-index:1;left:clamp(20px,4vw,56px);top:50%;width:33vw;translate:0 -50%;opacity:0;pointer-events:none}
+.live .rig{position:absolute;left:56vw;top:53%;width:var(--pw);aspect-ratio:1/2.058;translate:-50% -50%;z-index:6;perspective:1700px;pointer-events:none;--a-bg:#fff5eb;--a-ink:#1f1a14;--c:#ff7a1f}
+.live .fr{background:var(--a-bg)}.live .fr>img{inset:5.6% 0 0;height:94.4%;max-width:none}.live .pale{--a-bg:#fff8f3}.live .sb{font-family:"Golos Text",sans-serif;font-weight:700}
+.live .rig:not(.solid) .gl{background:#ff7a1f}.live .bk svg{color:#1f1a14aa}
+.grab{position:absolute;left:0;top:0;z-index:7;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.grab:active{cursor:grabbing}[data-scene="0"] .grab{pointer-events:none}
+.lumi{position:absolute;left:0;top:0;z-index:8;width:calc(var(--pw)*.46);aspect-ratio:1;transform-origin:50% 84%;pointer-events:none}.lumi i{position:absolute;inset:0;transform-origin:50% 84%}
+/* the new face comes in over the old one, which leaves once it is covered */
+.lumi img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 0s .2s}.lumi img.on{opacity:1;z-index:1;transition:opacity .2s}
+.near .lumi i{animation:breathe 3.8s ease-in-out infinite}@keyframes breathe{50%{transform:scale(.992,1.026)}}
+@media(prefers-reduced-motion:reduce){.near .lumi i{animation:none}}
+
+/* a computer gets the laptop (js/laptop.js), everything else the phone */
+.lap{position:absolute;left:0;top:0;z-index:6;pointer-events:none}
+.show:not(.pc) .lap{display:none}.pc :is(.rig,.shell){display:none}
+.live .st{--lw:min(46vw,80svh,980px)}.pc .lumi{width:calc(var(--lw)*.2)}
+
+/* the words: beside the laptop, beside the phone when it lies on its side, above it when it stands */
+.pc .demo li{left:6vw;width:35vw}
+.pc h3{font-size:min(3.9vw,7svh,76px)}.pc .demo p{font-size:clamp(17px,min(1.6vw,2.7svh),25px)}
+@media(min-width:640px) and (max-height:620px){.live h2{top:64px;font-size:min(8vw,17svh)}.live:not(.pc) h3{font-size:clamp(26px,4.3vw,46px)}.live:not(.pc) .demo p{font-size:clamp(15px,2vw,19px)}.live:not(.pc) .demo li{width:42vw}.live .st{--pw:min(26vw,56svh)}.live .rig{left:71vw}.live:not(.pc) .lumi{width:calc(var(--pw)*.3)}}
+@media(max-width:639px),(max-width:900px) and (min-height:621px){
+.live .st{--pw:min(83vw,48svh,490px)}
+.live h2{font-size:min(9.7vw,84px);top:max(92px,15svh)}
+.live .demo li{top:74px;left:20px;right:20px;width:auto;translate:none}
+.live .demo h3{font-size:min(8vw,5svh,50px)}.live .demo p{margin-top:.55em;font-size:clamp(15px,2.1svh,22px);line-height:1.32}
+.live .rig{left:50vw;top:50%}.lumi{width:calc(var(--pw)*.29)}
+}
+@media(max-width:639px) and (max-height:700px){.live .demo li{top:64px}.live .demo h3{font-size:4.3svh}.live .demo p{margin-top:.35em;font-size:14px}}

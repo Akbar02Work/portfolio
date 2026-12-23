@@ -1,7 +1,7 @@
 .nx{position:relative;overflow:clip;height:calc(46svh - 52px);min-height:330px;touch-action:pan-y}.nx>a:first-child{position:absolute;inset:0;color:inherit;text-decoration:none;display:block}.nx>a:first-child:focus-visible{outline-offset:-10px}
 .nx .lb{position:absolute;left:clamp(20px,4vw,56px);top:clamp(16px,2.6svh,28px);font-size:clamp(20px,2vw,32px);font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}.wd2{position:absolute;left:0;right:0;display:flex;justify-content:center;white-space:pre}.wd2 span{display:block;flex:none;position:relative;will-change:transform}
 /* the footer of the whole site: one colour on every page, the next project above keeps its own */
-.ftr{background:#12162e;color:#fbf3e2}.ftr .base{height:80px;align-items:center;gap:16px;font-size:17px;font-weight:600}.base a,.base button{padding:14px 0;color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px;white-space:nowrap}
+.ftr{background:#12162e;color:#fbf3e2}html[data-end]{background-color:#12162e}.ftr .base{height:80px;align-items:center;gap:16px;font-size:17px;font-weight:600}
 .lum{background:#f0761f;color:#24130a;font-family:"Golos Text",sans-serif}.lum .lb{font-family:Unbounded,sans-serif;font-weight:900;letter-spacing:-.05em}.lum .wd2{bottom:.14em;font:900 min(14.6vw,22svh)/1 Unbounded,sans-serif;letter-spacing:-.05em}.lum .wd2 span{transform-origin:50% 84%}
 .odot{position:absolute;width:.283em;height:.232em;border-radius:50%;background:currentColor;left:50%;margin-left:-.165em;will-change:transform}
 .run{position:absolute;left:0;top:0;z-index:5;width:clamp(72px,min(9vw,12.5svh),132px);will-change:transform;transform-origin:50% 100%}.run img{width:100%}
@@ -9,4 +9,4 @@
 .vn{background:#c52c5e;color:#fef7e8;font-family:"Sofia Sans",sans-serif}.vn .lb span{display:inline-block;max-width:9em;white-space:pre;transition:max-width .7s cubic-bezier(.7,0,.2,1) .35s,transform .6s cubic-bezier(.5,0,.9,.5),opacity .5s}.vn .lb .f{opacity:.72}.vn .lb.go .f{transform:translateY(30svh) rotate(var(--a));opacity:0;max-width:0}
 .vn .lb.go span:nth-child(3)::first-letter{text-transform:uppercase}
 .vn .wd2{bottom:clamp(6px,1.4svh,16px);font:900 min(19.6vw,29svh)/.78 "Sofia Sans Extra Condensed",sans-serif;letter-spacing:0}.vn .wd2 span{transform-origin:50% 88%}
-@media(max-width:760px){.nx{height:calc(38svh - 76px);min-height:224px}.ftr .base{font-size:15px;gap:10px}.nx .wd2{bottom:3svh}}
+@media(max-width:760px){.nx{height:calc(38svh - 76px);min-height:224px}.nx .wd2{bottom:3svh}}

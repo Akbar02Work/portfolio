@@ -147,6 +147,9 @@ export const kit = () => {
       const S = [], M = [], l = prof.length;
       for (let i = 0; i + 1 < l; i++) { const a = prof[i + 1][1] - prof[i][1], b = prof[i][0] - prof[i + 1][0], d = Math.hypot(a, b) || 1; S.push([a / d, b / d]); }
       for (let i = 0; i < l; i++) { const a = S[Math.max(0, i - 1)], b = S[Math.min(l - 2, i)], d = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1; M.push([(a[0] + b[0]) / d, (a[1] + b[1]) / d]); }
+      // All copies of a pole must expand to the same point or the ink splits into spikes.
+      if (prof[0][0] === 0) M[0] = [0, -1];
+      if (prof[l - 1][0] === 0) M[l - 1] = [0, 1];
       const ring = (i, v) => { const o = n, [r, y] = prof[i], g = M[i]; for (let j = 0; j < q; j++) { const a = from + (j / q) * TAU, X = Math.cos(a), Z = Math.sin(a), e = Math.hypot((v[0] * X) / sx, v[1], (v[0] * Z) / sz) || 1, f = Math.hypot((g[0] * X) / sx, g[1], (g[0] * Z) / sz) || 1; put(x + r * X * sx, y, z + r * Z * sz, (v[0] * X) / sx / e, v[1] / e, (v[0] * Z) / sz / e, ((g[0] * X) / sx / f) * 1.15, (g[1] / f) * 1.15, ((g[0] * Z) / sz / f) * 1.15, c, k); } return o; };
       for (let i = 0; i + 1 < l; i++) { const a = ring(i, smooth ? M[i] : S[i]), b = ring(i + 1, smooth ? M[i + 1] : S[i]); for (let j = 0; j < q; j++) { const h = (j + 1) % q; four(a + j, a + h, b + h, b + j); } }
     },

@@ -7,6 +7,11 @@ import tseslint from "typescript-eslint";
 export default tseslint.config(
   { ignores: ["dist", "logs"] },
   {
+    ...js.configs.recommended,
+    files: ["public/creative/js/*.js", "public/scripts/*.js"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ["scripts/profile-*.mjs"],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },

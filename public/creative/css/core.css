@@ -10,10 +10,17 @@ h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}img,video
 a{color:inherit}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;letter-spacing:inherit}
 :focus-visible{outline:3px solid currentColor;outline-offset:4px}
 .w{width:min(1360px,100% - clamp(40px,8vw,112px));margin-inline:auto}
+/* Safari paints its own bars with the background colour of whatever is fixed or pinned at the edge of the screen, and keeps the first one. So these blocks have none: the pinned scenes are coloured by their section, and the page shows through. */
+/* the colour for Safari's bars, see edges() in core.js; Safari looks a few pixels in, a line of 4px is too thin */
+.edge{position:fixed;left:0;right:0;z-index:9998;height:8px;pointer-events:none}
 /* the bar: always there, quiet; it blurs what passes under it and takes the ink of the section below (js: core.js) */
 html{--bar:#fef7e8;scroll-padding-top:0;scrollbar-color:color-mix(in srgb,var(--bar) 45%,transparent) var(--page,transparent)}html[data-bar=dark]{--bar:#24101a}html[data-bar]{background-color:var(--page)}
-.nav{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:20px;height:54px;font-size:15px;font-weight:500;color:var(--bar);transition:color .35s}
-.nav::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw) -20px;background:color-mix(in srgb,var(--page,#0000) var(--tint,50%),transparent);transition:background-color .35s;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(#000 52%,#0000);mask-image:linear-gradient(#000 52%,#0000);pointer-events:none}
+.nav{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:20px;height:62px;font-size:15px;font-weight:500;color:var(--bar);transition:color .35s}
+/* the bar is solid in the colour of the scene, whatever passes under it is gone before it meets the words; as much room under the buttons as over them, only then it melts. At the very top of a page and in a pinned scene there is nothing to hide */
+.nav::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw) calc(var(--melt)*-1);--melt:24px;background:var(--page,#0000);transition:background-color .35s,opacity .25s;-webkit-mask-image:linear-gradient(#000 calc(100% - var(--melt)),#0000);mask-image:linear-gradient(#000 calc(100% - var(--melt)),#0000);pointer-events:none}
+html[data-top] .nav::before{opacity:0}@media(max-height:620px){.nav{height:54px}.nav::before{--melt:16px}}
+/* on an iPhone the first 8px belong to the line that colours Safari's own bar */
+@supports(-webkit-touch-callout:none){.nav::before{top:8px}}
 .nav a{white-space:nowrap}.nav>a{text-decoration:none;padding:10px 0;font-weight:600}.nav div{display:flex;align-items:center;gap:clamp(14px,1.9vw,28px)}
 .nav div a{text-decoration:none;padding:10px 0}.nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.nav .lng{zoom:.75;--lc:var(--page)}
 .lng{min-height:44px;font-weight:600}.wait body{visibility:hidden}body{transition:opacity .22s}.off body{opacity:0}
@@ -22,8 +29,13 @@ html{--bar:#fef7e8;scroll-padding-top:0;scrollbar-color:color-mix(in srgb,var(--
 .lnk{display:inline-flex;align-items:center;min-height:52px;font-size:18px;font-weight:600;text-underline-offset:6px;text-decoration-thickness:2px}
 .pin{position:relative}.st{position:sticky;top:0;height:100svh;min-height:560px;overflow:clip}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.base.w{display:grid;grid-template-columns:1fr auto 1fr}.base.w>:last-child{justify-self:end}.base.w>:first-child{justify-self:start}
-@media(max-width:760px){.base.base.w{height:auto;grid-template-columns:1fr auto;row-gap:2px;padding:10px 0 12px}.base .by{grid-area:2/1/auto/-1;justify-self:center;font-size:14px;opacity:.8}}
+.base.w{display:flex;justify-content:space-between;align-items:center}
+/* the way back up: a word and an arrow in the yellow of the first screen */
+button.up{display:flex;align-items:center;gap:.4em;min-height:44px;color:#f0b941;font-size:17px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+button.up::after{content:"";flex:none;width:1.15em;height:1.15em;background:currentColor;-webkit-mask:url(../img/ic/up.svg) center/contain no-repeat;mask:url(../img/ic/up.svg) center/contain no-repeat;transition:translate .35s cubic-bezier(.16,1,.3,1)}
+button.up:active::after{translate:0 -5px}@media(hover:hover) and (pointer:fine){button.up:hover::after{translate:0 -5px}}
+.base .by{font-weight:500;opacity:.75;white-space:nowrap}
+@media(max-width:760px){.base .by{font-size:min(14px,3.7vw)}button.up{font-size:min(15px,4vw)}}
 /* contact board: footer and dialog */
 /* js/core.js moves the stripes: each is --tall high and lies over the one above */
 .board{position:relative;font-family:"Sofia Sans",sans-serif;letter-spacing:0;overflow:clip}
@@ -46,15 +58,18 @@ dialog.ct{border:0;padding:0;margin:0;width:100vw;max-width:none;height:100dvh;m
 .ct header{display:flex;justify-content:space-between;align-items:center;padding:clamp(14px,2.4svh,28px) clamp(20px,4vw,56px)}.ct h2{font:900 clamp(52px,9svh,104px)/.8 "Sofia Sans Extra Condensed",sans-serif;letter-spacing:-.015em}
 .ct .x{min-height:52px;padding:0 26px;border-radius:14px;background:#fbf3e2;color:#12162e;font-size:18px;font-weight:600}.ct .board{flex:1;min-height:0}
 /* platforms */
-.pfs{display:flex;flex-wrap:wrap;gap:10px}.pf{display:grid;grid-template-columns:auto auto;column-gap:12px;align-items:center;padding:10px 18px 10px 14px;border-radius:14px;background:var(--pb,#fbf3e2);color:var(--pc,#12162e);font-size:15px;line-height:1.15;text-align:left}.pf b{font-size:18px}.pf span{grid-column:2;opacity:.78}
+.pfs{display:flex;flex-wrap:wrap;gap:10px}.pf{position:relative;display:flex;gap:12px;align-items:center;padding:10px 18px 10px 14px;border-radius:14px;background:var(--pb,#fbf3e2);color:var(--pc,#12162e);font-size:15px;line-height:1.15;text-align:left}.pf b{font-size:18px;white-space:nowrap}
+/* "Soon" is a sticker: it falls on the corner of its tile and settles */
+.soon{position:absolute;right:-7px;top:0;translate:0 -60%;rotate:5deg;padding:.3em .62em .38em;border-radius:7px;background:var(--pc,#12162e);color:var(--pb,#fbf3e2);font-size:13px;font-style:normal;font-weight:700;line-height:1;white-space:nowrap}
+@keyframes stick{0%{opacity:0;transform:translate(16px,-70px) rotate(32deg) scale(1.4)}40%{opacity:1}58%{transform:translateY(3px) rotate(-7deg) scale(.93)}78%{transform:translateY(-1px) rotate(3deg) scale(1.03)}to{transform:none}}
 .pf::before,.pi::before,.gh::before,.cv .face::before,a.btn::after{content:"";background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-.pf::before,.pi::before{grid-row:1/3;width:30px;height:30px}
+.pf::before,.pi::before{flex:none;grid-row:1/3;width:30px;height:30px}
 a.btn{gap:.55em;padding-inline:1.05em}
 a.btn::after{--i:url(../img/ic/arrow.svg);flex:none;width:1.15em;height:1.15em;transition:translate .2s cubic-bezier(.2,0,0,1)}
 a.btn[target="_blank"]::after{rotate:-45deg}
 @media(hover:hover) and (pointer:fine){a.btn:hover::after{translate:3px 0}a.btn[target="_blank"]:hover::after{translate:2px -2px}}
 [data-i=android]{--i:url(../img/ic/android.svg)}[data-i=web]{--i:url(../img/ic/web.svg)}[data-i=ios]{--i:url(../img/ic/ios.svg)}[data-i=play]{--i:url(../img/ic/play.svg)}[data-i=app-store]{--i:url(../img/ic/app-store.svg)}[data-i=github]{--i:url(../img/ic/github.svg)}[data-i=telegram]{--i:url(../img/ic/telegram.svg)}[data-i=mail]{--i:url(../img/ic/mail.svg)}[data-i=phone]{--i:url(../img/ic/phone.svg)}[data-i=linkedin]{--i:url(../img/ic/linkedin.svg)}
-@media(max-width:760px){.nav{height:52px;gap:12px}.nav div{gap:12px}.nav .btn{padding:0 12px}.board .main{gap:14px}.wd,.ok span{font-size:min(72cqh,13vw)}.done .wd{opacity:0}.acts{left:20px;right:20px;gap:8px}.acts>*{flex:1;justify-content:center;padding:0 10px;font-size:16px}.pf{padding:8px 14px 8px 10px;font-size:14px}.pf b{font-size:16px}.pf::before{width:26px;height:26px}}
+@media(max-width:760px){.nav{height:54px;gap:12px}.nav::before{--melt:16px}.nav div{gap:12px}.nav .btn{padding:0 12px}.board .main{gap:14px}.wd,.ok span{font-size:min(72cqh,13vw)}.done .wd{opacity:0}.acts{left:20px;right:20px;gap:8px}.acts>*{flex:1;justify-content:center;padding:0 10px;font-size:16px}.pf{padding:8px 14px 8px 10px;font-size:14px}.pf b{font-size:16px}.pf::before{width:26px;height:26px}}
 @media(max-width:359px){.nav.w{width:calc(100% - 24px);font-size:13px}.nav,.nav div{gap:8px}.nav .btn{font-size:13px;padding:0 9px}.hd{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 /* Keep the navigation above both snapshots and give each title its own part of the frame. */

@@ -2,7 +2,7 @@
 import { clamp } from "./core.js";
 import { GLASS, GROW, INK, LAMP, LINE, ROOM, SEA, cross, dot, kit, norm, unit } from "./town-kit.js";
 import { WORDS, lettering } from "./town-lesson.js";
-import { PIER, TABLE, hour, stir } from "./town-plan.js";
+import { PIER, TABLE, orbit, stir } from "./town-plan.js";
 import { paper } from "./town-print.js";
 
 const ink = unit(INK).map((v) => v.toFixed(3)).join(", ");
@@ -25,7 +25,7 @@ vec3 blow(vec3 w, float k){ return k > 0. ? w + k * vec3(.05 * sin(time * 1.7 + 
 float pen(float w){ return clamp(px * w * dots * 1.25, .04, .34); }`;
 // in `sun` the blurred edge of a shadow is tightened again: hard, and without steps
 const LIGHT = `uniform vec3 L, light, shade, haze, eye; uniform highp sampler2DShadow SM; uniform float night, grain;
-float sun(vec3 s){ if (any(greaterThan(abs(s.xy - .5), vec2(.495)))) return 1.; vec2 t = vec2(grain * .75, grain * .25); float a = textureLod(SM, vec3(s.xy + t.xy, s.z), 0.) + textureLod(SM, vec3(s.xy + vec2(-t.y, t.x), s.z), 0.) + textureLod(SM, vec3(s.xy - t.xy, s.z), 0.) + textureLod(SM, vec3(s.xy + vec2(t.y, -t.x), s.z), 0.); return smoothstep(.28, .72, a * .25); }
+float sun(vec3 s){ if (any(greaterThan(abs(s.xy - .5), vec2(.495)))) return 1.; vec2 t = vec2(grain * .75, grain * .25); float a = textureLod(SM, vec3(s.xy + t.xy, s.z), 0.) + textureLod(SM, vec3(s.xy + vec2(-t.y, t.x), s.z), 0.) + textureLod(SM, vec3(s.xy - t.xy, s.z), 0.) + textureLod(SM, vec3(s.xy + vec2(t.y, -t.x), s.z), 0.); return smoothstep(.1, .9, a * .25); }
 vec3 air(vec3 c, vec3 w){ return mix(c, haze, .62 * smoothstep(38., 190., distance(eye, w))); }`;
 const SOLID = [`#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 f; layout(location=3) in vec4 c;
@@ -37,7 +37,9 @@ void main(){ int k = int(K.a * 255. + .5); vec3 n = normalize(N), c = K.rgb, war
   if (k == ${SEA}) { lit = .55 + .45 * lit; vec2 q = W.xz * vec2(.16, .5); float a = sin(q.x + sin(q.y * 1.7) * 1.4 + time * .35) + sin(q.y * 2.6 + time * .5) * .5, e = fwidth(a), foam = smoothstep(1.28 - e, 1.28 + e, a); c = mix(sea, vec3(1), foam * .4);
     if (orb.w > 0.) { float r = log2(max(2., distance(eye.xz, W.xz))) * 15., x = (gl_FragCoord.x / view.x * 2. - 1. - orb.x) * orb.z; for (int j = 0; j < 2; j++) { float u = r + float(j) * .5, i = floor(u), h = fract(sin(i * 12.9898 + float(j) * 4.7) * 43758.5453), v = x - (h - .5) * (j == 0 ? .06 : .2), w = (j == 0 ? .03 + .1 * fract(h * 57.) : .012 + .04 * fract(h * 91.)) * (.75 + .25 * sin(time * 1.4 + i * 2.1)), b = v * v / w / w + pow((fract(u) - .5) / .26, 2.), g = min(fwidth(b), .5); c = mix(c, disc, orb.w * (1. - smoothstep(1. - g, 1. + g, b))); } } }
   vec3 o = c * mix(shade, light, lit) * (.94 + .06 * n.y);
-  if (k == ${GLASS}) { float on = smoothstep(Q * .7 + .12, Q * .7 + .2, night) * step(.02, Q); o = mix(o + .13 * step(.62, fract((W.x + W.y) * .42)) * (1. - night), vec3(1., .82, .36), on); }
+  if (k == ${GLASS}) { float phase = (W.x + W.y) * .42, blur = max(fwidth(phase) * .5, .001);
+    float stripe = 1. - smoothstep(.19 - blur, .19 + blur, abs(fract(phase - .31) - .5));
+    float on = smoothstep(Q * .7 + .12, Q * .7 + .2, night) * step(.02, Q); o = mix(o + .13 * stripe * (1. - night), vec3(1., .82, .36), on); }
   if (k == ${ROOM}) { o = mix(o, c * vec3(1., .97, .9), .5 * (1. - night)); float on = smoothstep(Q * .7 + .12, Q * .7 + .2, night) * step(.02, Q); o = mix(o, c * warm, on); }
   if (k == ${LAMP}) o = mix(o, vec3(1., .92, .6), smoothstep(.08, .4, night));
   O = vec4(air(o, W), 1.); }`];
@@ -48,8 +50,8 @@ precision highp float; in vec3 W; out vec4 O; uniform vec3 haze, eye; uniform fl
 void main(){ O = vec4(mix(mix(vec3(${ink}), vec3(.055, .045, .1), night), haze, .62 * smoothstep(38., 190., distance(eye, W))), 1.); }`];
 // A pen line that would be thinner than a pixel stays one pixel wide and turns pale instead: nothing flickers on the way.
 const LINES = [`#version 300 es
-layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 f; layout(location=3) in vec4 c; ${MOVE} out vec3 W; out float A; flat out vec3 K;
-void main(){ vec4 w = M * vec4(p, 1.); w.xyz = blow(w.xyz, f.w); gl_Position = VP * w; float u = px * gl_Position.w, l = length(f.xyz), h = l * ${GROW.toFixed(1)} * pen(gl_Position.w), thin = min(1., h / (u * .6)); if (l > .004) w.xyz += normalize(mat3(M) * f.xyz) * max(h, u * .6); A = (l > .004 ? thin : 1.) * mix(1., smoothstep(${NEAR.toFixed(4)}, ${(NEAR * 0.7).toFixed(4)}, u), n.w); K = c.rgb; W = w.xyz; gl_Position = VP * w; gl_Position.z -= 4e-5 * gl_Position.w; }`, `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 f; layout(location=3) in vec4 c; ${MOVE} uniform float detailPx; out vec3 W; out float A; flat out vec3 K;
+void main(){ vec4 w = M * vec4(p, 1.); w.xyz = blow(w.xyz, f.w); gl_Position = VP * w; float u = px * gl_Position.w, l = length(f.xyz), h = l * ${GROW.toFixed(1)} * pen(gl_Position.w), thin = min(1., h / (u * .6)); if (l > .004) w.xyz += normalize(mat3(M) * f.xyz) * max(h, u * .6); A = (l > .004 ? thin : 1.) * mix(1., 1. - smoothstep(${(NEAR * 0.7).toFixed(4)}, ${NEAR.toFixed(4)}, detailPx * gl_Position.w), n.w); K = c.rgb; W = w.xyz; gl_Position = VP * w; gl_Position.z -= 4e-5 * gl_Position.w; }`, `#version 300 es
 precision highp float; in vec3 W; in float A; flat in vec3 K; out vec4 O; uniform vec3 haze, eye, shade, light; uniform float night;
 void main(){ vec3 c = mix(K * mix(shade, light, .6), vec3(.055, .045, .1), night * .5); O = vec4(mix(c, haze, .62 * smoothstep(38., 190., distance(eye, W))), 1.) * A; }`];
 /* Everything drawn on the sheet. `own`: a little light of its own, so that Lumi and the words can be read at night; less than 0: it is only there at night. */
@@ -121,7 +123,12 @@ export async function town(cv) {
       const e = l.map((q, i) => [0, 1].map((s) => letters.put(q[0], q[1], z0, 0, 0, 1, G[i][0] * s, G[i][1] * s, 0, INK, LINE))); e.forEach(([a, b], i) => letters.band(a, e[(i + 1) % n][0], e[(i + 1) % n][1], b));
     } });
   }
-  const bodies = [load(world), load(letters.done())]; world.v = world.i = null; // the graphics card has them now
+  const bodies = [load(world), load(letters.done())];
+  for (const body of bodies) for (const part of body.still) {
+    part.min = part.lo.map((v) => v - 0.4);
+    part.max = part.hi.map((v) => v + 0.4);
+  }
+  world.v = world.i = null; // the graphics card has them now
 
   /* ---------- Drawings: signs and posters, then the faces of the words, then a square for Lumi ---------- */
   const Q = [], quad = ({ c, u, v, n, w, h }, cell, own = 0, wind = 0) => { const at = (a, b) => [0, 1, 2].map((i) => c[i] + u[i] * a * w + v[i] * b * h); for (const [a, b] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) Q.push([at(a, b), n, own, cell.u + (a + 0.5) * cell.w, cell.v + (0.5 - b) * cell.h, Array.isArray(wind) ? wind[a < 0 ? 0 : 1] : wind]); };
@@ -146,22 +153,70 @@ export async function town(cv) {
   const dark = (d) => { D = d; if (depth) gl.deleteTexture(depth); depth = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, depth); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, D, D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
   const FULL = small || top < 4096 ? 2048 : 4096; dark(weak ? 2048 : FULL);
 
-  let W = 1, H = 1, dots = 2, VP = SELF, cast = "", SUN = null, odd = false;
+  let W = 1, H = 1, dots = 2, detailDots = 2, VP = SELF, cast = "", SUN = null, odd = false;
   /* The picture is as fine as the machine can draw in time: one that cannot keep up gets a smaller picture, not a slow one. A screen that never shows more than 30 frames a second (a phone that saves its battery) is not a slow machine: there a smaller picture changes nothing, so the full one comes back. */
-  const LEAST = 0.5; let scale = weak ? 0.75 : 1, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
-  const size = () => { W = cv.clientWidth; H = cv.clientHeight; dots = Math.min(Math.max(devicePixelRatio || 1, 1.25), 2, Math.sqrt(6.5e6 / Math.max(1, W * H))) * scale; cv.width = Math.round(W * dots); cv.height = Math.round(H * dots); };
-  const resize = (s, d) => { scale = s; run = 0; pace = 16; if (d !== D) { dark(d); cast = ""; } size(); };
-  const judge = (going) => {
-    const now = performance.now(), d = now - was; was = now; if (!going || d > 400) { run = 0; pace = 16; return; }
-    pace += (Math.min(d, 120) - pace) * 0.1; if (++run < 20 || steady) return;
-    if (pace > 24) { if (tried && pace > tried.pace * 0.9 && tried.pace < 37) { steady = true; resize(tried.scale, tried.D); } else if (scale > LEAST) { tried ??= { pace, scale, D }; resize(Math.max(LEAST, scale * clamp(Math.sqrt(15 / pace), 0.5, 0.75)), 2048); } else lazy = pace > 45; }
-    else if (pace < 17.6 && scale < 1 && rises && run > 240) { rises--; tried = null; resize(Math.min(1, scale * 1.25), D); }
+  const LEAST = 0.5; let slowIdle = 0, scale = weak ? 0.75 : 1, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
+  const size = (quality = scale) => {
+    W = cv.clientWidth; H = cv.clientHeight;
+    const area = Math.max(1, W * H), floor = Math.min(1, Math.sqrt(1.5e6 / area));
+    // Keep detail selection stable when the frame budget changes mid-pan.
+    const density = Math.min(Math.max(devicePixelRatio || 1, 1.25), 2, Math.sqrt(6.5e6 / area));
+    detailDots = Math.max(floor, density * (weak ? 0.75 : 1));
+    dots = Math.max(floor, density * quality);
+    const width = Math.round(W * dots), height = Math.round(H * dots);
+    if (cv.width !== width) cv.width = width;
+    if (cv.height !== height) cv.height = height;
   };
+  const resize = (s, d) => {
+    scale = s; run = 0; pace = 16;
+    if (d !== D) { dark(d); cast = ""; }
+    size();
+  };
+  let resting = false;
+  const judge = (going) => {
+    if (resting) {
+      resting = false;
+      size();
+    }
+    const now = performance.now(), d = now - was;
+    was = now;
+    if (d > 400) { run = 0; pace = 16; return; }
+    // A very slow idle loop spends its entire budget on ambient motion.
+    if (!going) {
+      run = 0; pace = 16;
+      if (d > 70 && ++slowIdle >= 6) lazy = true;
+      if (d <= 70) slowIdle = 0;
+      return;
+    }
+    slowIdle = 0;
+    pace += (Math.min(d, 120) - pace) * 0.1;
+    run++;
+    if (run < (pace > 45 ? 8 : 20) || steady) return;
+    if (pace > 24) {
+      if (tried && pace > tried.pace * 0.9 && tried.pace < 37) {
+        steady = true; resize(tried.scale, tried.D);
+      } else if (scale > LEAST) {
+        tried ??= { pace, scale, D };
+        const factor = clamp(Math.sqrt(15 / pace), 0.5, 0.75);
+        resize(Math.max(LEAST, scale * factor), pace > 45 ? 1024 : 2048);
+      } else lazy = pace > 45;
+    } else if (pace < 17.6 && run > 120) {
+      lazy = false;
+      if (scale < 1 && rises && run > 240) {
+        rises--; tried = null;
+        const next = Math.min(1, scale * 1.25);
+        resize(next, next === 1 ? FULL : 2048);
+      }
+    }
+  };
+  // Birds never stand still: they fly only where there is power to spare, and leave for good at the first sign of strain.
+  let birds = !weak && innerWidth > 1000 && (navigator.hardwareConcurrency ?? 0) >= 8 && matchMedia("(hover:hover) and (pointer:fine)").matches;
   const range = (list, r) => { if (!r[1]) return; const l = list[list.length - 1]; if (l && l[0] + l[1] === r[0]) l[1] += r[1]; else list.push([...r]); };
   const stats = { calls: 0, tris: 0 };
 
   return {
     size, stats,
+    get reduced() { return scale < 1; },
     /** Too slow for a picture that never stops: it should only be drawn again when something happens. */
     get lazy() { return lazy; },
     /** Where a point of the town is on the screen, in CSS pixels. */
@@ -171,18 +226,30 @@ export async function town(cv) {
     /** The sign under the pointer. */
     sign(x, y) { return signs.find((s) => { const at = (a, b) => this.project([0, 1, 2].map((i) => s.c[i] + s.u[i] * a * (s.w / 2 + 0.3) + s.v[i] * b * (s.h / 2 + 0.2))), a = at(-1, 1), b = at(1, -1); return a[2] > 1 && a[2] < 60 && x > a[0] && x < b[0] && y > Math.min(a[1], b[1]) && y < Math.max(a[1], b[1]); }); },
     /** `cam`: eye, at, fov, shift; `day` 0..1; `cat`: x, y, z, size, squash, tilt, pose; `planks`: 0..1 each; `cup`: 0..1; `going`: this frame follows right after the last one. */
-    draw({ cam, day, cat, planks, cup, time, going = false }) {
+    draw({ cam, day, lighting, cat, planks, cup, time, going = false, rest = false }) {
       if (gl.isContextLost()) return;
-      judge(going);
-      const o = hour(day), [ex, ey, ez] = cam.eye, aspect = W / H, px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H / dots; VP = mul(lens(cam.fov, aspect, ...cam.shift), look(cam.eye, cam.at)); stats.calls = stats.tris = 0;
-      const reach = clamp(Math.hypot(ex - cam.at[0], ey - cam.at[1], ez - cam.at[2]) * 0.86, 15, 56), step = (reach * 2) / D, snap = (v) => Math.round(v / step) * step;
-      const c = [snap(cam.at[0]), 0, 0]; let SP = mul(new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -1 / 90, 0, 0, 0, -1, 1]), look([c[0] + o.L[0] * 90, o.L[1] * 90, o.L[2] * 90], c));
+      if (rest) {
+        resting = true;
+        size(weak ? 0.75 : 1);
+      } else judge(going);
+      const o = lighting, [ex, ey, ez] = cam.eye, aspect = W / H, px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H / dots, detailPx = px * dots / detailDots; VP = mul(lens(cam.fov, aspect, ...cam.shift), look(cam.eye, cam.at)); stats.calls = stats.tris = 0;
+      const reach = clamp(Math.hypot(ex - cam.at[0], ey - cam.at[1], ez - cam.at[2]) * 0.86, 15, 56);
+      const c = [cam.at[0], 0, 0]; let SP = mul(new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -1 / 90, 0, 0, 0, -1, 1]), look([c[0] + o.L[0] * 90, o.L[1] * 90, o.L[2] * 90], c));
 
-      /* what moves: [part, matrix, does it cast a shadow] */
-      const { loose } = bodies[0], moving = [], move = (n, m, shade = true) => { const p = loose.get(n); if (p) moving.push([p, m, shade]); };
+      // Align both light-space axes to shadow texels after rotation.
+      for (const i of [12, 13]) SP[i] = Math.round(SP[i] * D / 2) * 2 / D;
+
+      // Test moving objects once for all colour passes. Offscreen objects can still cast shadows.
+      const { loose } = bodies[0], moving = [], move = (n, m, shade = true) => {
+        const p = loose.get(n);
+        if (!p) return;
+        const visible = sees(mul(VP, m), p.lo, p.hi);
+        if (visible || shade) moving.push({ p, mat: m, shade, visible });
+      };
       planks.forEach((k, i) => { if (k > 0.01) move(`plank${i}`, place(PIER + 0.5 + i, (1 - k) * 3.2, 0, 1, 1, 0, (1 - k) * 0.6)); });
       if (cup > 0.01) { move("cup", place(TABLE[0], TABLE[1] + Math.max(0, 1 - cup) * 5, TABLE[2], 1.35 * Math.min(1, cup * 3))); if (cup >= 1) for (let i = 0; i < 3; i++) { const u = (time * 0.28 + i / 3) % 1; move("puff", place(TABLE[0] + Math.sin(u * 7 + i * 2) * 0.14, TABLE[1] + 0.8 + u * 1.5, TABLE[2], 0.2 * Math.sin(u * Math.PI) + 0.001), false); } }
-      stir({ move, place, time, day });
+      if (scale < 1 || lazy) birds = false;
+      stir({ move, place, time, day, birds: birds && !rest });
 
       const drawn = (list) => { for (const [a, n] of list) { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); stats.calls++; stats.tris += n / 3; } };
       /** Draws the kinds of shapes asked for, only from the parts that a matrix can see. */
@@ -191,32 +258,48 @@ export async function town(cv) {
           gl.bindVertexArray(b.vao); gl.uniformMatrix4fv(u.M, false, SELF);
           for (const k of kinds) { const list = []; for (const l of shadow ? [0] : [0, 1, 2]) for (const p of b.still) if (shadow ? sees(m, p.lo, p.hi, true) : p.seen && (!l || p.close === (l === 1))) range(list, p[k][l]); drawn(list); }
         }
-        gl.bindVertexArray(bodies[0].vao); for (const [p, mat, shade] of moving) { if (shadow && !shade) continue; gl.uniformMatrix4fv(u.M, false, mat); for (const k of kinds) { const list = []; range(list, p[k][0]); if (!shadow) range(list, p[k][1]); drawn(list); } }
+        gl.bindVertexArray(bodies[0].vao);
+        for (const { p, mat, shade, visible } of moving) {
+          if (shadow ? !shade || !sees(mul(m, mat), p.lo, p.hi, true) : !visible) continue;
+          gl.uniformMatrix4fv(u.M, false, mat);
+          for (const k of kinds) {
+            const list = [];
+            range(list, p[k][0]);
+            if (!shadow) range(list, p[k][1]);
+            drawn(list);
+          }
+        }
       };
-      for (const b of bodies) for (const p of b.still) { const d = Math.hypot(Math.max(p.lo[0] - ex, 0, ex - p.hi[0]), Math.max(p.lo[1] - ey, 0, ey - p.hi[1]), Math.max(p.lo[2] - ez, 0, ez - p.hi[2])); p.seen = sees(VP, p.lo.map((v) => v - 0.4), p.hi.map((v) => v + 0.4)); p.close = px * d < NEAR; }
+      for (const b of bodies) for (const p of b.still) { const d = Math.hypot(Math.max(p.lo[0] - ex, 0, ex - p.hi[0]), Math.max(p.lo[1] - ey, 0, ey - p.hi[1]), Math.max(p.lo[2] - ez, 0, ez - p.hi[2])); p.seen = sees(VP, p.min, p.max); p.close = detailPx * d < NEAR; }
       const pc = cells.get(cat.pose), turn = Math.atan2(ex - cat.x, ez - cat.z) * 0.7, me = place(cat.x, cat.y - cat.size * 0.1, cat.z, cat.size * (2 - cat.squash), cat.size * cat.squash, turn, cat.tilt), R = [pc.u, pc.v, pc.w, pc.h];
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
 
       /* the shadows are drawn again only when the sun, the camera or something that casts one has moved */
-      const key = [...SP, ...me, cat.pose, cup, ...planks].map((v) => (typeof v === "number" ? v.toFixed(4) : v)).join(); let u;
-      odd = !odd; const wait = going && cast && scale < 1 && odd && Math.abs(SUN.x - c[0]) < 1.5; // on a slow machine every other frame makes do with the shadows of the one before
+      // Breathing only changes the sprite silhouette slightly. Refresh ambient shadows at 4 Hz.
+      const key = [day, reach, c[0], cat.x, cat.y, cat.z, cat.pose, cat.tilt, turn, cup, ...planks, Math.floor(time * 4)].join();
+      let u;
+      odd = !odd; const wait = going && cast && scale < 1 && odd && SUN.x === c[0] && SUN.catX === cat.x && SUN.catY === cat.y; // on a slow machine every other frame makes do with the shadows of the one before
       if (key !== cast && wait) SP = SUN.m;
       else if (key !== cast) {
-        cast = key; SUN = { m: SP, x: c[0] }; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, D, D); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+        cast = key; SUN = { m: SP, x: c[0], catX: cat.x, catY: cat.y }; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, D, D); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
         u = P.cast.u; gl.useProgram(P.cast.p); gl.uniformMatrix4fv(u.VP, false, SP); solids(u, ["solid"], SP, true);
         u = P.castp.u; gl.useProgram(P.castp.p); gl.bindVertexArray(flat); gl.uniformMatrix4fv(u.VP, false, SP); gl.uniformMatrix4fv(u.M, false, SELF); gl.uniform1i(u.A, 0); gl.uniform4f(u.R, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, count.sign, count.word - count.sign);
         gl.uniformMatrix4fv(u.M, false, me); gl.uniform4f(u.R, ...R); gl.drawArrays(gl.TRIANGLES, count.word, 6); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
       gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.DEPTH_BUFFER_BIT);
-      const tall = aspect < 0.8, orb = tall ? [0.68, 0.74] : o.sun, night = clamp((o.night[0] - 0.5) * 2);
+      const skyline = () => { const x = cam.at[0] - ex, z = cam.at[2] - ez; return (VP[1] * x + VP[9] * z) / (VP[3] * x + VP[11] * z); }; // the height of the horizon: the light on the water goes out with the sun
+      const tall = aspect < 0.8, orb = orbit(day, tall), big = tall ? 0.075 : 0.13, night = clamp((o.night[0] - 0.5) * 2);
       const lit = (v) => { gl.uniform3fv(v.L, o.L); gl.uniform3fv(v.light, o.light); gl.uniform3fv(v.shade, o.shade); gl.uniform3fv(v.haze, o.haze); gl.uniform3fv(v.eye, cam.eye); gl.uniform1f(v.night, o.night[0]); gl.uniform1i(v.SM, 1); gl.uniform1f(v.grain, 1 / D); gl.uniform1f(v.px, px); gl.uniform1f(v.dots, dots); gl.uniform1f(v.time, time); gl.uniformMatrix4fv(v.VP, false, VP); gl.uniformMatrix4fv(v.SP, false, SP); };
-      u = P.solid.u; gl.useProgram(P.solid.p); lit(u); gl.uniform3fv(u.sea, o.sea); gl.uniform3fv(u.disc, o.disc); gl.uniform4f(u.orb, orb[0], orb[1], aspect, 0.72 * clamp((day - 0.62) * 9)); gl.uniform2f(u.view, cv.width, cv.height); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); solids(u, ["solid", "quiet"], VP);
+      u = P.solid.u; gl.useProgram(P.solid.p); lit(u); gl.uniform3fv(u.sea, o.sea); gl.uniform3fv(u.disc, o.disc); gl.uniform4f(u.orb, orb[0], orb[1], aspect, 0.72 * clamp((day - 0.62) * 9) * clamp((orb[1] + big - skyline()) / big / 2)); gl.uniform2f(u.view, cv.width, cv.height); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); solids(u, ["solid", "quiet"], VP);
       u = P.edge.u; gl.useProgram(P.edge.p); lit(u); gl.cullFace(gl.FRONT); solids(u, ["edge"], VP); gl.disable(gl.CULL_FACE);
-      u = P.sky.u; gl.useProgram(P.sky.p); gl.bindVertexArray(none); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.uniform3fv(u.top, o.top); gl.uniform3fv(u.haze, o.haze); gl.uniform3fv(u.disc, o.disc); gl.uniform1f(u.aspect, aspect); gl.uniform1f(u.night, night); gl.uniform4f(u.orb, orb[0], orb[1], 0, 0); gl.uniform1f(u.big, tall ? 0.075 : 0.13); gl.uniform1f(u.dot1, 7 / H); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = P.line.u; gl.useProgram(P.line.p); lit(u); solids(u, ["line"], VP);
+      u = P.sky.u; gl.useProgram(P.sky.p); gl.bindVertexArray(none); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.uniform3fv(u.top, o.top); gl.uniform3fv(u.haze, o.haze); gl.uniform3fv(u.disc, o.disc); gl.uniform1f(u.aspect, aspect); gl.uniform1f(u.night, night); gl.uniform4f(u.orb, orb[0], orb[1], 0, 0); gl.uniform1f(u.big, big); gl.uniform1f(u.dot1, 7 / H); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = P.line.u; gl.useProgram(P.line.p); lit(u); gl.uniform1f(u.detailPx, detailPx); solids(u, ["line"], VP);
       u = P.print.u; gl.useProgram(P.print.p); gl.bindVertexArray(flat); lit(u); gl.uniform1i(u.A, 0); gl.uniformMatrix4fv(u.M, false, SELF); gl.uniform4f(u.R, 0, 0, 1, 1); gl.uniform1f(u.own, 0);
       gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, count.sign); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, count.sign, count.word - count.sign);
+      // Keep the illustrated guide in front of street poles and flower boxes during pans.
+      if (cat.x < PIER) gl.depthFunc(gl.ALWAYS);
       gl.uniformMatrix4fv(u.M, false, me); gl.uniform4f(u.R, ...R); gl.uniform1f(u.own, 0.35 + o.night[0] * 0.35); gl.drawArrays(gl.TRIANGLES, count.word, 6);
+      gl.depthFunc(gl.LEQUAL);
       if (o.night[0] > 0.15 && count.all > count.cat) { gl.depthMask(false); gl.uniformMatrix4fv(u.M, false, SELF); gl.uniform4f(u.R, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, count.cat, count.all - count.cat); gl.depthMask(true); }
     },
   };

@@ -1,5 +1,5 @@
 // Everything that is built onto a wall: openings, windows, shutters, balconies, doors, shop fronts, awnings and roofs. The wall is z = 0, x runs to the right, things stand out towards the viewer.
-import { C, GLASS, INK, LAMP, ROOM, arch, dice, mix, rect, round, soft, tone } from "./town-kit.js";
+import { C, GLASS, INK, LAMP, ROOM, arch, dice, mix, rect, round, tone } from "./town-kit.js";
 
 /** `print(name, [x, y, z], width, { own, wind })` puts a drawing from the sheet on a wall, `sign(text, ...)` a word that explains itself under the pointer. */
 export const mason = (t, print, sign) => {

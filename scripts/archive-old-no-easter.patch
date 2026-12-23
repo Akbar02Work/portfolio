@@ -1,0 +1,51 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 44adb8c..f29ab03 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -15,3 +15,2 @@ const ProjectDetail = lazy(() => import("./pages/ProjectDetail"));
+ const NotFound = lazy(() => import("./pages/NotFound"));
+-const Easter = lazy(() => import("./pages/Easter"));
+
+@@ -33,3 +32,2 @@ const App = () => {
+                 <Route path={ROUTES.PROJECT_DETAIL} element={<ProjectDetail />} />
+-                <Route path={ROUTES.EASTER} element={<Easter />} />
+                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+diff --git a/src/components/layout/Navbar.tsx b/src/components/layout/Navbar.tsx
+index e3b7e3b..565eefb 100644
+--- a/src/components/layout/Navbar.tsx
++++ b/src/components/layout/Navbar.tsx
+@@ -7,3 +7,2 @@ import { useActiveSection } from "@/hooks/useActiveSection";
+ import { useProjectsMenu } from "@/hooks/useProjectsMenu";
+-import { useEasterLogo } from "@/hooks/useEasterLogo";
+ import { ROUTES, PROJECT_DETAIL_PREFIX, buildProjectUrl } from "@/constants/routes";
+@@ -196,10 +195,2 @@ export const Navbar = ({ variant = "home" }: NavbarProps) => {
+
+-  const { handleLogoClick } = useEasterLogo({
+-    pathname: location.pathname,
+-    homePath: ROUTES.HOME,
+-    easterPath: ROUTES.EASTER,
+-    navigate,
+-  });
+-
+-
+   const scrollToSection = (sectionId: string) => {
+@@ -247,3 +238,2 @@ export const Navbar = ({ variant = "home" }: NavbarProps) => {
+             state={{ scrollTo: "home" }}
+-            onClick={handleLogoClick}
+             className="flex items-center space-x-3"
+@@ -378,6 +368,3 @@ export const Navbar = ({ variant = "home" }: NavbarProps) => {
+                     state={{ scrollTo: "home" }}
+-                    onClick={(e) => {
+-                      handleLogoClick(e);
+-                      setMobileMenuOpen(false);
+-                    }}
++                    onClick={() => setMobileMenuOpen(false)}
+                     className="flex items-center"
+diff --git a/src/constants/routes.ts b/src/constants/routes.ts
+index 8a74c63..b8201e2 100644
+--- a/src/constants/routes.ts
++++ b/src/constants/routes.ts
+@@ -3,3 +3,2 @@ export const ROUTES = {
+   PROJECT_DETAIL: "/projects/:slug",
+-  EASTER: "/easter",
+ } as const;

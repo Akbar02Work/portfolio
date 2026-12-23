@@ -67,6 +67,8 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
     "/projects/lumingo/android-01.svg",
     "/ru/projects/lumingo",
     "/projects/nonexistent-project-xyz",
+    "/old/easter",
+    "/old/projects",
     "/assets/missing.js",
     "/creative/js/missing.js",
     "/signal-lab/assets/missing.js",

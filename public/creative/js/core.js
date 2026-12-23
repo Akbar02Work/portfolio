@@ -60,15 +60,54 @@ const COVER = [["dark", "#dba63a"], ["light", "#c52c5e"], ["light", "#d2590c"]],
 const bar = () => {
   const s = under.find((x) => { const r = x.getBoundingClientRect(); return r.top <= 27 && r.bottom > 27; }) ?? under[0]; if (!s) return;
   const root = document.documentElement;
-  const split = s.dataset.page === "split", own = s.dataset.page !== undefined; // a scene that recolours itself: blur alone
+  root.toggleAttribute("data-top", scrollY < 6 || (s.matches(".story,.show.live") && s.getBoundingClientRect().bottom > innerHeight)); // the pinned story keeps the space under the bar empty and recolours itself
+  const split = s.dataset.page === "split";
   const [ink, bg] = s.dataset.bar === "cover" ? COVER[s.dataset.cover] : [s.dataset.bar, s.dataset.page ?? getComputedStyle(s).backgroundColor];
   const page = bg === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.body).backgroundColor : bg;
   if (bar.was === ink + page) return;
-  bar.was = ink + page; root.dataset.bar = ink; root.style.setProperty("--page", split ? "var(--d)" : page); root.style.setProperty("--tint", own ? "0%" : "50%");
+  bar.was = ink + page; root.dataset.bar = ink; root.style.setProperty("--page", split ? "var(--d)" : page);
 };
 addEventListener("scroll", bar, { passive: true }); addEventListener("resize", bar);
 for (const s of under) new MutationObserver(bar).observe(s, { attributeFilter: ["data-bar", "data-cover", "data-page"] });
 bar();
+// under the footer Safari's toolbar shows the page itself, so the page takes the footer's colour
+for (const f of $$(".ftr")) new IntersectionObserver(([e]) => { document.documentElement.toggleAttribute("data-end", e.isIntersecting); }).observe(f);
+
+/* Safari on an iPhone fills the strips under the clock and under its toolbar with the colour of whatever is fixed or pinned at that edge, keeps the first colour it met and
+   looks again only when the element is another one. So each edge has a thin line in the colour of the scene there, and a new line replaces it when that colour changes. */
+const edges = () => {
+  const home = document.documentElement, parts = $$("[data-bar]:not(html),.ftr"), seen = {}, lines = {}, again = {}; let timer = 0, rest = 0;
+  const colour = (s, top) => {
+    const own = getComputedStyle(s), of = (name) => own.getPropertyValue(name).trim();
+    if (s.matches(".hero")) return top ? COVER[s.dataset.cover][1] : of("--edge") || COVER[s.dataset.cover][1];
+    if (s.matches(".story")) return { cream: "#fef7f0", end: of("--d"), split: of("--d") }[s.dataset.under] ?? of("--c");
+    if (s.matches(".town")) return top ? s.dataset.page : of("--sea") || "#a9cbff";
+    if (s.matches(".show") && !top) return of("--low") || own.backgroundColor;
+    return own.backgroundColor;
+  };
+  const put = (side) => {
+    lines[side]?.remove();
+    const line = lines[side] = document.createElement("i"); line.className = "edge"; line.style[side] = 0; line.style.background = seen[side]; ($("dialog[open]") ?? document.body).append(line);
+  };
+  const paint = () => {
+    timer = 0;
+    const over = $("dialog[open]"); // the contacts lie over everything
+    for (const side of ["top", "bottom"]) {
+      const y = side === "top" ? 1 : innerHeight - 1, s = parts.find((x) => { const r = x.getBoundingClientRect(); return r.top <= y && r.bottom > y; });
+      const c = over ? getComputedStyle(over).backgroundColor : s ? colour(s, side === "top") : seen[side];
+      if (c === seen[side]) continue;
+      seen[side] = c; put(side); clearTimeout(again[side]); again[side] = setTimeout(put, 450, side); // in the middle of a scroll Safari may miss the first one
+    }
+  };
+  const soon = () => { timer ||= setTimeout(paint, 120); };
+  addEventListener("scroll", () => { soon(); clearTimeout(rest); rest = setTimeout(() => { put("top"); put("bottom"); }, 260); }, { passive: true }); addEventListener("resize", soon);
+  const watch = new MutationObserver(soon);
+  for (const s of parts) watch.observe(s, { attributeFilter: ["data-cover", "data-under", "data-page", "style", "class"] });
+  watch.observe(home, { attributeFilter: ["style"] });
+  watch.observe(document.body, { subtree: true, attributeFilter: ["open"] });
+  paint();
+};
+if (CSS.supports("-webkit-touch-callout", "none")) edges();
 
 const PHONE = ["+998", "90", "694", "67", "69"];
 const CONTACTS = [
@@ -233,4 +272,7 @@ export function travel(top, ms) {
     if (t < 1) requestAnimationFrame(step); else stop.abort();
   };
   requestAnimationFrame(step);
+  return stop.signal; // Settles on arrival or as soon as the user takes over.
 }
+/** The last button of every page: the longer the way back, the longer the ride. */
+export const toTop = () => travel(0, clamp(900 + (scrollY / innerHeight) * 170, 1000, 2600));

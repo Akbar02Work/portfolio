@@ -9,13 +9,31 @@ export const street = ({ t, M, print, sign, laundry, VAN, TABLE }) => {
 
   /* ---------- The ground ---------- */
   const EDGE = 47.6, X0 = -9, X1 = 61, GAP = [38.9, 40.3]; // the pavement ends at the café; the gap in the parapet leads down to the boats
+  const joint = tone(C.stone, 0.68), half = 0.24, zWall = 9.2 - half, corner = X1 - half;
+  const pillars = [X0 + half, -3, 3, 9, 15, 21, 27, 33, ...GAP, 45, 50.35, 56, corner];
   t.chunk("quay", () => {
-    box(X0, X1, -2.6, 0, -24, 9.2, C.sand); t.pen(0.8, () => { box(X0, EDGE, 0, 0.14, -0.2, 2.7, C.cream); box(X0, X1, 0, 0.14, 7, 9.18, C.cream); });
-    for (const [a, b] of [[X0, GAP[0]], [GAP[1], X1]]) t.pen(0.9, () => { box(a, b, 0.14, 0.6, 8.78, 9.12, C.white); box(a - 0.02, b + 0.02, 0.6, 0.72, 8.7, 9.2, C.stone); });
-    t.pen(0.9, () => { for (const [a, b] of [[6.95, 9.1], [-24, 1.75]]) { box(60.66, 61, 0, 0.6, a, b, C.white); box(60.58, 61.08, 0.6, 0.72, a - 0.02, b + 0.02, C.stone); } });
+    box(X0, X1, -2.6, 0, -24, 9.2, C.sand); t.pen(0.8, () => { box(X0, EDGE, 0, 0.14, -0.2, 2.7, C.cream); pull("y", rect(X0, X1, 7, 9.2), 0, 0.14, C.cream, { back: false }); });
+    // Each bay stops at the pillars. The coping sits inside their faces, including at the turn.
+    t.pen(0.9, () => {
+      for (let i = 1; i < pillars.length; i++) {
+        if (pillars[i] === GAP[1]) continue;
+        const a = pillars[i - 1] + half, b = pillars[i] - half;
+        box(a, b, 0.14, 0.6, zWall - 0.15, zWall + 0.15, C.white);
+        box(a, b, 0.6, 0.72, zWall - 0.2, zWall + 0.2, C.stone);
+        const blocks = Math.round((b - a) / 2);
+        t.fine(() => { for (let j = 1; j < blocks; j++) {
+          const x = mix(a, b, j / blocks);
+          stroke("z", [[x, 0.6], [x, 0.72]], zWall + 0.205, 0.14, { c: joint });
+        } });
+      }
+      for (const [a, b] of [[6.95, zWall - half], [-24, 1.75]]) {
+        box(corner - 0.15, corner + 0.15, 0, 0.6, a, b, C.white);
+        box(corner - 0.2, corner + 0.2, 0.6, 0.72, a, b, C.stone);
+      }
+    });
     slab(X0, EDGE, 2.4, 2.7, 0.143, C.stone); slab(X0, X1, 7, 7.28, 0.143, C.stone); slab(X0, EDGE, 2.7, 3.02, 0.004, tone(C.sand, 0.92)); slab(X0, X1, 6.72, 7, 0.004, tone(C.sand, 0.92));
   });
-  const joint = tone(C.stone, 0.68), seam = tone(C.cream, 0.8), wall = C.stone2;
+  const seam = tone(C.cream, 0.8), wall = C.stone2;
   for (let no = 0; no < 5; no++) t.chunk(`ground${no}`, () => {
     const x0 = X0 + no * 14, x1 = x0 + 14, r = dice(no * 7 + 3), cafe = no === 4, end = Math.min(x1, EDGE);
     // kerb stones and paving
@@ -27,13 +45,20 @@ export const street = ({ t, M, print, sign, laundry, VAN, TABLE }) => {
     // cobbles here and there
     if (!cafe) for (let i = 0; i < 9; i++) { const cx = mix(x0 + 0.6, x1 - 1.6, (i + r() * 0.8) / 9), cz = 3.3 + r() * 3, k = 3 + Math.floor(r() * 5); for (let j = 0; j < k; j++) { const a = cx + (j % 3) * 0.4 + (Math.floor(j / 3) % 2) * 0.2, b = cz + Math.floor(j / 3) * 0.25; flat(soft(a, a + 0.35, b, b + 0.2, 0.07, 2), 0.006, tone(C.sand, j % 2 ? 0.93 : 0.955)); } }
     // the quay wall: blocks, a wet strip and foam
-    for (const y of [-0.62, -1.18]) stroke("z", [[x0, y], [x1, y]], 9.206, 0.2, { c: tone(wall, 0.62) });
-    for (let i = 0; i < 3; i++) for (let x = x0 + (i % 2) * 0.9 + 0.2; x < x1; x += 1.8) { stroke("z", [[x, [0, -0.62, -1.18][i]], [x, [-0.62, -1.18, -1.7][i]]], 9.206, 0.2, { c: tone(wall, 0.62) }); if (r() < 0.24) t.quiet(() => face([[x, [0, -0.62, -1.18][i], 9.203], [x + 1.8, [0, -0.62, -1.18][i], 9.203], [x + 1.8, [-0.62, -1.18, -1.7][i], 9.203], [x, [-0.62, -1.18, -1.7][i], 9.203]], [0, 0, 1], tone(wall, 0.94))); }
+    for (const y of [0, -0.62, -1.18]) stroke("z", [[x0, y], [x1, y]], 9.206, 0.2, { c: tone(wall, 0.62) });
+    for (let i = 0; i < 3; i++) for (let x = x0 + (i % 2) * 0.9 + 0.2; x < x1; x += 1.8) { stroke("z", [[x, [0, -0.62, -1.18][i]], [x, [-0.62, -1.18, -1.7][i]]], 9.206, 0.2, { c: tone(wall, 0.62) }); const right = Math.min(x + 1.8, x1); if (r() < 0.24) t.quiet(() => face([[x, [0, -0.62, -1.18][i], 9.203], [right, [0, -0.62, -1.18][i], 9.203], [right, [-0.62, -1.18, -1.7][i], 9.203], [x, [-0.62, -1.18, -1.7][i], 9.203]], [0, 0, 1], tone(wall, 0.94))); }
     t.quiet(() => face([[x0, -1.7, 9.204], [x1, -1.7, 9.204], [x1, -1.4, 9.204], [x0, -1.4, 9.204]], [0, 0, 1], "#9fae83"));
     for (let x = x0; x < x1 - 0.01; x += 0.5) { const w = (u) => 9.48 + Math.sin(u * 2.1) * 0.1 + Math.sin(u * 0.7) * 0.08; flat([[x, 9.15], [x + 0.5, 9.15], [x + 0.5, w(x + 0.5)], [x, w(x)]], -1.688, C.white); }
     // pillars of the parapet
-    for (const x of [-8.72, -3, 3, 9, 15, 21, 27, 33, GAP[0], GAP[1], 45, 51, 56, 60.8]) if (x >= x0 && x < x1) t.pen(0.8, () => { const z = 8.95; box(x - 0.23, x + 0.23, 0.14, 0.96, z - 0.23, z + 0.23, C.white); box(x - 0.3, x + 0.3, 0.96, 1.06, z - 0.3, z + 0.3, C.stone); turned(x, z, [[0.1, 1.06], [0.07, 1.12]], C.stone, { n: 10 }); ball(x, 1.26, z, 0.16, C.stone, { n: 12, rows: 7 }); });
-    t.fine(() => { for (let x = x0 + 1; x < x1; x += 2) stroke("z", [[x, 0.6], [x, 0.72]], 9.205, 0.14, { c: joint }); });
+    for (const x of pillars) if (x >= x0 && x < x1) t.pen(0.8, () => {
+      const z = zWall;
+      pull("y", rect(x - half, x + half, z - half, z + half), 0.14, 0.96, C.white, { back: false });
+      // The adjacent stones hide the back-facing outline. Ink the join on the front as well.
+      t.trace("z", rect(x - half, x + half, 0.14, 0.96), z + half + 0.005, 0.85);
+      box(x - 0.31, x + 0.31, 0.96, 1.06, z - 0.31, z + 0.31, C.stone);
+      turned(x, z, [[0.11, 1.06], [0.06, 1.11], [0.06, 1.16]], C.stone, { n: 16 });
+      ball(x, 1.3, z, 0.16, C.stone, { n: 24, rows: 12 });
+    });
   });
   const drain = (x) => { slab(x - 0.42, x + 0.42, 2.76, 3, 0.008, INK); t.quiet(() => { for (let i = 0; i < 6; i++) slab(x - 0.36 + i * 0.13, x - 0.3 + i * 0.13, 2.79, 2.97, 0.012, C.steel); }); };
   const hatch = (x, z) => { flat(round(22, 0.46, 0.46, x, z), 0.008, C.steel); stroke("y", round(22, 0.46, 0.46, x, z), 0.012, 0.35, { loop: true }); stroke("y", round(18, 0.33, 0.33, x, z), 0.012, 0.2, { loop: true, c: "#8f9bb8" }); for (const [a, b] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]]) slab(x + a - 0.07, x + a + 0.07, z + b - 0.07, z + b + 0.07, 0.012, "#8f9bb8"); };
@@ -117,7 +142,8 @@ export const street = ({ t, M, print, sign, laundry, VAN, TABLE }) => {
     t.at([14.5, 0.14, 1.2], { ry: -0.3 }, () => { t.pen(0.6, () => { turned(0, 0, [[0.16, 0], [0.18, 0.34], [0.15, 0.34]], C.green, { n: 12 }); tube([[0.14, 0.1, 0], [0.36, 0.3, 0], [0.42, 0.36, 0]], 0.035, C.green, { n: 6 }); tube([[-0.16, 0.08, 0], [-0.32, 0.2, 0], [-0.16, 0.32, 0]], 0.022, C.green, { n: 6 }); }); });
   });
   t.chunk("cross", () => { // the pharmacy cross
-    t.at([41.72, 3.53, 0.16], {}, () => { const a = 0.13, b = 0.36, p = [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]]; plate(p, 0, 0.16, C.white, { weight: 0.8 }); t.bare(() => pull("z", p.map(([x, y]) => [x * 0.72, y * 0.84]), 0.16, 0.18, "#7be29a", { k: LAMP, back: false })); stroke("z", p.map(([x, y]) => [x * 0.72, y * 0.84]), 0.185, 0.2, { loop: true }); }); print("glow", [41.72, 3.53, 0.4], 1.7, { night: true });
+    const x = 41.38;
+    t.at([x, 3.53, 0.16], {}, () => { const a = 0.105, b = 0.27, p = [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]]; plate(p, 0, 0.16, C.white, { weight: 0.8 }); t.bare(() => pull("z", p.map(([x, y]) => [x * 0.72, y * 0.84]), 0.16, 0.18, "#7be29a", { k: LAMP, back: false })); stroke("z", p.map(([x, y]) => [x * 0.72, y * 0.84]), 0.185, 0.2, { loop: true }); }); print("glow", [x, 3.53, 0.4], 1.7, { night: true });
   });
   t.chunk("scope", () => t.at([-3.4, 0.14, 8.1], { ry: 0.5 }, () => { t.pen(0.7, () => { turned(0, 0, [[0.2, 0], [0.2, 0.08], [0.08, 0.14], [0.06, 1]], C.iron, { n: 10 }); puffy("x", soft(-0.13, 0.13, 1, 1.36, 0.1, 3), -0.2, 0.24, 0.05, C.sky); for (const z of [-0.075, 0.075]) t.at([0.24, 1.2, z], { rz: -PI / 2 }, () => turned(0, 0, [[0.055, 0], [0.07, 0.12], [0.05, 0.12]], INK, { n: 10 })); }); }));
 
@@ -126,7 +152,11 @@ export const street = ({ t, M, print, sign, laundry, VAN, TABLE }) => {
     const a = 16.4, b = 18.4; for (let i = 0; i < 5; i++) t.pen(0.7, () => box(a, b, 0, 0.14 + i * 0.17, -6, -0.5 - i * 0.95, i % 2 ? C.stone : C.cream));
     t.at([0, 0, -5.6], {}, () => { M.wall(a, b, 0.7, 5.4, [{ x0: a + 0.36, x1: b - 0.36, y0: 0.7, y1: 3.5, d: 0.6, rise: 0.6 }], C.stone); stroke("z", [[a, 3.98], [b, 3.98]], 0.01, 0.25, { c: joint }); const o = { x0: a + 0.36, x1: b - 0.36, y0: 0.82, y1: 3.5, d: 0, rise: 0.6 }; M.surround(o, C.cream, 0.16, false); M.lantern((a + b) / 2, 3.72, 0.02, 0.95); t.pen(0.7, () => { for (let i = 0; i < 5; i++) pull("z", round(6, 0.22, 0.13, a + 0.2 + i * 0.4, 5.4, 0, PI), -0.5, 0.16, i % 2 ? C.tile : C.tile3, { smooth: true }); }); });
     M.potted(a + 0.3, 0.31, -1.05, 0.9, "ball", 1); M.potted(b - 0.3, 0.48, -2, 0.8, "flowers", 2); M.potted(a + 0.28, 0.65, -2.95, 0.8, "blades", 4);
-    laundry(a, b, 6.1, -1.1, 14); laundry(a, b, 8.2, -2.4, 31);
+    // a line runs from window to window: a pulley under each sill, so that the clothes can be pulled in
+    for (const [z, seed] of [[-1.6, 14], [-4.1, 31]]) {
+      const y = 4.34; t.pen(0.5, () => { for (const [x, s] of [[a, 1], [b, -1]]) { box(Math.min(x, x + s * 0.04), Math.max(x, x + s * 0.04), y - 0.13, y + 0.13, z - 0.07, z + 0.07, C.iron); t.bare(() => tube([[x, y + 0.06, z], [x + s * 0.17, y + 0.06, z]], 0.022, INK, { n: 6 })); t.at([x + s * 0.2, y, z - 0.03], { rx: PI / 2 }, () => turned(0, 0, [[0.085, 0], [0.085, 0.06], [0, 0.06]], C.brass, { n: 12 })); } });
+      laundry(a + 0.2, b - 0.2, y + 0.07, z, seed);
+    }
     // a black cat that has seen everything
     t.at([17.6, 0.31, -1.02], { ry: 0.5, s: 0.9 }, () => { t.pen(0.6, () => { const c = "#3a3350"; ball(0, 0.24, 0, 0.2, c, { sy: 1.2, n: 12, rows: 8 }); ball(0, 0.56, 0.05, 0.15, c, { n: 12, rows: 8 }); for (const d of [-1, 1]) t.at([d * 0.085, 0.66, 0.04], { rz: -d * 0.25 }, () => pull("z", [[-0.05, 0], [0.05, 0], [0, 0.11]], -0.02, 0.02, c)); tube([[0.16, 0.08, -0.05], [0.34, 0.06, 0.02], [0.4, 0.14, 0.12], [0.32, 0.2, 0.18]], 0.035, c, { n: 7, caps: true }); ball(0, 0.16, 0.13, 0.1, C.white, { n: 8, rows: 6 }); }); t.bare(() => { for (const d of [-1, 1]) ball(d * 0.055, 0.58, 0.185, 0.026, C.yellow, { n: 7, rows: 5, k: LAMP }); }); });
   });

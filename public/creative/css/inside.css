@@ -14,4 +14,4 @@
 .tell button{display:block;width:100%;text-align:left;padding:clamp(5px,.85svh,9px) 0;opacity:.6;transition:opacity .3s,transform .6s cubic-bezier(.16,1,.3,1)}.tell button:hover{opacity:1}.tell [aria-expanded=true]{opacity:1;transform:translateX(.35em)}
 .tell li>div{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .6s cubic-bezier(.16,1,.3,1),opacity .35s,visibility .6s}.tell li.on>div{grid-template-rows:1fr;opacity:1;visibility:visible}
 .tell p{overflow:hidden;font-size:clamp(16px,1.25vw,19px);line-height:1.45;max-width:31em;padding-left:.7em;text-wrap:pretty}.tell p::after{content:"";display:block;height:10px}
-@media(max-width:1000px){.in>.w{grid-template-columns:1fr;gap:8px}.pile{--u:1.08px;order:0}.tell{min-height:330px}}
+@media(max-width:1000px){.in>.w{grid-template-columns:1fr;gap:0}.tell{display:contents}.in h2{order:-1}.pile{--u:1.08px;margin-block:clamp(104px,15svh,132px) clamp(16px,3svh,28px)}.tell ul{margin-top:0;min-height:260px}}

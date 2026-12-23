@@ -1,48 +1,70 @@
 // The Lumingo page is one day of learning: the scroll walks Lumi through a town, the visitor picks up four words, orders a coffee with them and sees how far the minutes of a day reach.
-import { $, $$, calm, clamp, ease, lerp, scrub, span } from "./core.js";
+import { $, $$, calm, clamp, lerp, scrub, span } from "./core.js";
 import { lang, tr } from "./lang.js";
 import { WORDS, lettering, meaning, orders, reply, target } from "./town-lesson.js";
 import { ISLAND, PIER, PLANKS, VAN, hour } from "./town-plan.js";
 
-const root = $(".town"), st = $(".st", root), cv = $("canvas", st), cues = $$(".cue", st), order = $(".order"), line = $(".line"), tray = $$(".tray li"), chips = $$(".chip"), tell = $(".tell"), shout = $(".shout"), gloss = $(".gloss"), range = $("#m");
+const root = $(".town"), st = $(".st", root), cv = $("canvas", st), cues = $$(".cue", st), order = $(".order"), line = $(".line"), chips = $$(".chip"), tell = $(".tell"), shout = $(".shout"), gloss = $(".gloss"), range = $("#m");
 const mild = (t) => t * t * (3 - 2 * t);
 
 /* ---------- The day in screens of scroll ---------- */
 const LENGTH = 9.2, HOLD = [[1.25, 2], [2.5, 3.2], [3.7, 4.35], [4.85, 5.5]], CAFE = [6.1, 7.3], SEA = [7.95, LENGTH];
 const between = (keys) => (s) => { let i = 0; while (i < keys.length - 2 && s >= keys[i + 1][0]) i++; const [a, ...A] = keys[i], [b, ...B] = keys[i + 1], t = mild(span(s, a, b)); return A.map((v, j) => lerp(v, B[j], t)); };
 // eye x y z, look at x y z, field of view, slide of the picture x y
-const HERO = [6, 15, 60, 23, 3, -4, 37, 0, 0.1], HEROT = [-13, 18, 52, 9, 3.4, -4, 50, 0, 0.26];
+const HERO = [6, 15, 60, 23, 3, -4, 37, 0, -0.08], HEROT = [-13, 18, 52, 9, 3.4, -4, 50, 0, 0.05];
 const shots = (wide) => {
+  const height = st.clientHeight, aspect = st.clientWidth / height;
+  const compact = wide && height <= 620;
+  const lift = clamp((740 - height) / 170);
+  const hero = [...(wide ? HERO : HEROT)];
+  hero[8] += wide ? 0.06 : 0.14 * lift;
   // Keep the whole word beside the desktop card or above the mobile card, including on tall phones.
   const near = ({ x, w }, side) => {
-    const aspect = innerWidth / innerHeight;
     const d = 2 + w / (aspect * (wide ? 0.27 : 0.78));
-    return wide ? [x + side * 4.5, 4.6, Math.max(17.5, d), x, 2.5, 1.8, 34, 0.38, -0.04]
-      : [x + side * 4, 5.4, Math.max(23.8, d), x, 2.6, 1.8, 50, 0, 0.3];
+    return wide ? [x + side * 4.5, 4.6, Math.max(17.5, d), x, 2.5, 1.8, 34, 0.38, compact ? 0.08 : -0.04]
+      : [x + side * 4, 5.4, Math.max(23.8, d), x, 2.6, 1.8, 50, 0, 0.3 + 0.18 * lift];
   };
-  const K = [[0, ...(wide ? HERO : HEROT)], [0.25, ...(wide ? HERO : HEROT)]];
+  const K = [[0, ...hero], [0.25, ...hero]];
   WORDS.forEach((w, i) => { const v = near(w, i % 2 ? 1 : -1); K.push([HOLD[i][0], ...v], [HOLD[i][1], ...v]); });
-  const cafe = wide ? [50, 4.2, 17.5, 52, 2.7, 1, 34, 0.26, 0.06] : [50, 4.8, 23, 52, 3, 1, 50, 0, 0.3], sea = wide ? [71, 10, 46, 85.5, 1.8, 2, 34, 0, -0.12] : [52, 11.5, 20.5, 80, 0, 4.2, 56, 0, -0.12];
+  // Reserve the bottom of the frame for the order. The cup and Lumi sit above both rows.
+  const cafe = wide
+    ? [50, 4.2, compact ? 21 : 18, 52, 2.7, 1, 34, 0.34, compact ? 0.29 : clamp(460 / height - 0.39, 0.1, 0.28)]
+    : [50, 4.8, 23, 52, 3, 1, 50, 0, 0.3 + 0.18 * lift];
+  // Include both ends of the bridge, even at the shortest and longest study times.
+  const sea = wide
+    ? [71, 10, Math.max(50, (compact ? 119 : 90) / aspect), 81, 1.8, 2, 34, compact ? 0.41 : 0.12, compact ? 0.06 : -0.04]
+    : [40, 10, 27, 76, 0, 4.2, Math.max(51, 26 / aspect), 0, -0.04 + 0.12 * lift];
   K.push([CAFE[0], ...cafe], [CAFE[1], ...cafe], [SEA[0], ...sea], [LENGTH, ...sea]);
   return between(K);
 };
-const daylight = between([[0, 0], [4, 0.4], [6.1, 0.56], [7.3, 0.66], [8, 0.74], [8.5, 0.8], [LENGTH - 0.02, 1], [LENGTH, 1]]);
+/* Time never stands still: the sun moves with every bit of the scroll, also where the camera rests. */
+const HOURS = [[0, 0], [4, 0.4], [6.1, 0.56], [7.3, 0.66], [8, 0.74], [8.5, 0.82], [LENGTH - 0.04, 1], [LENGTH, 1]];
+const daylight = (s) => { let i = 0; while (i < HOURS.length - 2 && s >= HOURS[i + 1][0]) i++; return lerp(HOURS[i][1], HOURS[i + 1][1], span(s, HOURS[i][0], HOURS[i + 1][0])); };
+
+/* In the evening the camera comes down to the bridge and goes along it with Lumi. */
+const along = (s, x) => {
+  const c = shot(s), k = mild(span(s, 8.05, LENGTH - 0.15)); if (!k) return c;
+  const aspect = st.clientWidth / st.clientHeight, [px, py] = c.slice(7);
+  const mid = lerp(x, st.clientHeight <= 620 ? 90 : 84, 0.6); // the island stays in the picture, also when the bridge is short
+  const to = wide ? [mid - 5, 7.5, Math.max(36, 64 / aspect), mid + 2, 1.8, 2, 34, px, py] : [x - 13, 6.6, 20, x + 5.5, 0.6, 3.4, c[6], px, py];
+  return c.map((v, i) => lerp(v, to[i], k));
+};
 
 /* Lumi: along the road, then up onto the letters of every word. */
 const top = (i) => WORDS[i].top - 0.12;
 let SPOTS = [];
-const settle = () => { SPOTS = [[0, 1.3, 0, 4.3], ...WORDS.map((w, i) => [i, w.x + [1.2, -2.6, 1.7, -1.9][i], top(i), 2.25]), [0, 49.6, 0.62, 4.85], [0, PIER - 1.4, 0, 4.4]]; };
+const settle = () => { SPOTS = [[0, 1.3, 0, 4.3], ...WORDS.map((w, i) => [i, w.x + [1.2, -2.6, 1.7, -1.9][i], top(i), 2.5]), [0, 49.6, 0.62, 4.85], [0, PIER - 1.4, 0, 4.4]]; };
 const LEGS = [[0.3, HOLD[0][0]], [HOLD[0][1], HOLD[1][0]], [HOLD[1][1], HOLD[2][0]], [HOLD[2][1], HOLD[3][0]], [HOLD[3][1], CAFE[0]], [CAFE[1], 7.75]];
 const walk = (s) => {
   let i = 0; while (i < LEGS.length - 1 && s >= LEGS[i + 1][0]) i++;
   const t = span(s, ...LEGS[i]), a = SPOTS[i], b = SPOTS[i + 1], down = span(t, 0, 0.2), go = span(t, 0.12, 0.86), up = span(t, 0.78, 1), x = lerp(a[1], b[1], mild(go));
   const arc = (k, from, to) => lerp(from, to, k) + Math.sin(k * Math.PI) * 1.5 * (Math.abs(from - to) > 0.2 ? 1 : 0), high = t < 0.5 ? arc(down, a[2], 0) : arc(up, 0, b[2]);
-  const stride = go > 0.1 && go < 0.95 ? Math.abs(Math.sin(x * 1.05)) : 0;
+  const run = mild(span(go, 0, 0.14)) * (1 - mild(span(go, 0.86, 1))), stride = run * Math.abs(Math.sin(x * 1.05));
   const roof = mild(span(x, VAN.x - 4.7, VAN.x - 3.2)) * (1 - mild(span(x, VAN.x + 2.6, VAN.x + 4))); // the post van is in the way: over its roof, not behind it
-  return { x, y: Math.max(high, roof * VAN.roof) + Math.sin(roof * Math.PI) * 0.7 + stride * (roof > 0.5 ? 0.2 : 0.42), z: lerp(t < 0.5 ? lerp(a[3], 4.3, down) : lerp(4.3, b[3], up), VAN.z, roof), hop: stride };
+  return { x, y: Math.max(high, roof * VAN.roof) + Math.sin(roof * Math.PI) * 0.7 + stride * lerp(0.42, 0.2, roof), z: lerp(t < 0.5 ? lerp(a[3], 4.3, down) : lerp(4.3, b[3], up), VAN.z, roof), hop: stride, run };
 };
 
-/* ---------- Words: a chip flies off the letters into the pocket ---------- */
+/* ---------- Words: keep the arrival animation inside the pocket ---------- */
 let world = null, wide = true, stage = -1, had = 0, done = false, cheer = 0, here = false, night = null;
 const chipOf = (id) => chips.find((c) => c.dataset.w === id);
 const collect = (n) => {
@@ -51,9 +73,9 @@ const collect = (n) => {
     const c = chipOf(w.id), on = i < n; if (c.classList.contains("got") === on) return;
     c.classList.toggle("got", on);
     if (!on && !done && c.parentNode === line) home(c);
-    if (on && !calm && world && n === had + 1) {
-      const r = c.getBoundingClientRect(), o = st.getBoundingClientRect(), [x, y] = world.project([w.x, w.mid, 1.4]), dx = x + o.left - r.left - r.width / 2, dy = y + o.top - r.top - r.height / 2;
-      c.animate([{ transform: `translate(${dx}px,${dy}px) scale(3.4) rotate(-8deg)`, opacity: 0 }, { transform: `translate(${dx * 0.8}px,${dy * 1.12}px) scale(2.6) rotate(6deg)`, opacity: 1, offset: 0.25 }, { transform: "none", opacity: 1 }], { duration: 900, easing: "cubic-bezier(.5,0,.15,1)" });
+    if (!on) for (const animation of c.getAnimations()) if (animation.id === "collect") animation.cancel();
+    if (on && !done && !calm && n === had + 1) {
+      c.animate({ transform: ["translateY(-5px) scale(.8)", "none"], opacity: [0, 1] }, { id: "collect", duration: 280, easing: "ease-out" });
     }
   });
   had = n;
@@ -69,67 +91,85 @@ for (const w of WORDS) {
 }
 $("b", gloss).lang = shout.lang = target;
 shout.dataset.text = reply;
-let voice = null, back = 0;
-const listen = () => { voice = speechSynthesis.getVoices().filter((v) => v.lang.split(/[-_]/)[0].toLowerCase() === target).sort((a, b) => b.localService - a.localService)[0] ?? null; for (const b of $$(".ear")) b.hidden = !voice; };
-if ("speechSynthesis" in window) { listen(); speechSynthesis.addEventListener?.("voiceschanged", listen); }
-const say = (text) => { if (!voice) return; const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.rate = 0.88; speechSynthesis.cancel(); speechSynthesis.speak(u); };
-$$(".ear").forEach((b, i) => { b.onclick = () => say(WORDS[i].label); });
+let back = 0;
 const check = () => {
   const said = $$(".chip", line).map((c) => c.dataset.w);
   if (said.length < 4) { tell.textContent = tr("Нажимайте на слова по порядку."); return; }
-  const phrase = orders[said.join(" ")];
-  if (phrase) {
+  if (orders[said.join(" ")]) {
     done = true; cheer = performance.now(); order.classList.add("done"); for (const c of chips) c.disabled = true;
-    tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); $("h2", tell.parentNode).textContent = tr("Заказ принят"); say(phrase); loop.kick(); return;
+    tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); $("h2", tell.parentNode).textContent = tr("Заказ принят"); loop.kick(); return;
   }
   tell.textContent = tr(said[0] !== "hola" ? "Почти. Начните с приветствия." : "Почти. После приветствия скажите «Can I get», а «please» оставьте напоследок.");
   back = setTimeout(() => { for (const c of $$(".chip", line)) home(c); }, 1700); // the words go home by themselves, the hint stays
   if (!calm) line.animate({ transform: ["none", "translateX(-9px)", "translateX(8px)", "translateX(-5px)", "none"] }, 380);
 };
-for (const c of chips) c.onclick = () => { clearTimeout(back); if (c.parentNode === line) home(c); else { carry(c, line); say(c.textContent); } check(); };
+for (const c of chips) c.onclick = () => { clearTimeout(back); if (c.parentNode === line) home(c); else carry(c, line); check(); };
 
-/* ---------- The bridge: six study days a week for nine months, one plank for every six hours ---------- */
+/* ---------- The bridge: a year of six study days a week, one plank for every six of the 180 hours to B1 ---------- */
+const NEED = 180;
 let laid = 0, minutes = +range.value;
 const planks = Array.from({ length: PLANKS }, () => ({ k: 0, v: 0 }));
 const count = () => {
   minutes = +range.value;
-  const h = Math.round((274 * (6 / 7) * minutes) / 60), r = h / 180, word = h % 10 === 1 && h % 100 !== 11 ? "час" : h % 10 > 1 && h % 10 < 5 && !(h % 100 > 11 && h % 100 < 15) ? "часа" : "часов";
-  laid = Math.min(PLANKS, Math.floor(h / 6)); $(".sum b").textContent = h; $(".sum span").textContent = lang === "en" ? "hours in 9 months" : `${word} за 9 месяцев`; $(".drag output").textContent = minutes;
-  range.style.setProperty("--v", (minutes - 10) / 50); $(".verdict").textContent = tr(r >= 1 ? "Хватит" : r >= 0.8 ? "Реально, при регулярности" : "Пока не хватает");
-  range.setAttribute("aria-valuetext", lang === "en" ? `${minutes} minutes a day, ${h} hours. ${$(".verdict").textContent}` : `${minutes} минут в день, ${h} ${word}. ${$(".verdict").textContent}`);
+  const h = Math.round((365 * (6 / 7) * minutes) / 60), short = NEED - h, word = h % 10 === 1 && h % 100 !== 11 ? "час" : h % 10 > 1 && h % 10 < 5 && !(h % 100 > 11 && h % 100 < 15) ? "часа" : "часов";
+  laid = Math.min(PLANKS, Math.floor(h / 6)); $(".sum b").textContent = h; $(".sum span").textContent = lang === "en" ? "hours in a year" : `${word} за год`; $(".drag output").textContent = minutes;
+  range.style.setProperty("--v", (minutes - 10) / 50); $(".verdict").textContent = short <= 0 ? tr("Хватит до B1") : lang === "en" ? `${short} h short of B1` : `До B1 ещё ${short} ч`;
+  range.setAttribute("aria-valuetext", lang === "en" ? `${minutes} minutes a day, ${h} hours in a year. ${$(".verdict").textContent}` : `${minutes} минут в день, ${h} ${word} за год. ${$(".verdict").textContent}`);
 };
 range.oninput = () => { count(); loop?.kick(); }; count();
 
 /* ---------- Without a graphics card the same walk is a row of pictures, taken in the same town: [picture, hour, what a narrow screen shows of it] ---------- */
-const STILLS = [["start", 0, 12], ["hola", 0.12, 89], ["quisiera", 0.27, 89], ["cafe", 0.36, 89], ["favor", 0.47, 89], ["luz", 0.6, 75], ["sea", 0.77, 72], ["served", 0.6, 75], ["island", 1, 72]];
-let plain = false, still = -1;
+const STILLS = [["start", 0, 12], ["hola", 0.12, 89], ["quisiera", 0.27, 98], ["cafe", 0.36, 89], ["favor", 0.47, 89], ["luz", 0.6, 75], ["sea", 0.77, 72], ["served", 0.6, 75], ["island", 1, 72]];
+let plain = false, preview = false, still = -1;
 const paint = (n) => {
   if (n === still) return; still = n; const [name, , focus] = STILLS[n], m = new Image();
   const folder = name === "sea" || name === "island" ? "" : `${target}/`;
-  m.className = "still"; m.alt = ""; m.src = `img/town/${folder}${name}.webp`; m.style.objectPosition = `${focus}% 50%`;
+  m.className = "still"; m.alt = ""; m.src = `img/town/${folder}${name}.webp`; m.style.setProperty("--focus", `${focus}%`);
+  m.dataset.scene = name;
   m.decode().then(() => {
-    if (still !== n) return; const rest = $$(".still", st), alone = () => { if (still === n) for (const o of rest) o.remove(); };
-    $(".intro").before(m); if (calm) alone(); else m.animate({ opacity: [0, 1] }, 400).finished.then(alone, alone);
+    if (still !== n || world) return; const rest = $$(".still", st), alone = () => { if (still === n) for (const o of rest) o.remove(); };
+    cv.before(m); if (calm || preview) alone(); else m.animate({ opacity: [0, 1] }, 400).finished.then(alone, alone);
   }, () => {});
 };
 
 /* ---------- One frame ---------- */
-let shot = shots(true), loop = null, last = 0, sea = PIER - 1.4, lean = [0, 0], aim = [0, 0], cup = 0, seen = -1, busy = false;
-const show = (n) => { if (n === stage) return; stage = n; cues.forEach((c, i) => { const on = i === n || (n === 6 && i === 7); c.classList.toggle("on", on); c.inert = !on; }); };
+const contacts = $("dialog.ct");
+let shot, loop = null, last = 0, sea = PIER - 1.4, lean = [0, 0], aim = [0, 0], cup = 0, seen = -1, busy = false;
+const show = (n) => {
+  if (n === stage) return;
+  stage = n;
+  cues.forEach((c, i) => {
+    const on = i === n;
+    c.classList.toggle("on", on);
+    c.inert = !on;
+  });
+};
 const draw = (p, now) => {
-  const calls = p !== seen || busy, going = calls && now - last < 60; // the sea alone is content with 30 frames a second, a scroll or a jump gets them all
-  if (world && !calm && !calls && now - last < 30) return here;
+  if (contacts.open || document.hidden) return false;
+  const progressChanged = p !== seen;
+  const calls = progressChanged || busy, going = calls && now - last < 300;
+  if (world && !world.lazy && !calm && !calls && now - last < 30) return here;
   const s = p * LENGTH, dt = clamp((now - last) / 1000, 0, 0.05), time = now / 1000; last = now; seen = p;
   const at = HOLD.findIndex(([a, b]) => s > a - 0.2 && s < b + 0.12), atCafe = s > CAFE[0] - 0.2 && s < CAFE[1] + 0.05, atSea = s > SEA[0] - 0.35;
-  show(s < 0.45 ? 0 : at >= 0 ? at + 1 : atCafe ? 5 : atSea ? 6 : -1);
-  collect(HOLD.filter(([a]) => s > a + 0.3).length);
-  order.classList.toggle("on", s > HOLD[0][0] - 0.3 && s < CAFE[1] + 0.05); order.classList.toggle("open", atCafe);
-  for (const c of chips) { const off = !atCafe || done; if (c.disabled !== off) c.disabled = off; }
-  if (!atCafe) shout.classList.remove("on");
-  if (plain && stage >= 0) paint(stage === 5 && done ? 7 : stage === 6 && laid === PLANKS ? 8 : stage);
-  const day = plain ? STILLS[Math.max(0, still)][1] : daylight(s)[0], o = hour(day), dark = o.night[0] > 0.4, page = `rgb(${o.top.map((v) => Math.round(v * 32) * 8).join(" ")})`;
-  if (page !== night) { night = page; root.dataset.page = page; root.dataset.bar = dark ? "light" : "dark"; st.classList.toggle("dark", dark); }
-  if (!world) return false;
+  if (progressChanged) {
+    show(s < 0.45 ? 0 : at >= 0 ? at + 1 : atCafe ? 5 : atSea ? 6 : -1);
+    collect(HOLD.filter(([a]) => s > a + 0.3).length);
+    order.classList.toggle("on", s > HOLD[0][0] - 0.3 && s < CAFE[1] + 0.05);
+    order.classList.toggle("open", atCafe);
+    for (const c of chips) if (c.disabled !== (!atCafe || done)) c.disabled = !atCafe || done;
+    shout.classList.toggle("on", atCafe && done);
+  }
+  if ((plain || preview) && stage >= 0) {
+    const scene = stage === 5 && done ? 7 : stage === 6 && laid === PLANKS ? 8 : stage;
+    paint(scene);
+  }
+  const day = plain ? STILLS[Math.max(0, still)][1] : daylight(s);
+  const lighting = hour(day), dark = lighting.night[0] > 0.4;
+  const page = `rgb(${lighting.top.map((v) => Math.round(v * 32) * 8).join(" ")})`;
+  const water = `rgb(${lighting.sea.map((v, i) => Math.min(255, Math.round(v * lighting.light[i] * 255))).join(" ")})`; // Safari's bars are see-through: behind the upper one is the sky, behind the lower one the water
+  const mid = `${Math.round(scrollY / innerHeight * 4) / 4 * innerHeight + innerHeight / 2 | 0}px`; if (root.style.getPropertyValue("--mid") !== mid) root.style.setProperty("--mid", mid);
+  if (page !== night || root.style.getPropertyValue("--sea") !== water || dark !== st.classList.contains("dark")) { night = page; root.dataset.page = page; root.style.setProperty("--sea", water); root.dataset.bar = dark ? "light" : "dark"; st.classList.toggle("dark", dark); }
+  if (!world || !here) return false;
 
   // planks fall one after another, each with a small bounce
   const open = s > 7.45; let ready = 0;
@@ -138,39 +178,102 @@ const draw = (p, now) => {
     if (calm) { q.k = open && i < laid ? 1 : 0; q.v = 0; } else for (let j = 0; j < 3; j++) { q.v += ((goal - q.k) * 420 - q.v * 26) * (dt / 3); q.k += q.v * (dt / 3); }
     if (q.k > 0.8) ready = i + 1;
   });
-  const across = ready === PLANKS, goal = ready ? (across ? ISLAND - 3.4 : PIER + ready - 1) : PIER - 1.4, gap = goal - sea, stride = clamp(gap * 2.2, -13, 13) * dt; sea = calm ? goal : sea + (Math.abs(stride) > Math.abs(gap) ? gap : stride);
-  const onSea = span(s, 7.6, 7.9), w = walk(s), moving = onSea > 0.5 && Math.abs(gap) > 0.12, joy = done ? span(now - cheer, 0, 900) : 0;
+  const across = ready === PLANKS, goal = ready ? (across ? ISLAND - 3.4 : PIER + ready - 1) : PIER - 1.4, gap = goal - sea, stride = clamp(gap * 2.2, -13, 13) * dt; sea = calm || Math.abs(gap) < 0.02 ? goal : sea + (Math.abs(stride) > Math.abs(gap) ? gap : stride);
+  // Finish the street before crossing. On the way back the same curve leads to the pier.
+  const onSea = mild(span(s, LEGS.at(-1)[1], 8.55)), w = walk(s), moving = onSea > 0 && Math.abs(gap) > 0.02, joy = done ? (calm ? 1 : span(now - cheer, 0, 900)) : 0;
   cup = done ? (calm ? 1 : Math.min(1, joy * 1.6)) : 0;
-  const x = lerp(w.x, sea, onSea), jump = moving ? Math.abs(Math.sin(sea * 1.3)) : w.hop, y = lerp(w.y, 0, onSea) + (moving ? jump * 0.5 : 0) + (atCafe && joy > 0 && joy < 1 ? Math.abs(Math.sin(joy * Math.PI * 2)) * 1.1 : 0);
+  const x = lerp(w.x, sea, onSea), run = w.run + onSea * Math.max(1 - onSea, mild(span(Math.abs(gap), 0, 1)));
+  const jump = w.hop + (run - w.run) * Math.abs(Math.sin(x * 1.3));
+  const y = w.y + (jump - w.hop) * 0.5 + (atCafe && joy > 0 && joy < 1 ? Math.abs(Math.sin(joy * Math.PI * 2)) * 1.1 : 0);
   const h = laid / PLANKS, pose = onSea > 0.5 ? (across ? "cool" : moving ? "main" : h < 0.8 ? "support" : "main") : atCafe ? (done ? "cool" : "main") : at >= 0 && s > HOLD[at][0] + 0.25 ? "wink" : "main";
-  const breath = calm ? 1 : 1 + Math.sin(time * 2.6) * 0.018 - (1 - jump) * (moving || w.hop ? 0.09 : 0);
-  lean = lean.map((v, i) => v + (aim[i] - v) * (1 - Math.exp(-dt * 5)));
+  const breath = calm ? 1 : 1 + Math.sin(time * 2.6) * 0.018 - (run - jump) * 0.09;
+  const follow = 1 - Math.exp(-dt * 5);
+  lean = calm ? [0, 0] : lean.map((v, i) => Math.abs(aim[i] - v) < 0.004 ? aim[i] : lerp(v, aim[i], follow));
   busy = !calm && (moving || (joy > 0 && joy < 1) || lean.some((v, i) => Math.abs(aim[i] - v) > 0.004) || planks.some((q) => Math.abs(q.v) > 0.02));
-  const c = shot(s), away = Math.hypot(c[0] - c[3], c[2] - c[5]) * 0.035;
-  world.draw({ cam: { eye: [c[0] + lean[0] * away, c[1] - lean[1] * away * 0.5, c[2]], at: c.slice(3, 6), fov: c[6], shift: c.slice(7) }, day, time: calm ? 0 : time, going, planks: planks.map((q) => q.k), cup, cat: { x, y, z: lerp(w.z, 4.4, onSea), size: wide ? 2.1 : 2.3, squash: breath, tilt: jump ? Math.sin(x * 1.05) * 0.1 : 0, pose } });
-  if (shout.classList.contains("on")) { const [a, b] = world.project([53, 2.9, 0.4]); shout.style.transform = `translate(${Math.min(a, st.clientWidth - (wide ? 320 : 236))}px,${b}px)`; }
-  return here && !calm && (busy || !world.lazy); // the sea and the steam never stop while they can be seen
+  const c = along(s, x), away = Math.hypot(c[0] - c[3], c[2] - c[5]) * 0.035;
+  world.draw({ cam: { eye: [c[0] + lean[0] * away, c[1] - lean[1] * away * 0.5, c[2]], at: c.slice(3, 6), fov: c[6], shift: c.slice(7) }, day, lighting, time: calm ? 0 : time, going, rest: calm || (world.lazy && !calls && !busy), planks: planks.map((q) => q.k), cup, cat: { x, y, z: lerp(w.z, 4.4, onSea), size: wide ? 2.1 : 2.3, squash: breath, tilt: run * Math.sin(x * 1.05) * 0.1, pose } });
+  if (shout.classList.contains("on")) {
+    // Anchor the reply below the café sign, leaving room for the translated text.
+    const [a, b] = world.project([53, 3.68, 0.32]);
+    shout.style.transform = `translate(${Math.min(a, st.clientWidth - shout.offsetWidth - 16)}px,${Math.max(76, b + 8)}px)`;
+  }
+  return here && !calm && (busy || !world.lazy || (calls && world.reduced)); // the sea and the steam never stop while they can be seen
 };
-const measure = () => { wide = innerWidth > 1000; shot = shots(wide); world?.size(); };
+const measure = () => {
+  wide = innerWidth > 1000 || getComputedStyle(st).getPropertyValue("--side").trim() === "1";
+  shot = shots(wide);
+  world?.size();
+  seen = -1;
+};
 loop = scrub(root, draw, { measure });
-new IntersectionObserver(([e]) => { here = e.isIntersecting; if (here) loop.kick(); }).observe(root);
-const flat = () => { world = null; plain = true; root.classList.remove("ready"); root.classList.add("plain"); loop.redraw(); };
-import("./town.js").then((m) => m.town(cv)).then((t) => { if (!t) return flat(); world = t; settle(); root.classList.add("ready"); loop.redraw(); loop.kick(); }).catch((e) => { console.warn(e); flat(); });
+const resume = () => {
+  if (here && !document.hidden && !contacts.open) { seen = -1; loop.kick(); }
+};
+new IntersectionObserver(([e]) => { here = e.isIntersecting; resume(); }).observe(st);
+contacts.addEventListener("close", resume);
+document.addEventListener("visibilitychange", resume);
+// Use the existing stills if starting WebGL takes longer than the first paint.
+const loading = setTimeout(() => {
+  if (here && !world && !plain) { preview = true; loop.kick(); }
+}, 350);
+const flat = () => {
+  clearTimeout(loading);
+  world = null; plain = true; preview = false;
+  root.classList.remove("ready");
+  root.classList.add("plain");
+  loop.redraw();
+};
+import("./town.js").then((m) => m.town(cv)).then((t) => {
+  clearTimeout(loading);
+  if (!t || plain) return flat();
+  world = t;
+  settle();
+  root.classList.add("ready");
+  loop.redraw();
+  if (preview) {
+    preview = false;
+    still = -1;
+    const pictures = $$(".still", st);
+    Promise.allSettled(cv.getAnimations().map((a) => a.finished)).then(() => {
+      for (const picture of pictures) picture.remove();
+    });
+  }
+}).catch((e) => { console.warn(e); flat(); });
 cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); flat(); });
 
 /* Every sign of the street explains itself. */
-const point = (e) => {
-  const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = world?.sign(x, y);
-  if (e.pointerType === "mouse") aim = [x / r.width - 0.5, y / r.height - 0.5];
-  gloss.classList.toggle("on", Boolean(s)); cv.style.cursor = s ? "help" : ""; if (!s) return;
-  $("b", gloss).textContent = lettering(s.text); $("span", gloss).textContent = s.text === "B1" ? tr("Можно жить и работать") : meaning(s.text); const [a, b] = world.tip(s); gloss.style.transform = `translate(${clamp(a, 110, r.width - 110)}px,${b}px)`;
+let lastSign = null;
+const hideGloss = () => {
+  lastSign = null;
+  gloss.classList.remove("on");
+  cv.style.cursor = "";
 };
-cv.addEventListener("pointermove", point); cv.addEventListener("pointerdown", (e) => { point(e); const s = $("b", gloss).textContent; if (gloss.classList.contains("on") && s !== "B1") say(s.toLowerCase()); });
-cv.addEventListener("pointerleave", () => gloss.classList.remove("on")); addEventListener("scroll", () => gloss.classList.remove("on"), { passive: true });
-
-/* ---------- The product itself: five steps, one screen ---------- */
-{
-  const B = $$(".demo button"), S = $$(".screen img");
-  const pick = (n) => { B.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n))); S.forEach((m, i) => m.classList.toggle("on", i === n)); };
-  B.forEach((b, i) => { b.onclick = () => pick(i); b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") pick(i); }); });
-}
+const point = (e) => {
+  if (!world) return;
+  const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = world?.sign(x, y);
+  if (!calm && e.pointerType === "mouse") {
+    aim = [x / r.width - 0.5, y / r.height - 0.5];
+    if (world?.lazy) loop.kick();
+  }
+  if ((s ?? null) === lastSign) return;
+  if (!s) return hideGloss();
+  lastSign = s;
+  $("b", gloss).textContent = lettering(s.text);
+  const label = $("span", gloss);
+  label.textContent = s.text === "B1" ? tr("Можно жить и работать") : meaning(s.text);
+  const [a, b] = world.tip(s);
+  const margin = label.offsetWidth / 2 + 8;
+  const tipX = clamp(a, margin, r.width - margin);
+  const tipY = Math.max(60 + label.offsetHeight, b);
+  gloss.style.transform = `translate(${tipX}px,${tipY}px)`;
+  gloss.classList.add("on");
+  cv.style.cursor = "help";
+};
+cv.addEventListener("pointermove", point); cv.addEventListener("pointerdown", point);
+cv.addEventListener("pointerleave", () => {
+  hideGloss();
+  aim = [0, 0];
+  if (world?.lazy) loop.kick();
+});
+addEventListener("scroll", hideGloss, { passive: true });
+addEventListener("resize", hideGloss);

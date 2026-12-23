@@ -36,7 +36,7 @@ export const build = () => {
     { sign: "HOTEL", x: -5.6, w: 5.6, up: 1, c: C.yellow, top: "bell", trim: C.white, shut: C.orange, drape: C.cream, box: C.white, side: [[-1, [[1.5, 1.25], [4.2, 1.25], [1.5, 4.7], [4.2, 4.7]]]] },
     { sign: "PANADERÍA", x: 0, w: 6.2, up: 2, c: C.salmon, top: "tile", trim: C.white, shut: C.cream, drape: C.yellow, down: 6.08, side: [[-1, [[3, 7.75], [3, 10.2, "eye"]]]], shop: { wood: "#9c4522", board: INK, awn: [C.orange, C.cream], back: "bakery", room: "#ffd59c", goods: goods.bread, side: -1 } },
     { x: 6.2, w: 5.2, up: 3, c: C.white, top: "flat", trim: C.salmon, shut: C.blue, drape: C.pink, bal: { 1: "wide", 2: "own" }, quoins: "#fbd5c8", side: [[1, [[1.7, 8.1], [4.1, 8.1], [1.7, 10.4], [4.1, 10.4]]], [-1, [[1.7, 10.4], [4.1, 10.4]]]] },
-    { sign: "FLORES", x: 11.4, w: 5, up: 1, c: C.pink, top: "wave", trim: C.white, shut: C.white, drape: C.yellow, shop: { wood: C.green, board: INK, awn: [C.white, C.green], back: "florist", room: "#d8f0d4", goods: goods.flowers, side: 1 } },
+    { sign: "FLORES", x: 11.4, w: 5, up: 1, c: C.pink, top: "wave", trim: C.white, shut: C.white, drape: C.yellow, side: [[1, [[1.6, 4.7], [4.1, 4.7]]]], shop: { wood: C.green, board: INK, awn: [C.white, C.green], back: "florist", room: "#d8f0d4", goods: goods.flowers, side: 1 } },
     { sign: "LIBRERÍA", x: 18.4, w: 7, up: 2, c: C.orange, top: "tile", trim: C.cream, shut: C.cream, drape: C.blue, rise: 0.32, down: 25.28, side: [[-1, [[1.6, 4.7], [4.1, 4.7], [1.6, 7.45], [4.1, 7.45], [3, 10.2, "eye"]]]], shop: { wood: C.navy, board: C.cream, ink: INK, awn: [C.navy, C.cream], back: "books", room: "#8a5a33", goods: goods.books, side: -1 } },
     { sign: "CORREOS", x: 25.4, w: 5, up: 3, c: C.cream, top: "flat", trim: C.orange, shut: C.orange, drape: C.yellow, bal: { 2: "wide" }, side: [[1, [[1.7, 8.2], [4.1, 8.2], [1.7, 10.4], [4.1, 10.4]]]], shop: { wood: "#e0a92c", board: C.yellow, ink: INK, lamps: 3, back: "post", room: "#fbe3b4", goods: goods.parcels, side: 1 } },
     { sign: "HELADOS", x: 30.4, w: 5.6, up: 1, c: C.blue, top: "scoops", trim: C.white, shut: C.white, drape: C.pink, shop: { wood: "#e77fbf", board: C.orange, awn: [C.pink, C.white], back: "gelato", room: "#ffe6f4", goods: goods.ice, side: -1 } },
@@ -48,7 +48,7 @@ export const build = () => {
   const TOPS = {
     bell: (w) => mirror([[w / 2, 0], [w / 2, 0.42], [w / 2 - 0.35, 0.42], [w / 2 - 0.62, 0.56], [w / 2 - 0.95, 0.84], [w / 2 - 1.15, 1.2], [w / 2 - 1.2, 1.55], [1.22, 1.55], ...round(6, 1.22, 1.05, 0, 1.55, 0.14, Math.PI / 2)]),
     wave: (w) => mirror(Array.from({ length: 13 }, (_, i) => { const x = (w / 2) * (1 - i / 12), k = Math.cos((x / w) * Math.PI); return [x, i ? 0.42 + 1.75 * k * k + 0.1 * Math.cos(x * 5.2) : 0]; })),
-    scoops: (w) => mirror([[w / 2, 0], ...round(6, w * 0.19, 0.98, w * 0.31, 0.3, 0, Math.PI * 0.66), ...round(6, w * 0.25, 1.32, 0, 1.06, 0.12, Math.PI / 2)]),
+    scoops: (w) => mirror([[w / 2, 0], ...round(10, w * 0.19, 0.98, w * 0.31, 0.3, 0, Math.PI * 0.56), ...round(10, w * 0.25, 1.32, 0, 1.06, 0.16, Math.PI / 2)]),
   };
   /** A band of stone along the top of a gable. */
   const coping = (p, th, z0, z1, c) => { const N = p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [y / l, -x / l]; }); for (let i = 0; i + 1 < p.length; i++) { const e = [p[i], p[i + 1], [p[i + 1][0] + N[i + 1][0] * th, p[i + 1][1] + N[i + 1][1] * th], [p[i][0] + N[i][0] * th, p[i][1] + N[i][1] * th]]; pull("z", e, z0, z1, c); } };
@@ -105,7 +105,21 @@ export const build = () => {
   /** A window with its own little roof on the slope. */
   const dormer = (x, h, c) => { const z = -0.9, y = h + 0.42; t.pen(0.8, () => { pull("z", [[x - 0.62, y], [x + 0.62, y], [x + 0.62, y + 1.05], [x, y + 1.6], [x - 0.62, y + 1.05]], z - 1.6, z, c); for (const d of [-1, 1]) pull("z", [[x, y + 1.62], [x + d * 0.84, y + 0.88], [x + d * 0.84, y + 1.0], [x, y + 1.76]], z - 1.7, z + 0.16, C.tile); }); t.at([x, y, z], {}, () => { const o = { x0: -0.36, x1: 0.36, y0: 0.2, y1: 1.02, d: 0 }; M.surround(o, C.white, 0.09); t.bare(() => { pull("z", rect(-0.36, 0.36, 0.2, 1.02), 0, 0.02, C.glass, { k: GLASS, back: false }); box(-0.025, 0.025, 0.2, 1.02, 0, 0.05, C.white, { back: false }); box(-0.36, 0.36, 0.58, 0.63, 0, 0.05, C.white, { back: false }); }); }); };
   /** The giant ice cream between the windows. */
-  const cone = (x, y) => t.at([x, y, 0.1], { rx: 0.06 }, () => { t.pen(0.8, () => { turned(0, 0.12, [[0, 0], [0.4, 1.05], [0.42, 1.05]], C.bread, { n: 18, sz: 0.6 }); turned(0, 0.12, [[0.44, 0.98], [0.47, 1.12], [0.4, 1.16]], C.crust, { n: 18, sz: 0.6 }); ball(0, 1.32, 0.12, 0.42, C.pink, { n: 18, rows: 10, sz: 0.65 }); ball(-0.16, 1.72, 0.1, 0.32, C.cream, { n: 16, rows: 9, sz: 0.7 }); ball(0.2, 1.78, 0.14, 0.27, C.leaf3, { n: 16, rows: 9, sz: 0.7 }); ball(0.02, 2.12, 0.14, 0.09, C.red, { n: 10, rows: 6 }); }); t.fine(() => { for (let i = -3; i < 4; i++) for (const d of [-1, 1]) { const a = i * 0.13; stroke("z", [[a, 0.5 + Math.abs(a)], [a + d * 0.2, 0.98]], 0.36, 0.12, { c: C.crust }); } }); });
+  const cone = (x, y) => t.at([x, y, 0.1], { rx: 0.06 }, () => { t.pen(0.8, () => { turned(0, 0.12, [[0, 0], [0.4, 1.05], [0.42, 1.05]], C.bread, { n: 18, sz: 0.6 }); turned(0, 0.12, [[0.44, 0.98], [0.47, 1.12], [0.4, 1.16]], C.crust, { n: 18, sz: 0.6 }); ball(0, 1.32, 0.12, 0.42, C.pink, { n: 18, rows: 10, sz: 0.65 }); ball(-0.16, 1.72, 0.1, 0.32, C.cream, { n: 16, rows: 9, sz: 0.7 }); ball(0.2, 1.78, 0.14, 0.27, C.leaf3, { n: 16, rows: 9, sz: 0.7 }); ball(0.02, 2.12, 0.14, 0.09, C.red, { n: 10, rows: 6 }); });
+    // Follow the curved wafer so the crosshatch never floats outside the cone.
+    t.fine(() => t.quiet(() => {
+      for (let i = -2; i <= 2; i++) for (const d of [-1, 1]) {
+        const points = [];
+        for (let j = 0; j <= 12; j++) {
+          const y = 0.24 + j * 0.06, a = i * 0.6 + d * (y - 0.6) * 3;
+          if (Math.abs(a) > 1.5) continue;
+          const r = y * 0.4 / 1.05 + 0.006;
+          points.push([r * Math.sin(a), y, 0.12 + r * 0.6 * Math.cos(a)]);
+        }
+        tube(points, 0.006, C.crust, { n: 4 });
+      }
+    }));
+  });
 
   /* ---------- Ground floors that are not shops ---------- */
   const FRONT = {

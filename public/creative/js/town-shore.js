@@ -89,10 +89,11 @@ export const shore = ({ t, M, print, sign, laundry, CLOCK }) => {
   t.chunk("wakes", () => { for (const [x, z, a, b, s] of [[71, -13, 2.5, 0.95, 1], [88, -19, 2.5, 0.95, 2], [108, -24, 2.5, 0.95, 3], [29.8, 11.9, 1.6, 0.72, 4], [34.6, 12.3, 1.6, 0.72, 5], [45.2, 13.4, 2.4, 1, 6]]) foam(x, z, a, b, 0.2, s); });
 
   /* ---------- Gulls and clouds ---------- */
-  t.chunk("@gull", () => { // it hangs in the wind, facing us
-    t.pen(0.75, () => { t.at([0, 0, 0], { rx: PI / 2 - 0.25 }, () => turned(0, 0, [[0, -0.42], [0.1, -0.26], [0.15, 0], [0.11, 0.24], [0, 0.36]], C.white, { n: 10, smooth: true })); ball(0, 0.13, 0.33, 0.1, C.white, { n: 10, rows: 7 }); for (const s of [-1, 1]) for (const [a, b, c] of [[0, 5, C.white], [4, 7, INK]]) { const W = [[0.04, 0.05, 0.17], [0.26, 0.2, 0.19], [0.5, 0.29, 0.18], [0.76, 0.27, 0.15], [1.0, 0.18, 0.12], [1.2, 0.07, 0.08], [1.36, -0.03, 0.03]].slice(a, b); skin(W.map(([x, y, w]) => [[s * x, y, w], [s * x, y + 0.03, 0], [s * x, y - 0.03, -w * 1.3], [s * x, y - 0.025, 0]]), c, { smooth: false, caps: true }); } });
+  t.chunk("@gull", () => { // the body looks along z; the wings are parts of their own and turn about it
+    t.pen(0.75, () => { t.at([0, 0, 0], { rx: PI / 2 - 0.25 }, () => turned(0, 0, [[0, -0.42], [0.1, -0.26], [0.15, 0], [0.11, 0.24], [0, 0.36]], C.white, { n: 10, smooth: true })); ball(0, 0.13, 0.33, 0.1, C.white, { n: 10, rows: 7 }); });
     t.bare(() => { t.at([0, 0.11, 0.42], { rx: PI / 2 }, () => turned(0, 0, [[0.035, 0], [0, 0.13]], C.orange, { n: 6 })); for (const s of [-1, 1]) ball(s * 0.06, 0.16, 0.405, 0.018, INK, { n: 5, rows: 4 }); });
   });
+  for (const [name, s] of [["@wingr", 1], ["@wingl", -1]]) t.chunk(name, () => t.pen(0.75, () => { for (const [a, b, c] of [[0, 5, C.white], [4, 7, INK]]) { const W = [[0.04, 0.05, 0.17], [0.26, 0.2, 0.19], [0.5, 0.29, 0.18], [0.76, 0.27, 0.15], [1.0, 0.18, 0.12], [1.2, 0.07, 0.08], [1.36, -0.03, 0.03]].slice(a, b); skin(W.map(([x, y, w]) => [[s * x, y, w], [s * x, y + 0.03, 0], [s * x, y - 0.03, -w * 1.3], [s * x, y - 0.025, 0]]), c, { smooth: false, caps: true }); } }));
   const cloud = (name, B) => t.chunk(name, () => t.pen(1.1, () => { for (const [x, y, r, s = 0.74] of B) ball(x, y, 0, r, C.white, { sy: s, n: 18, rows: 9, sz: 0.6 }); }));
   cloud("@cloud0", [[0, 0, 2.6], [-3, -0.4, 1.7], [3.1, -0.3, 2], [1.2, 1.1, 1.7], [-1.5, 0.8, 1.5]]); cloud("@cloud1", [[0, 0, 2.1], [2.3, -0.3, 1.5], [-2.2, -0.3, 1.3], [0.7, 0.7, 1.4]]);
 

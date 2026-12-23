@@ -13,7 +13,7 @@ story.style.height = `${(LENGTH + 1) * 100}svh`;
 /* ---------- Speech: words appear with the voice, then settle into the note ---------- */
 // The phone shows the list with an empty note. Every kept word flies to its own place in it and becomes the real one.
 const W = STORY.words, T = W.map((w) => w[1]), END = STORY.end;
-const say = $(".say.main"), dk = $(".dk"), copy = $(".dk .say"), who = $(".who"), ends = $$(".end"), hear = $(".hear");
+const say = $(".say.main"), copy = $(".dk .say"), who = $(".who"), ends = $$(".end"), hear = $(".hear");
 for (const root of [say, copy]) W.forEach(([t, , kind]) => {
   const s = document.createElement("span"), n = document.createElement("i");
   n.textContent = t; if (kind !== "k") s.className = kind;
@@ -61,6 +61,16 @@ const speak = (t) => {
 /* The recording starts by itself. Browsers let a page speak only after a press, so until then the words run silently and the first press anywhere adds the voice. */
 const voice = new Audio(STORY.voice), LABEL = { play: tr("Включить запись"), on: tr("Пауза"), end: tr("Включить сначала") };
 voice.preload = "auto";
+const title = new Audio("audio/name.mp4"); // says the name of the app at the end
+title.preload = "auto";
+/* An iPhone unlocks every player separately, only inside a press, and downloads nothing before that. The first press anywhere, a button included, readies both, so the name sounds the moment it appears. */
+const PRESS = ["pointerup", "touchend", "click", "keydown"];
+const unlock = () => {
+  if (navigator.userActivation && !navigator.userActivation.isActive) return; // the end of a swipe does not count
+  for (const n of PRESS) removeEventListener(n, unlock, true);
+  for (const a of [voice, title]) if (a.paused && !a.currentTime) a.load();
+};
+for (const n of PRESS) addEventListener(n, unlock, { capture: true, passive: true });
 let clock = 0, mute = true, locked = true;
 const ui = (s) => { hear.dataset.s = s; hear.setAttribute("aria-label", LABEL[s]); };
 const run = () => {
@@ -104,21 +114,22 @@ const seen0 = () => new Promise((r) => { // the page is in front and the greetin
 if (calm) { speak(END + 2); ui("end"); } else document.fonts.ready.then(seen0).then(async () => { if (calm || early || !mute) return; if (!await start(0) && !early && mute) silent(); });
 
 /* ---------- One phone: it turns its back to you and comes round with the next screen ---------- */
-let home = [0, 0, 0, 0];
+let home = [0, 0, 0, 0], drop = [0, 0, 0, 0, 0, 0];
 const POSE = () => { // x, y, scale, rotateY, rotateX, rotateZ, screen
-  const w = innerWidth, k = wide(), a = k ? w * 0.235 : 0;
+  const w = innerWidth, k = wide(), a = k ? w * 0.235 : 0, css = getComputedStyle(place), top = parseFloat(css.getPropertyValue("--phone-top")), tall = parseFloat(css.getPropertyValue("--phone-height")) || rig.offsetHeight * 0.86;
   return [
-    { x: 0, s: 1, ry: 0, rx: 0, rz: 0, img: 0 },
-    { x: a, s: 1, ry: -16, rx: 3, rz: 2, img: 1 },
-    { x: -a, s: 1, ry: 16, rx: 3, rz: -2, img: 2 },
-    { x: a, s: 1, ry: -16, rx: 3, rz: 2, img: 3 },
-    { x: 0, y: k ? innerHeight * 0.05 : 0, s: k ? 0.78 : 0.86, ry: 0, rx: 0, rz: 0, img: 4 },
-    { x: a * 1.12, s: 1, ry: -14, rx: 3, rz: 3, img: 0 },
+    { x: 0, y: drop[0], s: 1, ry: 0, rx: 0, rz: 0, img: 0 },
+    { x: a, y: drop[1], s: 1, ry: -16, rx: 3, rz: 2, img: 1 },
+    { x: -a, y: drop[2], s: 1, ry: 16, rx: 3, rz: -2, img: 2 },
+    { x: a, y: drop[3], s: 1, ry: -16, rx: 3, rz: 2, img: 3 },
+    { x: 0, y: k ? innerHeight * 0.05 : top + tall / 2 + drop[4] - rig.offsetTop, s: k ? 0.78 : tall / rig.offsetHeight, ry: 0, rx: 0, rz: 0, img: 4 },
+    { x: a * 1.12, y: drop[5], s: 1, ry: -14, rx: 3, rz: 3, img: 0 },
     { x: home[0], y: home[1], s: 0.02, ry: 0, rx: 0, rz: 0, img: 0 }, // folds into the icon
   ];
 };
-let poses = POSE(), spin = 0, whirl = 0, text = -1, lean = [0, 0], stage = -1;
-const cream = $(".cream"), paint = $(".paint"), place = $(".place"), steps = $$(".steps li"), tintBox = $(".tint"), pick = $(".pick"), fin = $(".fin"), logo = $(".logo"), disc = $(".disc");
+let poses, spin = 0, whirl = 0, text = -1, lean = [0, 0], stage = -1;
+const cream = $(".cream"), paint = $(".paint"), place = $(".place"), steps = $$(".steps li"), tintBox = $(".tint"), pick = $(".pick"), grab = $(".grab"), fin = $(".fin"), logo = $(".logo"), disc = $(".disc");
+poses = POSE();
 /* One way to appear and to leave for every text: word by word up into place, then on up and away (css: .wo). */
 const words = (el, i = 0, each = 1) => {
   for (const n of [...el.childNodes]) {
@@ -133,27 +144,44 @@ $(".sws").style.setProperty("--o", 6);
 $$(".pl").forEach((p, n) => { words($(".t", p), n * 3); $$(".bl", p).forEach((b, i) => b.style.setProperty("--o", 4 + i * 2 + n)); }); $(".or .wo").style.setProperty("--o", 3);
 const cue = (n) => {
   if (n === text) return; text = n;
+  rig.classList.toggle("free", n === 5); if (n !== 5) { held = false; face(); }
   CUES.forEach((g, i) => g.forEach((el) => { el.classList.toggle("on", n === i); el.classList.toggle("was", n > i); if (el !== place) el.inert = n !== i; }));
   for (const b of $$(".pl")) b.inert = n !== 4;
+};
+/* On a phone the text lies under the phone. Whatever height is left over is shared above and below the pair. */
+const center = () => {
+  const scenes = [ends, ...steps.map((l) => [l]), [place], [tintBox]], end = (el) => (el === place ? Math.max(...$$(".col", el).map(end)) : el.offsetTop + el.offsetHeight);
+  for (const el of scenes.flat()) el.style.removeProperty("--dy");
+  drop = scenes.map((g) => (wide() ? 0 : Math.max(0, Math.round((Math.min(st.clientHeight, innerHeight) - 24 - Math.max(...g.map(end))) / 2))));
+  scenes.forEach((g, i) => g.forEach((el) => { if (drop[i]) el.style.setProperty("--dy", `${drop[i]}px`); }));
 };
 const START = [0, FIRST, FIND, CHAT, PLACE, PAINT, FIN, LENGTH];
 const show = (n) => { screens.forEach((m, i) => m.classList.toggle("on", i === n)); };
 
 // Scroll, pointer tilt, the colour fade and the spring share one frame and one WebGL draw.
-let goalTurn = 0, speed = 0, tone = current(), previous = 0, to = [0, 0];
-const reflection = $(".gz", ph);
+let goalTurn = 0, speed = 0, tip = 0, goalTip = 0, tipSpeed = 0, held = false, tone = current(), previous = 0, to = [0, 0];
+const reflection = $(".gz", ph), SWING = 170, TIP = 42, TIPPING = 80;
+/** The phone comes back to face the visitor by the shortest way. */
+const face = () => { goalTurn = Math.round(goalTurn / 360) * 360; goalTip = 0; };
 const advanceSpin = (now) => {
   const dt = clamp((now - previous) / 1000, 0, 0.032);
   previous = now;
   if (calm) {
-    spin = goalTurn = speed = whirl = 0;
+    spin = goalTurn = speed = whirl = tip = goalTip = tipSpeed = 0;
     to = lean = [0, 0];
   }
-  if (spin || goalTurn || speed) {
-    speed += ((goalTurn - spin) * 17 - speed * 7.3) * dt;
+  if (spin !== goalTurn || speed) {
+    // A hand turns the phone like something heavy: it follows without overshoot and never faster than SWING degrees a second.
+    speed += held ? ((goalTurn - spin) * 26 - speed * 10.2) * dt : ((goalTurn - spin) * 17 - speed * 7.3) * dt;
+    if (held) speed = clamp(speed, -SWING, SWING);
     spin += speed * dt;
     whirl += (clamp(speed / 620, -1, 1) - whirl) * (1 - Math.exp(-dt * 9));
-    if (Math.abs(goalTurn - spin) < 0.05 && Math.abs(speed) < 0.5) spin = goalTurn = speed = whirl = 0;
+    if (Math.abs(goalTurn - spin) < 0.05 && Math.abs(speed) < 0.5) { if (goalTurn % 360 === 0) goalTurn = 0; spin = goalTurn; speed = whirl = 0; }
+  }
+  if (tip !== goalTip || tipSpeed) { // tipped only while a hand holds it: let go, it slowly stands up again
+    tipSpeed = clamp(tipSpeed + (goalTip ? (goalTip - tip) * 26 - tipSpeed * 10.2 : tip * -12 - tipSpeed * 7) * dt, -TIPPING, TIPPING);
+    tip += tipSpeed * dt;
+    if (Math.abs(goalTip - tip) < 0.03 && Math.abs(tipSpeed) < 0.3) { tip = goalTip; tipSpeed = 0; }
   }
   return dt;
 };
@@ -176,15 +204,15 @@ const positionPhone = ({ k, u, said }, now) => {
   const yaw = mix("ry") + turn + lean[0], sink = (1 - P) * 1.15 * innerHeight, g = Math.sin((yaw * Math.PI) / 180);
   reflection.style.transform = `translateX(${g * 46}%)`;
   reflection.style.opacity = Math.min(1, Math.abs(g) * 1.6) * 0.9;
-  const fading = shell.pose({ x: mix("x"), y: sink + lerp(a.y ?? 0, b.y ?? 0, e), s: mix("s") * (1 - arc * 0.1 - Math.abs(whirl) * 0.09), rz: mix("rz") + (1 - P) * -9 + arc * dir * 5 + whirl * 5, rx: mix("rx") + lean[1], ry: yaw }, now);
+  const fading = shell.pose({ x: mix("x"), y: sink + lerp(a.y ?? 0, b.y ?? 0, e), s: mix("s") * (1 - arc * 0.1 - Math.abs(whirl) * 0.09), rz: mix("rz") + (1 - P) * -9 + arc * dir * 5 + whirl * 5, rx: mix("rx") + lean[1] + tip, ry: yaw }, now);
   if (said !== talk.progress) {
     talk.progress = said;
-    talk(said, mix("rz") + (1 - P) * -9, sink);
+    talk(said, mix("rz") + (1 - P) * -9, sink + poses[0].y);
   }
   const seen = e < 0.5 ? a.img : b.img;
   if (seen !== show.current) { show.current = seen; show(seen); }
   pick.classList.toggle("off", seen !== 4); rig.classList.toggle("gone", k === 6 && u >= 1);
-  return fading || tilting || spin !== 0 || goalTurn !== 0;
+  return fading || tilting || spin !== goalTurn || speed !== 0 || tip !== goalTip || tipSpeed !== 0;
 };
 
 const paintScene = ({ s, k }) => {
@@ -192,12 +220,14 @@ const paintScene = ({ s, k }) => {
 
   const cx = innerWidth / 2, r1 = ease(span(s, FIRST, FIRST + TURN)), r2 = ease(span(s, PLACE + 0.04, PLACE + TURN)), r3 = ease(span(s, PAINT, PAINT + TURN));
   const reach = Math.hypot(cx, innerHeight * 0.53) * 1.15; // the flood passes the corners while still moving
-  cream.style.clipPath = r1 < 1 ? `circle(${r1 * reach}px at 50% 52%)` : "none"; cream.style.visibility = r1 && r2 < 1 ? "visible" : "hidden";
+  cream.style.clipPath = r1 < 1 ? `circle(${r1 * reach}px at 50% 52%)` : "none"; cream.style.visibility = r1 && r1 < 1 ? "visible" : "hidden";
   place.style.setProperty("--in", `${(1 - r2) * 101}%`); place.style.visibility = r2 && r3 < 1 ? "visible" : "hidden";
   const shut = ease(span(s, FIN + 0.1, FIN + 0.5)); // the coloured page closes into the disc of the app icon
   const far = Math.hypot(cx + Math.abs(home[0]), Math.max(home[3], innerHeight - home[3]));
   paint.style.clipPath = shut ? `circle(${lerp(far, home[2], shut)}px at ${cx + home[0]}px ${home[3]}px)` : r3 < 1 ? `circle(${r3 * reach}px at 50% 52%)` : "none";
-  paint.style.visibility = r3 ? "visible" : "hidden"; fin.style.visibility = shut ? "visible" : "hidden";
+  paint.style.visibility = r3 && (r3 < 1 || shut) ? "visible" : "hidden"; fin.style.visibility = shut ? "visible" : "hidden";
+  const under = shut === 1 ? "end" : r3 === 1 ? "" : r2 === 1 ? "split" : r1 === 1 ? "cream" : ""; // what has covered the scene is also the section's own colour, behind Safari's bars
+  if (story.dataset.under !== under) story.dataset.under = under;
   snap(s > FIN + 0.52, s === LENGTH);
 };
 
@@ -222,9 +252,11 @@ const draw = (p, now) => {
 };
 
 const measure = () => {
+  center();
   const at = disc.getBoundingClientRect(), o0 = st.getBoundingClientRect(), g0 = rig.getBoundingClientRect(), y0 = at.top + at.height / 2 - o0.top;
   home = [at.left + at.width / 2 - innerWidth / 2, y0 - (g0.top + g0.height / 2 - o0.top), at.width / 2, y0];
   poses = POSE();
+  grab.style.translate = `${poses[5].x}px ${poses[5].y}px`;
   E.forEach((e) => { e.style.transform = "none"; }); ph.style.transform = "none"; say.style.clipPath = copy.style.clipPath = "none";
   shell.size();
   const r = glass.getBoundingClientRect(), o = say.getBoundingClientRect(), fs = parseFloat(getComputedStyle(say).fontSize), c = document.createElement("canvas").getContext("2d");
@@ -236,7 +268,7 @@ const measure = () => {
     if (W[i][2] === "h") return { h: 1 };
     if (W[i][2] === "f") return { f: 1, d: (i % 2 ? 1 : -1) * (12 + i * 3) };
     const q = e.getBoundingClientRect(), to = settled[i].getBoundingClientRect(), sy = parseFloat(getComputedStyle(settled[i]).fontSize) / fs;
-    return { k: k++, dx: to.left - q.left, dy: to.top + up * sy - base * sy - q.top, sx: to.width / q.width, sy, up: 30 + (k % 3) * 26, r: k % 2 ? 5 : -5 };
+    return { k: k++, dx: to.left - q.left, dy: to.top + poses[0].y + up * sy - base * sy - q.top, sx: to.width / q.width, sy, up: 30 + (k % 3) * 26, r: k % 2 ? 5 : -5 };
   });
   draw.last = talk.progress = -1;
   fly.size();
@@ -245,15 +277,17 @@ const measure = () => {
 /* ---------- On the phone or in the cloud: the sound rings around the phone and moves to where you point ---------- */
 const fly = (() => {
   const c = $(".place canvas"), g = c.getContext("2d"), btn = $$(".pl"), N = wide() ? 144 : 84, TAU = Math.PI * 2;
-  const B = Array.from({ length: N }, (_, i) => ({ i, goal: 0, next: 0, due: 0, far: 1, sg: 1, r: 0, x: 0, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, a: 0, h: 0 }));
+  const B = Array.from({ length: N }, (_, i) => ({ i, goal: 0, next: 0, due: 0, far: 1, sg: 1, r: 0, x: 0, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, a: 0, h: 0, w: 1 }));
   let raf = 0, goal = 0, w = 0, h = 0, rings = null, last = 0, heat = 0, born = 0, alive = false;
   const size = () => {
     const d = Math.min(2, devicePixelRatio || 1);
     const r = place.getBoundingClientRect(), q = rig.getBoundingClientRect(), s = poses[4].s, k = wide();
     w = r.width; h = r.height; c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0);
-    const ring = (el, pad) => { const o = el.getBoundingClientRect(); return { x: o.left + o.width / 2 - r.left, y: o.top + o.height / 2 - r.top, r: Math.max(o.width, o.height) / 2 + pad }; };
-    const gap = k ? 20 : 9;
-    rings = { phone: { x: q.left + q.width / 2 - r.left, y: q.top + q.height / 2 - r.top + poses[4].y, w: (q.width * s) / 2 + gap, h: (q.height * s) / 2 + gap, r: q.width * s * 0.07 + gap }, a: ring($(".big.lock"), k ? 18 : 8), b: ring($(".big.cloud"), k ? 10 : 6), top: k ? 36 : 14, small: k ? 24 : 9, line: k ? 5 : 3 };
+    // Taken from the layout: at this moment the icon is still sliding into place, and the ring would stay below it.
+    const ring = (el, pad) => { const o = el.parentElement; let x = o.offsetWidth / 2, y = o.offsetHeight / 2; for (let n = o; n && n !== place; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, r: Math.max(o.offsetWidth, o.offsetHeight) / 2 + pad }; };
+    const gap = k ? 20 : 9, line = k ? 5 : 3;
+    const airy = (R) => ({ ...R, every: [1, 2, 3].find((n) => (TAU * R.r * n) / N > line * 2.4) ?? 4 }); // a small ring keeps every second, third or fourth bar
+    rings = { phone: { x: q.left + q.width / 2 - r.left, y: q.top + q.height / 2 - r.top + poses[4].y, w: (q.width * s) / 2 + gap, h: (q.height * s) / 2 + gap, r: q.width * s * 0.07 + gap }, a: airy(ring($(".big.lock"), k ? 18 : 8)), b: airy(ring($(".big.cloud"), k ? 10 : 6)), top: k ? 36 : 14, small: k ? 24 : 9, line };
   };
   /** Point and outward angle at share q of a rounded rectangle. */
   const outline = (R, q) => {
@@ -284,6 +318,8 @@ const fly = (() => {
         b.goal = b.next; const [x, y] = spot(b, t);
         b.ox = b.x - x; b.oy = b.y - y; b.far = Math.max(1, Math.hypot(b.ox, b.oy)); b.sg = b.y < rings.phone.y ? -1 : 1;
       }
+      const thick = b.goal && b.i % (b.goal < 0 ? rings.a : rings.b).every ? 0 : 1; // the spare bars melt away on the way to a small ring and grow back on the way home
+      b.w = jump ? thick : b.w + (thick - b.w) * (1 - Math.exp(-dt * (thick ? 4 : 7)));
       const [x, y, a, len] = spot(b, t), up = alive ? out(clamp((t - born - (b.i / N) * 0.5) / 0.7)) : 0;
       if (jump) { b.ox = b.oy = b.vx = b.vy = b.r = 0; b.a = a; b.h = calm ? len : 0; } else {
         const K = 34, z = 2 * Math.sqrt(K);
@@ -297,8 +333,10 @@ const fly = (() => {
   };
   const paint = () => {
     g.clearRect(0, 0, w, h); g.strokeStyle = "#fef7e8"; g.lineCap = "round"; g.lineWidth = rings.line; g.beginPath();
-    for (const b of B) { if (b.h < 0.05 && !calm) continue; const x = Math.cos(b.a), y = Math.sin(b.a), l = Math.max(0.5, b.h); g.moveTo(b.x, b.y); g.lineTo(b.x + x * l, b.y + y * l); }
+    const bar = (b, k = 1) => { const x = Math.cos(b.a), y = Math.sin(b.a), l = Math.max(0.5, b.h * k); g.moveTo(b.x, b.y); g.lineTo(b.x + x * l, b.y + y * l); }, some = B.filter((b) => b.h >= 0.05 || calm);
+    for (const b of some) if (b.w > 0.97) bar(b);
     g.stroke();
+    for (const b of some) if (b.w > 0.03 && b.w <= 0.97) { g.lineWidth = rings.line * b.w; g.beginPath(); bar(b, b.w); g.stroke(); }
   };
   const frame = (now) => {
     const dt = Math.min(0.033, (now - last) / 1000 || 0.016); last = now; heat += dt;
@@ -328,11 +366,11 @@ const fly = (() => {
 
 /* ---------- The end: the page closes into the app icon and the voice says its name ---------- */
 const NAME = [0.08, 0.38, 0.88]; // where each word of the name starts in the recording
-let title = null, beat = 0;
+let beat = 0;
 const pulse = () => { disc.style.scale = 1 + loudAt("name", title.currentTime) * 0.1; beat = calm || title.paused ? 0 : requestAnimationFrame(pulse); if (!beat) disc.style.scale = ""; };
 const pop = async () => {
   logo.classList.remove("pop", "ask"); let loud = true;
-  title ||= new Audio("audio/name.mp4"); full(title); title.currentTime = 0;
+  full(title); title.currentTime = 0;
   try { await title.play(); locked = false; cancelAnimationFrame(beat); pulse(); } catch { loud = false; } // no sound yet: the name still appears, the first press says it
   if (!snap.on) { title.pause(); return; }
   $$(".wm span", logo).forEach((w, i) => w.style.setProperty("--t", `${loud ? NAME[i] : i * 0.09}s`));
@@ -344,17 +382,19 @@ const snap = (on, skipped) => {
   if (on) {
     hush();
     if (skipped) logo.classList.add("pop"); else pop();
-  } else { if (title) fade(title, 900); logo.classList.remove("pop", "ask"); }
+  } else { fade(title, 900); logo.classList.remove("pop", "ask"); }
 };
 disc.onclick = pop;
 /* A press on the first screen: the whole screen is the progress bar. Any first press also gives the voice back wherever the page is. */
 let down = null;
+const press = async (target, x, y) => {
+  if (!down || Math.hypot(x - down[0], y - down[1]) > 8 || $("dialog[open]") || target.closest?.("a,button,input,.hello-box")) return;
+  if (snap.on) { if (locked || logo.classList.contains("ask")) pop(); return; }
+  if (!early && st.contains(target) && !await start(locked ? 0 : clamp(x / innerWidth) * END) && !early) silent();
+};
 addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
-addEventListener("pointerup", (e) => {
-  if (e.button || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8 || $("dialog[open]") || e.target.closest?.("a,button,input,.hello-box")) return;
-  if (snap.on) { if (locked) pop(); return; }
-  if (!early && st.contains(e.target)) start(locked ? 0 : clamp(e.clientX / innerWidth) * END);
-});
+addEventListener("pointerup", (e) => { if (!e.button && e.pointerType !== "touch") press(e.target, e.clientX, e.clientY); });
+addEventListener("touchend", (e) => { const t = e.changedTouches[0]; if (!e.touches.length) press(e.target, t.clientX, t.clientY); }, { passive: true }); // on a phone only this one lets the sound in
 
 /* ---------- Paint: a new colour turns the phone round once ---------- */
 swatches($(".sws"));
@@ -362,10 +402,35 @@ swatches($(".sws"));
 const { redraw, kick } = scrub(story, draw, { measure });
 document.fonts.ready.then(redraw);
 onTint((i) => {
-  if (!calm && stage === 5) goalTurn += i < tone ? -360 : 360;
+  if (!calm && stage === 5) { held = false; face(); goalTurn += i < tone ? -360 : 360; }
   tone = i;
   kick();
 });
+/* The phone can be turned by hand here. Sideways it lags a little behind the finger, glides on when let go and stays as it was left; up and down it tips by no more than TIP degrees and comes back upright. */
+{
+  let id = null, x = 0, y = 0, at = 0, v = 0;
+  grab.addEventListener("pointerdown", (e) => {
+    if (calm || e.button || id !== null) return;
+    id = e.pointerId; x = e.clientX; y = e.clientY; at = e.timeStamp; v = 0; held = true; goalTurn = spin; to = [0, 0];
+    grab.setPointerCapture(id);
+  });
+  grab.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== id || !held) return;
+    e.stopPropagation(); // the page must not tilt the phone towards the pointer meanwhile
+    const d = (e.clientX - x) * (170 / rig.offsetWidth), dt = Math.max(1, e.timeStamp - at);
+    x = e.clientX; at = e.timeStamp; v = lerp(v, d / dt, 0.3);
+    goalTurn = clamp(goalTurn + d, spin - 110, spin + 110); // a fast swipe does not wind it up
+    goalTip = -TIP * Math.tanh(((e.clientY - y) * 110) / rig.offsetHeight / TIP); // the further, the heavier
+    kick();
+  });
+  const drop = (e) => {
+    if (e.pointerId !== id) return;
+    id = null; goalTip = 0;
+    if (held && e.type === "pointerup" && e.timeStamp - at < 80) goalTurn += clamp(v * 160, -70, 70);
+    kick();
+  };
+  grab.addEventListener("pointerup", drop); grab.addEventListener("pointercancel", drop);
+}
 motion.addEventListener("change", () => {
   if (stage === 4) fly.start(); else fly.stop();
   if (calm) {

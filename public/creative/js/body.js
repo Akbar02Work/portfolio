@@ -8,10 +8,13 @@ const T = 0.108, H = 2.058, R = 0.058, TOP = -H / 2;
 const LENSES = [[0.322, TOP + 0.162, 0.096, 0.03, 0], [0.322, TOP + 0.386, 0.096, 0.03, 0], [0.322, TOP + 0.61, 0.096, 0.03, 1], [0.116, TOP + 0.386, 0.066, 0.022, 0], [0.116, TOP + 0.156, 0.062, 0.01, 2], [0.116, TOP + 0.272, 0.023, 0.003, 3]];
 // Volume and power on the right side: top edge, length; half their width
 const KEYS = [[TOP + 0.4, 0.25], [TOP + 0.765, 0.14]], KEY = 0.115 * T, KEYZ = -0.346 * T;
+// Plastic breaks in the frame for the antennas, measured on a real S22 Ultra: y on the left and right sides, x on the top and bottom ends
+const BREAKS = { left: [TOP + 0.187, TOP + 0.55], right: [-TOP - 0.204], top: [0.142], bottom: [-0.307, 0.326] }, BREAK = 0.0062;
 const LOGO = { y: 0.17, size: 0.56 };
 const METAL = 0, BACK = 1, FRONT = 2, SEAM = 3, RING = 4, LENS = 5;
 
 /* ---------- The mesh: outlines (angle u) swept along profiles (rows v). Every row knows its direction, so the normals are exact. ---------- */
+let geometry; // All shells share the same immutable vertices and indices.
 const mesh = () => {
   const V = [], I = [], Q = Math.PI / 2;
   // Match winding to the outward normal. The projection flips the page's downward Y axis.
@@ -89,18 +92,20 @@ uniform mat4 M; uniform vec4 C; uniform vec2 S; uniform float D;
 out vec3 P, W; centroid out vec3 E, N; flat out vec4 K;
 void main(){ vec4 w = M * vec4(p, 1.); W = w.xyz; P = E = p; N = n; K = m; float q = 1. - w.z / D; gl_Position = vec4((w.x - C.x * q) / S.x, -(w.y - C.y * q) / S.y, -w.z / 1200., q); }`;
 
-const FRAG = `#version 300 es
-precision highp float;
-in vec3 P, W; centroid in vec3 E, N; flat in vec4 K; out vec4 O; // E is P kept inside the triangle: on faces thinner than a pixel the plain value overshoots and the edges break into dashes
-uniform mat3 Q; uniform float D; uniform vec3 tint; uniform vec4 L[6]; uniform sampler2D logo; uniform vec2 at;
-/* The studio stands still around you, so the reflections slide over the phone as it turns. d: right, up, towards you. s: how blurred. */
+const lines = (axis, at) => at.map((v) => `line(E.${axis} - ${v.toFixed(4)}, w)`).join(" + ").replaceAll("- -", "+ ");
+export const STUDIO = `/* The studio stands still around you, so the reflections slide over the phone as it turns. d: right, up, towards you. s: how blurred. */
 float lamp(vec3 d, vec3 l, vec2 h, float s){ l = normalize(l); vec3 t = normalize(cross(vec3(0, 1, 0), l)); float z = dot(d, l); vec2 q = abs(vec2(dot(d, t), dot(d, cross(l, t)))) / max(z, .06), e = 1. - smoothstep(max(h - s, -s * .5), h + s, q); return e.x * e.y * smoothstep(0., .1 + s * .5, z) * h.x * h.y / ((h.x + s * .45) * (h.y + s * .45)); }
 vec3 studio(vec3 d, float s){
   vec3 c = mix(vec3(.05, .042, .046), vec3(.34, .32, .31), smoothstep(-1. - s * .4, 1.1 + s * .4, d.y));
   c += vec3(1., .96, .91) * (lamp(d, vec3(.45, .42, .8), vec2(.34, .5), s) * 2.3 + lamp(d, vec3(-.95, .1, .42), vec2(.17, 2.4), s) * 2.6 + lamp(d, vec3(-.3, 1., .1), vec2(.7, .5), s) * 1.4);
   return c + vec3(.93, .95, 1.) * (lamp(d, vec3(1., .05, .12), vec2(.2, 2.4), s) * 2.2 + lamp(d, vec3(-.62, 0., -.8), vec2(.3, 2.4), s) * 1.1);
 }
-/* What the lenses see: the same studio with round lamps. Square ones add up to a head and shoulders in the small dome; the two tall strips stay and slide over it as crescents. */
+`;
+const FRAG = `#version 300 es
+precision highp float;
+in vec3 P, W; centroid in vec3 E, N; flat in vec4 K; out vec4 O; // E is P kept inside the triangle: on faces thinner than a pixel the plain value overshoots and the edges break into dashes
+uniform mat3 Q; uniform float D; uniform vec3 tint; uniform vec4 L[6]; uniform sampler2D logo; uniform vec2 at; uniform float rim, art;
+${STUDIO}/* What the lenses see: the same studio with round lamps. Square ones add up to a head and shoulders in the small dome; the two tall strips stay and slide over it as crescents. */
 float orb(vec3 d, vec3 l, float w){ return exp((dot(d, normalize(l)) - 1.) / w); }
 vec3 optic(vec3 d, float s){
   vec3 c = mix(vec3(.04, .036, .042), vec3(.36, .34, .34), smoothstep(-1., 1.1, d.y));
@@ -109,6 +114,35 @@ vec3 optic(vec3 d, float s){
 }
 vec3 view(vec3 v){ v = Q * v; return vec3(v.x, -v.y, v.z); }
 float groove(float y, float h){ return mix(.3, 1., smoothstep(0., .007, length(vec2(max(abs(E.y - y) - h, 0.), E.z - ${KEYZ.toFixed(5)})) - ${KEY.toFixed(5)})); } // the frame darkens round a key
+/* The openings in the frame. p is the place on the end of the phone (across, through the thickness), s is how far the eye's ray moves sideways per unit of depth. */
+vec3 px; // the size of a pixel on the phone
+vec2 slot(vec2 p, vec2 h){ return sign(p) * max(abs(p) - h + min(h.x, h.y), 0.); } // from the middle line of a rounded slot, h is half its size
+float cover(vec2 g, float d){ float w = dot(abs(g), px.xz) * .6 + 1e-5; return smoothstep(-w, w, d); }
+void cut(inout vec3 c, vec2 p, vec2 h, float edge, float deep, vec2 s, vec3 n, vec3 vp, vec3 metal){
+  float r = min(h.x, h.y); vec2 a = slot(p, h), g = a / max(length(a), 1e-5); float d = length(a) - r;
+  vec3 rim = normalize(n - vec3(g.x, 0., g.y) * .9); c = mix(studio(view(reflect(-vp, rim)), .35) * metal, c, cover(g, d - edge)); // the bevelled lip
+  vec2 q = slot(p + s * deep, h); float wall = clamp((length(q) - r) / (length(s) * deep + 1e-4), 0., 1.); // 0: the ray reaches the bottom, 1: it meets the wall right at the lip
+  c = mix(vec3(.002) + metal * .07 * pow(wall, 4.), c, cover(g, d));
+}
+float line(float d, float w){ return 1. - smoothstep(-w, w, abs(d) - ${BREAK}); }
+vec3 ends(vec3 c, vec3 n, vec3 vp, vec3 metal){
+  vec2 p = vec2(E.x, E.z + ${(0.5085 * T).toFixed(5)}), s = -vp.xz / max(dot(vp, n), .22);
+  if (E.y < 0.) { cut(c, p - vec2(.104, 0), vec2(.0045), .0008, .012, s, n, vp, metal); return c; } // the upper microphone
+  // SIM tray: a hairline, and the hole for the pin
+  vec2 a = slot(p - vec2(.214, 0), vec2(.095, .0175)), g = a / max(length(a), 1e-5); float w = dot(abs(g), px.xz) * .7;
+  c *= 1. - .7 * (1. - smoothstep(.0008, .0008 + w, abs(length(a) - .0175))) * min(1., .0022 / w);
+  cut(c, p - vec2(.137, 0), vec2(.0058), .0008, .014, s, n, vp, metal);
+  cut(c, p - vec2(.102, 0), vec2(.005), .0008, .014, s, n, vp, metal); // microphone
+  // USB-C and its tongue
+  cut(c, p, vec2(.0575, .0205), .0045, .05, s, n, vp, metal * 1.25);
+  vec2 q = slot(p + s * .009, vec2(.043, .0052)), i = slot(p, vec2(.0575, .0205));
+  c = mix(c, vec3(.012) + metal * .05 * studio(view(n), 1.), (1. - cover(vec2(.7), length(q) - .0052)) * (1. - cover(vec2(.7), length(i) - .0205)));
+  float x = p.x + .2245, k = clamp(floor(x / .0196 + 3.), 0., 5.) - 2.5; cut(c, vec2(x - k * .0196, p.y), vec2(.0046, .0125), .0008, .016, s, n, vp, metal); // six slots of the speaker
+  // S Pen: its rounded end sits in the hole
+  vec2 o = p + vec2(.4045, 0); cut(c, o, vec2(.041, .0295), .0012, .01, s, n, vp, metal);
+  a = slot(o, vec2(.0375, .026)); vec3 dome = normalize(n + vec3(a.x, 0., a.y) * 16.);
+  return mix(c, (studio(view(reflect(-vp, dome)), .5) * .5 + studio(view(dome), 1.) * .25) * metal * .62, 1. - cover(a / max(length(a), 1e-5), length(a) - .026));
+}
 float fres(float c, float f){ return f + (1. - f) * pow(1. - c, 5.); }
 /* Under the glass: black steps going down, each with a smaller hole, and a domed element at the bottom. The ray is followed through all of them, so the depth is real. */
 vec3 barrel(vec2 p, vec3 r, float kind){
@@ -133,22 +167,35 @@ vec3 barrel(vec2 p, vec3 r, float kind){
 }
 void main(){
   vec3 V = normalize(vec3(0, 0, D) - W), vp = transpose(Q) * V, n = normalize(N); int m = int(K.x + .5);
-  vec3 c = vec3(0), hull = tint * .5 + .004, metal = mix(tint, vec3(.95, .84, .78), .17) * .95 + .016; float bend = min(length(fwidth(n)) * .7, .6);
+  vec3 c = vec3(0), hull = tint * .5 + .004, metal = mix(tint, vec3(.95, .84, .78), .17) * .95 + .016; px = fwidth(P); float bend = min(length(fwidth(n)) * .7, .6);
   if (m == ${METAL} || m == ${RING}) {
     float ca = max(dot(n, vp), 0.), ao = 1.; vec3 r = view(reflect(-vp, n));
     if (m == ${RING}) { ao = mix(.45, 1., smoothstep(0., .012, -E.z - ${T})); metal = mix(tint, vec3(.9, .8, .76), .14) * .8 + .012; }
-    else if (K.y < .5) { float y = abs(abs(E.y) - ${(H / 2 - 0.2).toFixed(4)}); ao = 1. - .42 * (1. - smoothstep(.0035, .0035 + fwidth(P.y), y)) * step(.4, abs(E.x)); // antenna lines
+    else if (K.y < .5) {
       if (E.x > .49) ao *= min(groove(${KEYS.map(([t, l]) => `${(t + l / 2).toFixed(4)}, ${(l / 2 - KEY).toFixed(4)}`).join("), groove(")})); }
     c = (studio(r, .12 + bend) * .78 + studio(r, .55) * .4) * mix(metal, vec3(1), fres(ca, 0.) * .7) * ao;
+    if (m == ${METAL} && K.y < .5) {
+      bool end = abs(n.y) > .7; float w = (end ? px.x : px.y) * .6 + 1e-5, b = 0.;
+      if (end) c += metal * (studio(view(n), 1.2) * .35 + .035); // the flat ends are satin, the long sides are polished
+      if (end) b = E.y < 0. ? ${lines("x", BREAKS.top)} : ${lines("x", BREAKS.bottom)};
+      else if (abs(n.x) > .7) b = E.x < 0. ? ${lines("y", BREAKS.left)} : ${lines("y", BREAKS.right)};
+      c = mix(c, metal * (studio(r, .8) * .22 + .012), b * .9); // matte plastic
+      if (end) c = ends(c, n, vp, metal);
+    }
   } else if (m == ${BACK}) {
     n = normalize(n + vec3(P.x * .1, P.y * .05, 0.)); float ca = max(dot(n, vp), 0.); vec3 r = view(reflect(-vp, n)), e = view(n);
     float ao = 1.;
     for (int i = 0; i < 6; i++) { vec2 q = P.xy - L[i].xy; ao *= 1. - .62 * exp(-max(length(q) - L[i].z, 0.) / (.25 * L[i].w + .001)); ao *= 1. - .5 * (1. - smoothstep(-.02, L[i].w * 1.5, length(q - vec2(.0, L[i].w * .85)) - L[i].z)); }
     c = hull * (studio(e, 1.2) * .6 + .1) + mix(hull, tint, .75) * (studio(r, .55) * .5 + lamp(r, vec3(.22, .3, 1.), vec2(.3, .34), .42) * 1.1); // satin glass: colour in the depth, a soft sheen above it
-    float a = texture(logo, vec2(-P.x, P.y - at.x) / at.y + .5).a; c = mix(c, vec3(.97, .91, .8) * (studio(e, 1.) * .35 + studio(r, .4) * .2 + .56), a * step(n.z, 0.));
+    vec4 k = texture(logo, vec2(-P.x, P.y - at.x) / at.y + .5); c = mix(c, mix(vec3(.97, .91, .8), pow(k.rgb, vec3(2.2)), art) * (studio(e, 1.) * .35 + studio(r, .4) * .2 + .56 + .2 * art), k.a * step(n.z, 0.));
     c = c * ao + studio(r, .2) * fres(ca, .02) * mix(vec3(1), tint, .35) * mix(1., ao, .7);
   } else if (m == ${FRONT}) {
     n = normalize(n + vec3(P.xy * .05, 0.)); vec3 r = view(reflect(-vp, n)); c = vec3(.004) + studio(r, .05) * fres(max(dot(n, vp), 0.), .04);
+    if (rim > 0.) { // a phone with a colour of its own: the metal comes round to the front and frames the glass
+      vec2 q = abs(P.xy) - vec2(.5, ${(H / 2).toFixed(4)}) + ${R.toFixed(3)}, g = max(q, 0.); float l = length(g), d = ${R.toFixed(3)} - l - min(max(q.x, q.y), 0.), w = fwidth(d), t = clamp(d / rim, 0., 1.);
+      vec2 e = l > 0. ? g / l : q.x > q.y ? vec2(1, 0) : vec2(0, 1); vec3 b = normalize(vec3(e * sign(P.xy) * (1. - t * 1.6) * .9, 1.)), k = view(reflect(-vp, b));
+      c = mix(c, tint * (.8 + .22 * studio(b * vec3(1, -1, 1), .9)) + metal * studio(k, .3) * .32, 1. - smoothstep(rim - w, rim, d));
+    }
   } else if (m == ${LENS}) {
     float kind = floor(K.w / 10.), rad = K.w - kind * 10.; vec2 p = (P.xy - K.yz) / rad; float ca = max(dot(n, vp), 0.); vec3 r = view(reflect(-vp, n));
     if (kind < 2.) c = barrel(p, refract(-vp, n, .67), kind) * (1. - fres(ca, .04));
@@ -170,48 +217,58 @@ precision highp float; in vec2 p; out vec4 O; uniform vec4 B; uniform vec3 A;
 void main(){ float r = min(A.z * .7, min(B.z, B.w)); vec2 q = abs(p) - B.zw + r; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r, t = clamp(.5 - d / (A.z * 2.6), 0., 1.), a = t * t * (3. - 2. * t) * .5 * min(1., B.z / A.z + .25);
   a += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.; O = vec4(vec3(.011, .0015, .005) * 6. * a, a); }`;
 
-const linear = (h) => [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+export const linear = (h) => [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 
-/** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. A `lazy` phone keeps its CSS body until `wake()`. */
-export function phone(rig, { lazy = false } = {}) {
+// Three small bodies move at once on the home page: a phone draws them at 2x, which is less than half the pixels of its 3x screen.
+const coarse = matchMedia("(pointer:coarse)").matches;
+
+/** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. A `lazy` phone keeps its CSS body until `wake()`. `paint`: a colour of its own instead of the picked one. `mark`: a picture for the back instead of the drawn logo. */
+export function phone(rig, { lazy = false, paint = null, mark = "" } = {}) {
   const st = rig.parentNode, ph = $(".ph", rig), cv = document.createElement("canvas"), G = {};
-  let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(COLORS[current()][1]), fade = null;
-  const build = () => {
-    const make = (vs, fs) => {
-      const p = gl.createProgram();
-      for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); }
-      gl.linkProgram(p);
+  let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(paint ?? COLORS[current()][1]), fade = null;
+  const link = (gl, vs, fs) => {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); }
+    gl.linkProgram(p);
+    return p;
+  };
+  const build = (gl, programs) => {
+    const make = (p) => {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
       return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
     };
-    G.body = make(VERT, FRAG); G.shade = make(SVERT, SFRAG); G.none = gl.createVertexArray(); G.vao = gl.createVertexArray();
-    const m = mesh(); G.count = m.i.length; gl.bindVertexArray(G.vao);
+    G.body = make(programs[0]); G.shade = make(programs[1]); G.none = gl.createVertexArray(); G.vao = gl.createVertexArray();
+    const m = geometry ??= mesh(); G.count = m.i.length; gl.bindVertexArray(G.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);
     [[3, 0], [3, 12], [4, 24]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); });
     // the logo of the app, printed on the back
     const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 512; g.scale(512 / 72, 512 / 72); g.lineCap = "round";
     for (const p of document.querySelectorAll("#logo path")) { const d = new Path2D(p.getAttribute("d")), line = p.getAttribute("stroke-width"); if (line) { g.lineWidth = line; g.stroke(d); } else g.fill(d); }
+    if (mark) { // the picture comes a moment later, the back is plain until then
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 512, 512); const im = new Image(), t = G.body; im.src = mark;
+      im.decode().then(() => { if (t !== G.body || gl.isContextLost()) return; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); render(); }).catch(() => {});
+    }
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    gl.useProgram(G.body.p); gl.uniform4fv(G.body.u.L, LENSES.flatMap((l) => l.slice(0, 4))); gl.uniform2f(G.body.u.at, LOGO.y, LOGO.size);
+    gl.useProgram(G.body.p); gl.uniform4fv(G.body.u.L, LENSES.flatMap((l) => l.slice(0, 4))); gl.uniform2f(G.body.u.at, mark ? 0.1 : LOGO.y, mark ? 0.66 : LOGO.size); gl.uniform1f(G.body.u.art, mark ? 1 : 0);
     gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   };
   const render = () => {
     if (!gl || !now || gl.isContextLost()) return;
-    const { m, s, ry, rz } = now, k = devicePixelRatio || 1, at = m.transformPoint(new DOMPoint(0, 0, (-T / 2) * w)), q = 1 - at.z / D;
+    const { m, s, rx, ry, rz } = now, k = devicePixelRatio || 1, at = m.transformPoint(new DOMPoint(0, 0, (-T / 2) * w)), q = 1 - at.z / D;
     // the canvas travels with the phone in whole pixels, the rest goes into the projection
     const snap = (v) => Math.round(v * k) / k, left = snap(st0[0] + at.x / q - box[0] / 2), top = snap(st0[1] + at.y / q - box[1] / 2), c = [left + box[0] / 2 - st0[0], top + box[1] / 2 - st0[1]];
     cv.style.transform = `translate(${left}px,${top}px)`;
     const seen = top < st0[1] * 2 && top + box[1] > 0; cv.style.visibility = seen ? "" : "hidden"; if (!seen && G.warm) return; G.warm = true; // the first frame is drawn while the phone is still below the page: the graphics card gets ready in advance
     gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const a = (ry * Math.PI) / 180, z = (rz * Math.PI) / 180, wide = (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)) * T) / 2;
+    const a = (ry * Math.PI) / 180, z = (rz * Math.PI) / 180, wide = (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)) * T) / 2, e = (rx * Math.PI) / 180, tall = (H * Math.cos(e) + T * Math.abs(Math.sin(e))) / 2;
     gl.useProgram(G.shade.p); gl.bindVertexArray(G.none); gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.DEPTH_TEST);
-    gl.uniform4f(G.shade.u.C, ...c, 0, 0); gl.uniform2f(G.shade.u.S, box[0] / 2, box[1] / 2); gl.uniform4f(G.shade.u.B, at.x / q, at.y / q + 0.13 * w * s, wide * w * s * 0.95, (H / 2 - 0.03) * w * s); gl.uniform3f(G.shade.u.A, Math.cos(z), Math.sin(z), 0.13 * w * s);
+    gl.uniform4f(G.shade.u.C, ...c, 0, 0); gl.uniform2f(G.shade.u.S, box[0] / 2, box[1] / 2); gl.uniform4f(G.shade.u.B, at.x / q, at.y / q + 0.13 * w * s, wide * w * s * 0.95, (tall - 0.03) * w * s); gl.uniform3f(G.shade.u.A, Math.cos(z), Math.sin(z), 0.13 * w * s);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     const u = G.body.u, M = m.scale(w, w, w).toFloat32Array(), f = 1 / (s * w), rot = [0, 1, 2, 4, 5, 6, 8, 9, 10].map((i) => M[i] * f);
-    gl.useProgram(G.body.p); gl.bindVertexArray(G.vao); gl.uniformMatrix4fv(u.M, false, M); gl.uniformMatrix3fv(u.Q, false, rot); gl.uniform4f(u.C, ...c, 0, 0); gl.uniform2f(u.S, box[0] / 2, box[1] / 2); gl.uniform1f(u.D, D); gl.uniform3fv(u.tint, color);
+    gl.useProgram(G.body.p); gl.bindVertexArray(G.vao); gl.uniformMatrix4fv(u.M, false, M); gl.uniformMatrix3fv(u.Q, false, rot); gl.uniform4f(u.C, ...c, 0, 0); gl.uniform2f(u.S, box[0] / 2, box[1] / 2); gl.uniform1f(u.D, D); gl.uniform3fv(u.tint, color); gl.uniform1f(u.rim, paint ? 0.0165 : 0);
     gl.enable(gl.CULL_FACE);
     gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.CULL_FACE);
@@ -226,7 +283,7 @@ export function phone(rig, { lazy = false } = {}) {
   const settle = () => {
     clearTimeout(restore);
     restore = lastFrame = slow = 0;
-    resolution(full);
+    if (gl) resolution(full);
   };
   const adapt = (time) => {
     if (!gl || document.hidden || gl.isContextLost()) return;
@@ -242,21 +299,38 @@ export function phone(rig, { lazy = false } = {}) {
     clearTimeout(restore);
     restore = setTimeout(() => { settle(); render(); }, 220);
   };
-  const open = () => { try { gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" }); if (gl) build(); } catch (e) { console.warn(e); gl = null; } rig.classList.toggle("solid", Boolean(gl)); }; // no WebGL: the plain back from phone.css
+  /* A lazy phone is lit while the page is being scrolled: its shaders compile in the background and the CSS body stays until they are ready. */
+  let opening = 0;
+  const open = () => {
+    clearTimeout(opening); opening = 0;
+    const done = (c) => { gl = c; rig.classList.toggle("solid", Boolean(c)); if (c) { settle(); render(); } }; // no WebGL: the plain back from phone.css
+    const fail = (e) => { console.warn(e); done(null); };
+    try {
+      const c = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
+      if (!c) { done(null); return; }
+      const programs = [link(c, VERT, FRAG), link(c, SVERT, SFRAG)], later = lazy && c.getExtension("KHR_parallel_shader_compile");
+      const finish = () => { opening = 0; try { build(c, programs); done(c); } catch (e) { fail(e); } };
+      const poll = () => {
+        if (c.isContextLost()) { opening = 0; return; }
+        if (programs.every((p) => c.getProgramParameter(p, later.COMPLETION_STATUS_KHR))) finish(); else opening = setTimeout(poll, 30);
+      };
+      if (later) poll(); else finish();
+    } catch (e) { fail(e); }
+  };
   cv.className = "shell"; cv.setAttribute("aria-hidden", "true"); rig.after(cv); if (!lazy) open();
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); rig.classList.remove("solid"); settle(); });
-  cv.addEventListener("webglcontextrestored", () => { open(); render(); });
-  onTint((i) => {
+  cv.addEventListener("webglcontextrestored", open);
+  if (!paint) onTint((i) => {
     fade = { from: color, to: linear(COLORS[i][1]), start: performance.now() };
   });
   return {
-    wake() { if (!gl) { open(); render(); } },
+    wake() { if (!gl && !opening) open(); },
     size() {
       now = null; // measure() temporarily resets the CSS matrix, even if the pose stays the same
       w = rig.offsetWidth; st0 = [st.clientWidth / 2, st.clientHeight / 2]; mid = [rig.offsetLeft - st0[0], rig.offsetTop - st0[1]]; D = parseFloat(getComputedStyle(rig).perspective) || 1700;
       // Project one flat screen to avoid tile seams in Gecko. Keep its vanishing point at the WebGL stage centre.
       rig.style.perspectiveOrigin = `calc(50% - ${mid[0]}px) calc(50% - ${mid[1]}px)`;
-      full = clamp(devicePixelRatio || 1, 2, 3);
+      full = clamp(devicePixelRatio || 1, lazy ? 1.5 : 2, lazy && coarse ? 2 : 3);
       const h = w * H; box = [Math.ceil(w * 1.95), Math.ceil(h * 1.16 + w * 0.62)];
       settle();
       ph.style.setProperty("--w", `${w}px`); cv.style.width = `${box[0]}px`; cv.style.height = `${box[1]}px`;

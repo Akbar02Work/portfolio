@@ -161,11 +161,7 @@
       "destination": "/old/index.html"
     },
     {
-      "source": "/old/projects/:path*",
-      "destination": "/old/index.html"
-    },
-    {
-      "source": "/old/easter",
+      "source": "/old/projects/:slug",
       "destination": "/old/index.html"
     },
     {

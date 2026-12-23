@@ -1,5 +1,5 @@
 import { phone } from "./body.js";
-import { $, $$, board, calm, clamp, ease, lerp, motion, out, scrub, span, travel } from "./core.js";
+import { $, $$, board, calm, clamp, ease, lerp, motion, out, scrub, span, toTop, travel } from "./core.js";
 import { tr } from "./lang.js";
 
 const XC = '900 100px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
@@ -11,6 +11,8 @@ const HELLO = [
 const POSES = ["lumi-main", "lumi-wink", "lumi-cool", "lumi-support"].map((n) => `img/${n}.webp`);
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const split = (el) => { el.append(...[...el.getAttribute("aria-label")].map((c) => { const s = document.createElement("span"); s.textContent = c; s.ariaHidden = "true"; return s; })); return [...el.children]; };
+const landscape = matchMedia("(min-width:540px) and (max-height:550px)");
+let returnTrip;
 const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
 
 /* ---------- Cover ---------- */
@@ -28,9 +30,15 @@ const pen = document.createElement("canvas").getContext("2d");
 let baseline = 0.7, px = null, raf = 0, last = 0, shift = 0, width = 0, left = 0;
 const measure = () => {
   width = box.clientWidth; left = box.offsetLeft;
-  const wide = innerWidth > 1000, tall = Math.min(innerHeight * (wide ? 0.64 : 0.46), innerWidth * 0.84);
+  const wide = innerWidth > 1000, H = hero.clientHeight;
+  const tall = Math.min(H * (landscape.matches ? 0.33 : wide ? 0.64 : 0.46), innerWidth * 0.84);
   // On a wide screen the list on the right stays clear of the word, even of the tail of a "g" (0.88 of the font size below the top).
-  const room = panes.map((p) => { const r = $(".r", p); return wide && r?.offsetHeight ? (p.offsetTop + r.offsetTop - box.offsetTop - 26) / 0.88 : Infinity; });
+  const room = panes.map((p) => {
+    const r = $(".r", p);
+    if (landscape.matches || (wide && H <= 620)) return (p.offsetTop - box.offsetTop - 14) / 0.88;
+    if (wide && r?.offsetHeight) return (p.offsetTop + r.offsetTop - box.offsetTop - 26) / 0.88;
+    return Infinity;
+  });
   pen.font = XC;
   const face = pen.measureText("A"); // where the letters stand inside a line of .78em
   baseline = ((78 - (face.fontBoundingBoxAscent + face.fontBoundingBoxDescent)) / 2 + face.fontBoundingBoxAscent) / 100;
@@ -38,7 +46,7 @@ const measure = () => {
   for (const w of words) w.el.style.fontSize = "100px";
   const sizes = words.map((w, i) => {
     const n = w.L.reduce((s, l) => s + l.el.offsetWidth, 0);
-    return Math.min(tall * (!i || !wide ? 1 : 0.61), (width / n) * 100, Math.max(room[i], tall * 0.36));
+    return Math.min(tall * (!i || !wide || landscape.matches ? 1 : 0.61), (width / n) * 100, Math.max(room[i], tall * 0.3));
   });
   words.forEach((w, i) => { w.el.style.fontSize = `${sizes[i]}px`; w.base = sizes[i] * baseline; });
   for (const w of words) {
@@ -81,15 +89,13 @@ const frame = (now) => {
   portrait.style.translate = `${shift.toFixed(2)}px 0`;
   raf = busy ? requestAnimationFrame(frame) : 0;
 };
-const go = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+const go = () => { if (seen && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
 
 /* The verbs keep turning over letter by letter for as long as the cover is on screen. */
 const VERBS = ["придумываю", "рисую", "пишу", "ломаю", "чиню", "довожу до ума"].map(tr);
-let seen = true, resume;
-new IntersectionObserver(([e]) => {
-  seen = e.isIntersecting;
-  if (seen) resume?.();
-}).observe(hero);
+const contacts = $("dialog.ct");
+const visible = () => !document.hidden && !contacts.open && !$(".veil");
+let seen = true;
 const verbs = async (id) => {
   const vb = $(".vb"), roll = { duration: 1050, easing: "cubic-bezier(.72,0,.16,1)", fill: "both" };
   const set = (text) => { const n = document.createElement("i"); n.append(...[...text].map((ch) => { const s = document.createElement("s"); s.textContent = ch; return s; })); vb.append(n); return n; };
@@ -102,7 +108,6 @@ const verbs = async (id) => {
     old = n;
     await wait(first + (v === VERBS.at(-1) ? 3600 : 2150));
     wasOld?.remove();
-    if (!seen && id === run) await new Promise((resolve) => { resume = resolve; });
     if (id !== run) return;
   }
 };
@@ -115,11 +120,14 @@ const develop = (phone) => {
   note.replaceWith(page);
   const bands = BANDS.map(([a, b], i) => { const n = note.cloneNode(); if (i) n.alt = ""; n.style.clipPath = `inset(${a * 100}% 0 ${(1 - b) * 100}%)`; page.append(n); return n; });
   const marks = MARKS.map(([x, y, w]) => { const m = document.createElement("i"); m.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%`; page.append(m); return m; });
+  let previous;
   return (t) => {
+    if (t === previous) return;
+    previous = t;
     const up = ease(span(t, 0, 0.52));
     rec.style.transform = `translateY(${-10 * up}%) scale(${1 - 0.1 * up})`; rec.style.opacity = 1 - 0.55 * up;
     page.style.visibility = t > 0 ? "visible" : "hidden";
-    page.style.transform = `translateY(${(1 - up) * 101}%)`; page.style.borderRadius = `${(1 - up) * 12}% ${(1 - up) * 12}% 0 0 / ${(1 - up) * 6}% ${(1 - up) * 6}% 0 0`;
+    page.style.transform = `translateY(${(1 - up) * 101}%)`; // its rounded corners end up under the status bar
     bands.forEach((b, i) => { const k = i ? out(span(t, 0.24 + i * 0.075, 0.6 + i * 0.075)) : 1; b.style.transform = `translateY(${(1 - k) * 16}%)`; b.style.opacity = k; });
     marks.forEach((m, i) => { m.style.transform = `scaleX(${ease(span(t, 0.78 + i * 0.08, 0.92 + i * 0.08))})`; });
   };
@@ -135,6 +143,7 @@ const speak = async (id) => {
   turnPage(calm ? 1 : 0); holdRec(calm ? 1 : 0);
   if (calm) return;
   await wait(950);
+  if (id !== run) return;
   const W = stage.clientWidth, H = stage.clientHeight, LIFE = 2100;
   const goal = [rec.offsetLeft + rec.offsetWidth * 0.5 - root.offsetLeft, rec.offsetTop + rec.offsetHeight * 0.8 - root.offsetTop];
   for (const [i, [text, keep]] of [["так,"], ["у старого моста", 1], ["э-э…"], ["в 6:30", 1], ["ну,"], ["взять штатив", 1], ["короче,"]].entries()) {
@@ -167,14 +176,27 @@ const speak = async (id) => {
 const lumi = $(".lumi"), hi = $(".lumi .hi"), SPOTS = [[0.8, 0.385], [0.49, 0.03], [0.17, 0.4], [1.12, 0.5]]; // where her feet land, in shares of the stage
 let at = [-1, 0.6], spot = 0, busyLumi = false, hello = 0;
 /* On a wide screen neither she nor her bubble may touch the list on the right. */
-const border = () => (innerWidth > 1000 ? $(".r", panes[2]).getBoundingClientRect().left - 18 : innerWidth - 10);
+const border = () => ($(".r", panes[2]).offsetWidth ? $(".r", panes[2]).getBoundingClientRect().left - 18 : innerWidth - 10);
 const landing = (i) => {
+  // In the stacked layout the word occupies the space over his head.
+  if (innerWidth <= 1000 && !landscape.matches) {
+    return [[0.8, 0.385], [0.2, 0.385], [0.28, 0.51], [0.74, 0.5]][i];
+  }
   if (i !== 3) return SPOTS[i];
   if (innerWidth <= 1000) return [0.87, 0.53];
   return [Math.min(SPOTS[3][0], (border() - stage.getBoundingClientRect().left - lumi.offsetWidth / 2) / stage.clientWidth), SPOTS[3][1]];
 };
 const fit = () => {
-  const w = lumi.offsetWidth, over = Math.max(0, stage.getBoundingClientRect().left + at[0] * stage.clientWidth - w / 2 + hi.offsetLeft + hi.offsetWidth - border());
+  const w = lumi.offsetWidth, center = stage.getBoundingClientRect().left + at[0] * stage.clientWidth;
+  const left = center - w / 2 + hi.offsetLeft;
+  if (innerWidth <= 1000 && !landscape.matches) {
+    // Keep greetings on the outside of either shoulder, clear of the face.
+    const edge = innerWidth / 2 + (at[0] < 0.5 ? -1 : 1) * stage.clientWidth * 0.23;
+    const start = at[0] < 0.5 ? Math.min(center - hi.offsetWidth / 2, edge - hi.offsetWidth) : Math.max(center - hi.offsetWidth / 2, edge);
+    hi.style.translate = `${clamp(start, 8, innerWidth - hi.offsetWidth - 8) - left}px 0`;
+    return;
+  }
+  const over = Math.max(0, left + hi.offsetWidth - border());
   hi.style.translate = over ? `${-over}px ${-0.14 * w}px` : ""; // no room beside her: up and over her head
 };
 const hail = () => { greet(hi, hello++); fit(); };
@@ -209,7 +231,7 @@ const play = async (id) => {
   await wait(2600);
   if (id !== run || spot) return;
   spot = 1; busyLumi = true;
-  await jump(SPOTS[1], { up: 0.16, ms: 700 });
+  await jump(landing(1), { up: 0.16, ms: 700 });
   if (id !== run) return;
   busyLumi = false; pose(POSES[2]); hail();
 };
@@ -225,7 +247,7 @@ lumi.onclick = async () => {
 
 const scene = (n) => {
   run += 1;
-  resume?.(); resume = undefined;
+  if (!seen) return;
   lumi.getAnimations().forEach((a) => a.cancel());
   $(".talks").replaceChildren();
   lumi.style.visibility = "hidden"; hi.classList.remove("on");
@@ -243,6 +265,7 @@ const turn = (next, e) => {
   tabs.forEach((b, i) => b.setAttribute("aria-pressed", String(i === next)));
   panes.forEach((p, i) => { p.classList.toggle("on", false); p.inert = i !== next; });
   panes[next].classList.add("pre"); void panes[next].offsetWidth; panes[next].classList.remove("pre"); panes[next].classList.add("on");
+  if (next === 1) warmRec();
   scene(next); go();
 };
 panes.forEach((p) => $$(".l>*,.r>*", p).forEach((el, i) => el.style.setProperty("--n", i)));
@@ -253,12 +276,18 @@ tabs.forEach((b, i) => { b.onclick = (e) => turn(i, e); });
 $(".cv").addEventListener("click", (e) => { const c = e.currentTarget; c.classList.add("go"); setTimeout(() => c.classList.remove("go"), 2400); });
 const sizeRec = () => { recBody.size(); holdRec(recTurn); };
 sizeRec();
+const warmRec = () => recBody.wake();
+tabs[1].addEventListener("pointerenter", warmRec, { once: true });
+tabs[1].addEventListener("focus", warmRec, { once: true });
 document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => {
   measure();
   if (!run) { words[0].on = true; words[0].t0 = performance.now() + 60; scene(0); }
   go();
 });
-addEventListener("resize", () => { measure(); sizeRec(); go(); if (cover === 2) { jump(busyLumi ? at : landing(spot), { ms: 1, up: 0 }); fit(); } });
+new ResizeObserver(() => {
+  measure(); sizeRec(); go();
+  if (cover === 2 && seen) { jump(busyLumi ? at : landing(spot), { ms: 1, up: 0 }); fit(); }
+}).observe(hero);
 motion.addEventListener("change", () => {
   px = null;
   if (run) scene(cover);
@@ -289,18 +318,60 @@ if (fine) {
   }
 }
 
-// Decode the phone screens and light the 3D bodies ahead of time, one per pause, so that scrolling into them does not stall.
-const bodies = [recBody], pause = () => new Promise((r) => { if (window.requestIdleCallback) requestIdleCallback(r, { timeout: 1200 }); else setTimeout(r, 200); });
-addEventListener("load", async () => {
-  for (const b of bodies) { await pause(); b.wake(); }
-  for (const i of $$(".fan img, .rec img, .lumi img")) await i.decode().catch(() => {});
+// The "Soon" stickers fall on their tiles when the caption comes into view.
+for (const cap of $$(".cap")) {
+  cap.classList.add("wait");
+  new IntersectionObserver(([e]) => { cap.classList.toggle("wait", !e.isIntersecting); cap.classList.toggle("fell", e.isIntersecting); }, { threshold: 0.6 }).observe(cap);
+}
+
+// A covered or offscreen scene must not keep scheduling timers and WebGL draws.
+function whileVisible(el, change) {
+  let inView = false, active;
+  const sync = () => {
+    const next = inView && visible();
+    if (active !== next) { active = next; change(next); }
+  };
+  new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: "-2px 0px" }).observe(el);
+  document.addEventListener("visibilitychange", sync);
+  new MutationObserver(sync).observe(contacts, { attributeFilter: ["open"] });
+}
+whileVisible(hero, (active) => {
+  if (active === seen) return;
+  seen = active;
+  if (!active) {
+    px = null;
+    cancelAnimationFrame(raf); raf = 0;
+    if (run) run++;
+  } else if (run) {
+    scene(cover); go();
+  }
 });
 
 /* ---------- AI Voice Notes: the title sounds by itself, one short scroll settles it ---------- */
 {
   const sec = $(".vn"), title = $(".vn h2"), L = split(title), U = $$(".fan .u"), F = U.map((u) => phone($(".phone", u), { lazy: true })), reveal = develop(U[1]);
-  bodies.push(F[1], F[0], F[2]);
-  let p = 0, live = false, id = 0, w = 1, h = 1, tall = 1;
+  let p = 0, live = false, id = 0, w = 1, tall = 1, titleY = 0, scale = 1, center = 0;
+  // The title enters a viewport before the phones. Warm one shell per idle period.
+  const pending = [F[1], F[0], F[2]];
+  let queued = false;
+  const schedule = () => {
+    if (queued || !live || !pending.length) return;
+    // On the way to the top the CSS frames suffice. If the user stops here,
+    // the same signal resumes loading without another scroll.
+    if (returnTrip && !returnTrip.aborted) {
+      returnTrip.addEventListener("abort", schedule, { once: true });
+      return;
+    }
+    queued = true;
+    const next = () => {
+      queued = false;
+      if (!live) return;
+      pending.shift().wake();
+      schedule();
+    };
+    if (window.requestIdleCallback) requestIdleCallback(next, { timeout: 350 });
+    else setTimeout(next, 60);
+  };
   const wave = (now) => {
     const quiet = calm ? 1 : ease(span(p, 0.02, 0.24)), t = now / 1000;
     L.forEach((s, i) => {
@@ -309,19 +380,38 @@ addEventListener("load", async () => {
     });
     id = live && quiet < 1 && !calm ? requestAnimationFrame(wave) : 0;
   };
-  const kick = () => { if (live) id ||= requestAnimationFrame(wave); };
-  new IntersectionObserver(([e]) => { live = e.isIntersecting; if (live) kick(); }).observe(sec);
+  whileVisible(sec, (active) => {
+    live = active;
+    if (live) { schedule(); id ||= requestAnimationFrame(wave); }
+    else { cancelAnimationFrame(id); id = 0; }
+  });
   scrub(sec, (v) => {
-    p = v; kick();
-    const wide = innerWidth > 1000, lift = ease(span(p, 0.1, 0.42)), fan = out(span(p, 0.4, 0.78));
-    title.style.transform = `translateY(${-lift * (wide ? 30 : 34)}svh)`;
+    const moving = p < 0.24 || v < 0.24;
+    p = v;
+    if (live && moving && !calm) id ||= requestAnimationFrame(wave);
+    if (calm && moving) L.forEach((s) => s.style.removeProperty("transform"));
+    const side = landscape.matches, wide = innerWidth > 1000 && !side, lift = ease(span(p, 0.1, 0.42)), fan = out(span(p, 0.4, 0.78));
+    title.style.transform = `translateX(${side ? -lift * innerWidth * 0.28 : 0}px) translateY(${lift * titleY}px) scale(${lerp(1, scale, lift)})`;
     // They come up half turned, showing the metal side, and open like a fan; the outer two keep a side to you.
     F.forEach((f, i) => {
       const k = i - 1, up = out(span(p, k ? 0.24 : 0.1, k ? 0.62 : 0.52));
-      f.pose({ x: ((k * (wide ? 78 : 46) + (wide ? 14 : 0)) / 100) * fan * w, y: (wide ? 0.14 : 0.06) * h + (1 - up) * 1.1 * tall, s: k ? 0.86 : 1, rx: (1 - up) * 16, ry: k ? -k * lerp(4, 24, fan) : (1 - up) * -34, rz: k * 8 * fan }, performance.now());
+      f.pose({ x: (k * (wide ? 0.78 : 0.5) * w + (side ? innerWidth * 0.19 : wide ? 0.12 * w : 0)) * fan, y: center + (1 - up) * 1.1 * tall, s: k ? 0.86 : 1, rx: (1 - up) * 16, ry: k ? -k * lerp(4, 24, fan) : (1 - up) * -34, rz: k * 8 * fan }, performance.now());
     });
     reveal(span(p, 0.6, 0.97));
-  }, { measure: () => { for (const f of F) f.size(); const r = $(".phone", U[1]); w = r.offsetWidth; h = r.offsetHeight; tall = U[1].clientHeight; } });
+  }, { measure: () => {
+    for (const f of F) f.size();
+    const r = $(".phone", U[1]), side = landscape.matches;
+    const h = r.offsetHeight;
+    w = r.offsetWidth; tall = U[1].clientHeight;
+    // Leave room for the fixed nav, then fit the title above the phones or beside them.
+    const bottom = innerWidth > 1000 || side ? tall - 20 : $(".cap", sec).offsetTop - 18;
+    const top = side ? 62 : bottom - h;
+    const font = parseFloat(getComputedStyle(title).fontSize);
+    const slack = Math.max(0, top - 74 - font * 0.78);
+    center = (top + bottom - tall) / 2 - (side ? 0 : slack * 0.25);
+    titleY = side ? 66 - tall * 0.4 : (64 + top - tall) / 2 - slack * 0.12;
+    scale = side ? 0.4 : Math.min(1, Math.max(40, top - 74) / (font * 0.78));
+  } });
 }
 
 /* ---------- Lumingo: she hops along the name, every letter answers in its own language ---------- */
@@ -343,6 +433,23 @@ addEventListener("load", async () => {
       if (!calm) (j ? el.parentElement : el).animate({ transform: ["translateY(70%)", "none"], opacity: [0, 1] }, { duration: 600, delay: j * 70, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
     });
   }; });
+  /* On small screens the cards land in one pile. `order` runs from the bottom card to the top one, `landed` counts those already in the pile. */
+  let stacked = false, landed = -1, order = [0, 1, 2];
+  const settle = () => cards.forEach((card, i) => { card.style.setProperty("--slot", order.indexOf(i)); card.classList.toggle("top", order[Math.max(0, landed - 1)] === i); });
+  const raise = (i) => {
+    const from = order.indexOf(i), to = landed - 1, card = cards[i];
+    if (!stacked || from >= to) return false;
+    order.splice(to, 0, ...order.splice(from, 1));
+    settle();
+    // It slides out from under the others and comes back on top of them.
+    const peek = parseFloat(getComputedStyle(card.parentElement).getPropertyValue("--peek")), aside = `62% ${((from + to) / 2) * peek}px`;
+    if (!calm) card.animate([{ translate: `0 ${from * peek}px`, zIndex: from, easing: "cubic-bezier(.3,0,.4,1)" }, { translate: aside, zIndex: from, offset: 0.42 }, { translate: aside, zIndex: to, offset: 0.42, easing: "cubic-bezier(.3,0,.1,1)" }, { translate: `0 ${to * peek}px`, zIndex: to }], { duration: 560 });
+    return true;
+  };
+  cards.forEach((card, i) => {
+    card.addEventListener("click", (e) => { if (raise(i)) { e.preventDefault(); e.stopPropagation(); } }, true);
+    card.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) raise(i); });
+  });
   const c = document.createElement("canvas").getContext("2d");
   const build = () => {
     const fs = parseFloat(getComputedStyle(h2).fontSize), o = h2.offsetTop;
@@ -350,9 +457,11 @@ addEventListener("load", async () => {
     tops = L.map((s) => { const m = c.measureText(s.textContent), base = (fs - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent; return [o + base - m.actualBoundingBoxAscent, m.actualBoundingBoxAscent]; });
     catWidth = cat.offsetWidth;
     P = [[-catWidth, o + fs * 0.4], ...L.map((s, i) => [s.offsetLeft + s.offsetWidth / 2, tops[i][0]])];
-    const card = cards[2], list = card.parentElement, narrow = innerWidth <= 1000;
-    const left = list.offsetLeft - (narrow ? list.offsetWidth / 2 : list.offsetWidth / 2);
-    P.push([left + card.offsetLeft + card.offsetWidth * (narrow ? 0.84 : 0.8), list.offsetTop + card.offsetTop + 4]);
+    const card = cards[2], list = card.parentElement;
+    stacked = getComputedStyle(list).display === "grid";
+    const front = stacked ? 2 * parseFloat(getComputedStyle(list).getPropertyValue("--peek")) : 0;
+    const left = list.offsetLeft - list.offsetWidth / 2;
+    P.push([left + card.offsetLeft + card.offsetWidth * (stacked ? 0.84 : 0.8), list.offsetTop + card.offsetTop + front + 4]);
   };
   const draw = (v) => {
     p = v;
@@ -365,17 +474,27 @@ addEventListener("load", async () => {
       s.style.transform = `scale(${i === j - 1 ? 1 + dip * 0.16 : 1},${i === j - 1 ? 1 - dip : 1})`;
     });
     const sink = j > 0 && j <= L.length ? dip * tops[j - 1][1] : 0, x = lerp(a[0], b[0], m) - w / 2;
-    const y = lerp(a[1], b[1], m) - Math.sin(m * Math.PI) * H * 0.13 - w * 0.86 + sink;
-    cat.style.transform = `translate(${x}px,${y}px) rotate(${j === n - 1 ? m * 360 : Math.sin(m * Math.PI) * 14}deg) scale(${1 + dip * 0.3},${1 - dip * 0.5})`;
+    const base = lerp(a[1], b[1], m) - w * 0.86 + sink;
+    const roof = stacked ? 74 : 54; // under the bar; on small screens the bubble rises above her head and needs room as well
+    const y = Math.max(roof, base - Math.sin(m * Math.PI) * clamp(base - roof, 0, H * 0.13));
+    cat.style.transform = `translate(${x}px,${y}px) rotate(${j === n - 1 ? m * 360 : Math.sin(m * Math.PI) * (stacked ? 5 : 14)}deg) scale(${1 + dip * 0.3},${1 - dip * 0.5})`;
     hey.classList.toggle("fl", x > innerWidth * (innerWidth > 1000 ? 0.7 : 0.44));
     const word = f >= 1 ? n : j;
     if (j === n - 1 && m > 0 && f < 1) hey.classList.remove("on"); // no bubble during the flip
-    if (word !== said) { said = word; if (word > 0) greet(hey, word - 1); else hey.classList.remove("on"); }
+    if (word !== said) { said = word; if (word > 0 && (stacked ? word < n : y > 108)) greet(hey, word - 1); else hey.classList.remove("on"); }
     const done = u >= n - 0.02;
     if (kick !== +done) { kick = +done; img.src = done ? POSES[2] : POSES[0]; }
     if (done && !begun) { begun = true; tick(tasks[0], true); }
-    if (!picked && why[0].ariaPressed !== String(p > 0.44)) why[0].ariaPressed = String(p > 0.44);
-    cards.forEach((card, i) => { const t = out(span(p, 0.26 + i * 0.17, 0.46 + i * 0.17)); card.style.transform = `translateY(${(1 - t) * 90}svh) rotate(${lerp(i % 2 ? 24 : -24, [-2, 1.5, -1][i], t)}deg)`; });
+    const ready = p > 0.44;
+    if (!picked && why[0].ariaPressed !== String(ready)) why[0].ariaPressed = String(ready);
+    const rise = cards.map((_, i) => out(span(p, 0.26 + i * 0.17, 0.46 + i * 0.17))), inPile = rise.filter(Boolean).length;
+    // The next card always lands on top, whatever was pulled out before it. A choice made at the end stays.
+    if (landed !== inPile) { landed = inPile; order = [0, 1, 2]; settle(); }
+    cards.forEach((card, i) => {
+      const t = rise[i];
+      card.style.transform = `translateY(${(1 - t) * 90}svh) rotate(${lerp(i % 2 ? 24 : -24, [-2, 1.5, -1][i], t)}deg)`;
+      if (card.inert !== !t) card.inert = !t;
+    });
     const h = ease(span(p, 0.5, 0.72));
     const count = String(Math.round(h * 157));
     if (hours.textContent !== count) hours.textContent = count;
@@ -390,18 +509,28 @@ addEventListener("load", async () => {
 /* ---------- Bio: a phrase opens in place and takes the section into its colour ---------- */
 {
   const ab = $(".ab"), bio = $(".bio"), Q = $$(".q");
-  const set = (q, open) => { q.setAttribute("aria-expanded", String(open)); q.nextElementSibling.hidden = !open; };
+  const opened = []; // the last one gives the colour
+  /* The closed text is centred once and its top stays there: whatever opens grows downwards and the page never has to move. */
+  const center = () => {
+    ab.style.alignItems = bio.style.marginTop = "";
+    for (const q of opened) q.nextElementSibling.hidden = true;
+    const top = bio.getBoundingClientRect().top - ab.getBoundingClientRect().top;
+    for (const q of opened) q.nextElementSibling.hidden = false;
+    ab.style.alignItems = "flex-start"; bio.style.marginTop = `${top}px`;
+  };
+  center(); document.fonts.ready.then(center); addEventListener("resize", center);
   for (const q of Q) {
     const m = q.nextElementSibling;
     let i = 0;
     m.innerHTML = m.textContent.replace(/[^\s]+/g, (w) => `<i style="--i:${i++}">${w}</i>`);
     q.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); q.click(); } };
     q.onclick = () => {
-      const open = m.hidden, y = q.getBoundingClientRect().top;
-      for (const o of Q) set(o, o === q && open);
+      const open = m.hidden;
+      m.hidden = !open; q.setAttribute("aria-expanded", String(open));
+      if (open) opened.push(q); else opened.splice(opened.indexOf(q), 1);
       bio.classList.add("used");
-      ab.style.backgroundColor = open ? q.dataset.c : "";
-      scrollBy({ top: q.getBoundingClientRect().top - y, behavior: "instant" }); // keep the pressed phrase under the pointer
+      ab.dataset.page = opened.at(-1)?.dataset.c ?? "#12162e";
+      ab.style.backgroundColor = ab.dataset.page;
     };
   }
 }
@@ -409,20 +538,24 @@ addEventListener("load", async () => {
 /* ---------- Footer: the headline makes room for the contact stripes ---------- */
 {
   const f = $("footer"), h2 = $("footer h2"), L = split(h2), rows = board($(".rows"));
-  let wordW, H;
+  let wordW, H, gap, font;
   const measure = () => {
     H = f.firstElementChild.clientHeight;
+    gap = $(".rows", f).offsetTop - 54;
+    font = parseFloat(getComputedStyle(h2).fontSize);
     wordW = L.reduce((a, l) => a + l.offsetWidth, 0);
   };
   const { redraw } = scrub(f, (p) => {
-    const t = ease(span(p, 0.06, 0.42)), wide = innerWidth > 1000, s = wide ? 0.235 : 0.42, W = innerWidth;
+    const t = ease(span(p, 0.06, 0.42)), wide = innerWidth > 1000, s = Math.min(wide ? 0.235 : 0.42, (gap - 10) / (font * 0.78)), W = innerWidth;
     const pad = wide ? Math.min(56, W * 0.04) : 20;
-    h2.style.transform = `translate(${lerp(0, pad - ((W - wordW) / 2) * s, t)}px,${lerp(0, 31 + H * (wide ? 0.11 : 0.1) - (H / 2) * s, t)}px) scale(${lerp(1, s, t)})`;
+    h2.style.transform = `translate(${lerp(0, pad - ((W - wordW) / 2) * s, t)}px,${lerp(0, 54 + gap / 2 - (H / 2) * s, t)}px) scale(${lerp(1, s, t)})`;
     rows.forEach((r, i) => { const q = 1 - (1 - span(p, 0.26 + i * 0.07, 0.7 + i * 0.07)) ** 3; r.style.translate = `${(i % 2 ? 101 : -101) * (1 - q)}% 0`; });
   }, { measure, soft: 60 });
   document.fonts.ready.then(redraw);
   scrub(f, (p) => L.forEach((l, i) => { const t = out(span(p, 0.35 + i * 0.05, 0.7 + i * 0.05)); l.style.transform = `translateY(${(1 - t) * 60}%) scaleY(${lerp(0.15, 1, t)})`; l.style.transformOrigin = "50% 100%"; }), { enter: true, soft: 60 });
-  $(".up", f).onclick = () => travel(0, clamp(900 + (scrollY / innerHeight) * 170, 1000, 2600)); // back through the whole page
+  $(".up", f).onclick = () => {
+    returnTrip = toTop();
+  };
 }
 
 /* ---------- "About" is several scenes away: its colour rises over the page like the contact sheet and opens on the text ---------- */

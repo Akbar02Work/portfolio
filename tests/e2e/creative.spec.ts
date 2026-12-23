@@ -142,19 +142,21 @@ test("Creative greeting keeps the Russian letterforms on the English page", asyn
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
 });
 
-test("Creative covers: platform tiles match the button, the word clears the list", async ({ page }) => {
+test("Creative covers: platform tiles keep one size on every cover, above the button or on its line, the word clears the list", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/creative/");
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [[1024, 700], [1280, 800], [1440, 820], [1920, 1080], [390, 844], [360, 640]]) {
     await page.setViewportSize({ width, height });
+    const sizes: number[] = [];
     for (const cover of [1, 2]) {
       await page.locator(".tabs button").nth(cover).click();
       const found = await page.evaluate((n) => {
         const pane = document.querySelectorAll(".pane")[n], word = document.querySelectorAll<HTMLElement>(".word")[n], list = pane.querySelector<HTMLElement>(".r")!;
         const box = (el: Element) => el.getBoundingClientRect(), tiles = [...pane.querySelectorAll(".tiles [data-i]")].map(box), button = box(pane.querySelector(".dock .btn")!);
         return {
-          row: Math.abs(tiles.at(-1)!.right - tiles[0].left - button.width), heights: tiles.every((t) => Math.abs(t.height - button.height) < 1), widths: Math.max(...tiles.map((t) => t.width)) - Math.min(...tiles.map((t) => t.width)),
+          row: innerWidth > 1000 ? Math.max(Math.abs(tiles[0].left - button.left), tiles.at(-1)!.right - button.right, tiles.at(-1)!.bottom - button.top) : Math.max(...tiles.map((t) => Math.abs(t.top - button.top)), tiles.at(-1)!.right - button.left, button.right - innerWidth), heights: tiles.every((t) => Math.abs(t.height - button.height) < 1), widths: Math.max(...tiles.map((t) => t.width)) - Math.min(...tiles.map((t) => t.width)),
+          size: tiles[0].width,
           gap: list.offsetHeight ? box(list).top - (box(word).top + parseFloat(word.style.fontSize) * 0.88) : 99,
         };
       }, cover);
@@ -162,7 +164,9 @@ test("Creative covers: platform tiles match the button, the word clears the list
       expect(found.widths).toBeLessThan(1);
       expect(found.heights).toBe(true);
       expect(found.gap).toBeGreaterThan(8);
+      sizes.push(found.size);
     }
+    expect(Math.abs(sizes[0] - sizes[1])).toBeLessThan(1);
   }
 });
 
@@ -261,15 +265,146 @@ test("Creative home: About opens under its curtain and the last button returns t
   await page.locator('.nav a[href="#about"]').click();
   await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector("#about")!.getBoundingClientRect().top))).toBeLessThan(2);
   await expect(page.locator(".veil")).toHaveCount(0);
+  await expect(page.locator(".fan .solid")).toHaveCount(0);
   await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
   await page.getByRole("button", { name: "To top" }).click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 });
 
-test("Creative home draws its phones with the 3D body", async ({ page }) => {
+test("Creative home only builds 3D bodies when the phones are needed", async ({ page }) => {
   await page.goto("/creative/");
+  await expect(page.locator(".phone.solid")).toHaveCount(0);
+  await page.locator(".tabs button").nth(1).click();
+  await expect(page.locator(".rec .phone.solid")).toHaveCount(1);
+  await page.locator(".vn").evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
   await expect(page.locator(".phone.solid")).toHaveCount(4);
   await expect(page.locator(".phone .turned")).toHaveCount(0);
+});
+
+test("Creative home keeps the controls reachable on short and narrow screens", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [width, height] of [[320, 568], [384, 740], [568, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/creative/");
+    await page.evaluate(() => document.fonts.ready);
+    for (const button of await page.locator(".tabs button").all()) {
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+      await button.click();
+      await expect(page.locator(".pane.on a.btn, .pane.on .cv")).toBeInViewport({ ratio: 0.99 });
+    }
+    await page.locator(".lu").evaluate((el) => el.scrollIntoView({ block: "end", behavior: "instant" }));
+    const cards = page.locator(".cards > li"), heading = { position: { x: 24, y: 12 } };
+    await expect(cards.nth(2)).toHaveClass(/\btop\b/);
+    const [pile, dock] = await Promise.all([cards.nth(2).boundingBox(), page.locator(".lu .cap .btn").boundingBox()]);
+    if (width < 540) expect(pile!.y + pile!.height).toBeLessThan(dock!.y);
+    expect(pile!.y + pile!.height).toBeLessThanOrEqual(height);
+    const initial = await page.locator(".todo b").textContent();
+    await cards.first().click(heading); // the headings of the lower cards stay in sight and bring them up
+    await expect(cards.first()).toHaveClass(/\btop\b/);
+    await page.locator(".why button").nth(1).click();
+    await expect(page.locator(".hrs b")).toHaveText("157");
+    await cards.nth(1).click(heading);
+    await expect(cards.nth(1)).toHaveClass(/\btop\b/);
+    await cards.nth(2).click(heading);
+    await expect(cards.nth(2)).toHaveClass(/\btop\b/);
+    await expect(page.locator(".todo b")).not.toHaveText(initial!);
+    await page.locator(".todo button").last().click();
+    await expect(page.locator(".todo button").last()).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".lu .cap .btn")).toBeInViewport({ ratio: 0.99 });
+    await page.locator("footer").evaluate((el) => el.scrollIntoView({ block: "end", behavior: "instant" }));
+    await expect(page.locator("footer .rows")).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator("footer .up")).toBeInViewport({ ratio: 0.99 });
+  }
+});
+
+test("Creative bio opens and closes without moving the page", async ({ page }) => {
+  for (const viewport of [{ width: 390, height: 670 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/creative/");
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator(".ab").evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+    const place = (i: number) => page.locator(".q").nth(i).evaluate((q) => [Math.round(scrollY), Math.round(q.getBoundingClientRect().top)]);
+    for (const i of [1, 1, 1, 0, 1, 0, 2, 2]) {
+      const before = await place(i);
+      await page.locator(".q").nth(i).evaluate((q: HTMLElement) => q.click());
+      await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
+      expect(await place(i)).toEqual(before);
+    }
+  }
+});
+
+test("Creative cover on a phone: two lines about me on the left, the CV on the right", async ({ page }) => {
+  for (const locale of ["ru", "en"]) for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 670 });
+    await page.goto("/creative/");
+    await page.evaluate((l) => localStorage.setItem("locale", l), locale);
+    await page.reload();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator(".pane.on .cv")).toHaveCSS("transform", "none");
+    const [job, cv, lines] = await Promise.all([page.locator(".job").boundingBox(), page.locator(".cv .face").boundingBox(), page.locator(".job span").evaluateAll((all) => all.map((s) => { const r = document.createRange(); r.selectNodeContents(s); const b = r.getBoundingClientRect(); return [b.top, b.right]; }))]);
+    expect(lines[1][0]).toBeGreaterThan(lines[0][0] + 10);
+    expect(Math.max(...lines.map((l) => l[1]))).toBeLessThan(cv!.x);
+    expect(cv!.x + cv!.width).toBeLessThanOrEqual(width - 12);
+    expect(Math.abs(cv!.y + cv!.height - job!.y - job!.height)).toBeLessThan(3);
+    // The sheet is as tall as the text beside it and only sways on a press.
+    const sheet = page.locator(".cv .sheet"), [paper, text] = await Promise.all([sheet.boundingBox(), page.locator(".pane.on .big").boundingBox()]);
+    expect(Math.abs(paper!.y - text!.y)).toBeLessThan(10);
+    if (locale === "en" || width !== 390) continue;
+    const tilt = () => sheet.evaluate((el) => Math.sign(new DOMMatrix(getComputedStyle(el).transform).b));
+    expect(await tilt()).toBe(-1);
+    await page.locator(".cv").evaluate((a: HTMLElement) => { a.addEventListener("click", (e) => e.preventDefault(), { once: true }); a.click(); });
+    await expect.poll(tilt).toBe(1);
+    expect(Math.abs((await sheet.boundingBox())!.y - text!.y)).toBeLessThan(16);
+    await expect.poll(tilt).toBe(-1);
+  }
+});
+
+test("Creative Lumingo: greetings on a phone fit between the bar and the name", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 670 });
+  await page.goto("/creative/");
+  await page.evaluate(() => document.fonts.ready);
+  for (const at of [0.18, 0.3, 0.4, 0.55, 0.65]) {
+    await page.locator(".lu").evaluate((el, v) => { const r = el.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + (r.height - innerHeight) * v, behavior: "instant" }); }, at);
+    const bubble = page.locator(".cat .hi");
+    await expect(bubble).toHaveClass(/\bon\b/);
+    await expect(bubble).toHaveCSS("transform", "none");
+    const box = (await bubble.boundingBox())!;
+    expect(box.y).toBeGreaterThan(54);
+    const letters = await page.locator(".lu h2").evaluate((h2) => { // the upper edge of the capital letter
+      const size = parseFloat(getComputedStyle(h2).fontSize), c = document.createElement("canvas").getContext("2d")!;
+      c.font = `900 ${size}px Unbounded`;
+      const m = c.measureText("L");
+      return h2.getBoundingClientRect().top + (size - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
+    });
+    expect(box.y + box.height).toBeLessThanOrEqual(letters + 1);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+});
+
+test("Creative Voice Notes: the sound ring closes round the icon", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 670 });
+  await page.goto("/creative/voicenotes");
+  await page.evaluate(() => scrollTo({ top: innerHeight * 6.7, behavior: "instant" }));
+  await expect(page.locator(".place .pl.b .wo.bl").first()).toHaveCSS("opacity", "1");
+  await page.locator(".place .pl.b").focus();
+  await page.keyboard.press("Enter");
+  if (!await page.locator(".place.sky").count()) await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => { // the middle of everything drawn against the middle of the cloud
+    const c = document.querySelector<HTMLCanvasElement>(".place canvas")!, k = c.width / c.clientWidth, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let x0 = Infinity, x1 = 0, y0 = Infinity, y1 = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 128) { const n = (i - 3) / 4, x = n % c.width, y = Math.floor(n / c.width); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const o = document.querySelector(".place .cloud")!.getBoundingClientRect(), p = c.getBoundingClientRect();
+    return Math.hypot((x0 + x1) / 2 / k + p.left - o.left - o.width / 2, (y0 + y1) / 2 / k + p.top - o.top - o.height / 2);
+  })).toBeLessThan(9);
+});
+
+test("Creative Voice Notes: the first press anywhere readies both recordings", async ({ page }) => {
+  await page.addInitScript(() => { const ready: string[] = [], load = HTMLMediaElement.prototype.load; HTMLMediaElement.prototype.load = function () { ready.push(this.src.split("/").pop()!); load.call(this); }; Object.assign(window, { ready }); });
+  await page.goto("/creative/voicenotes");
+  await page.evaluate(() => scrollTo({ top: innerHeight * 7.9, behavior: "instant" }));
+  await page.locator('[data-tint="3"]').click();
+  expect(await page.evaluate(() => (window as unknown as { ready: string[] }).ready)).toContain("name.mp4");
 });
 
 test("Business opens Creative, and its project pages are reachable", async ({ page }) => {
@@ -298,14 +433,145 @@ test("Creative lets the browser scroll and applies motion preferences without re
   await expect(phone).toHaveClass(/turned/);
 });
 
-test("Creative skips the story by keyboard and focuses the description", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+test("Creative Voice Notes: every scene on a phone fills the height with even margins", async ({ page }) => {
+  for (const [width, height] of [[320, 568], [360, 780], [375, 812], [430, 932], [768, 1024]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/creative/voicenotes");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator(".story")).toHaveAttribute("data-page", /./);
+    for (const [at, text] of [[2.55, ".e2"], [3.6, ".steps li:nth-child(1)"], [4.65, ".steps li:nth-child(2)"], [5.8, ".steps li:nth-child(3)"], [6.9, ".place .fs"], [8.1, ".tint"]] as const) {
+      await page.evaluate((v) => scrollTo({ top: innerHeight * v, behavior: "instant" }), at);
+      await expect.poll(() => page.evaluate((s) => { // the free height above the phone against the free height under the text
+        const phone = document.querySelector(".ph")!.getBoundingClientRect(), end = Math.max(...[...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect().bottom));
+        const above = phone.top - 52, under = innerHeight - end;
+        return above > 0 && under > 0 && Math.max(above, under) < innerHeight * 0.13;
+      }, text), { message: `${width}x${height}, ${text}` }).toBe(true);
+    }
+  }
+});
+
+test("Creative Voice Notes: the phone turns by hand, sideways for good, up and down only while it is held, and never fast", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/creative/voicenotes");
-  await page.getByRole("link", { name: "Skip to details" }).press("Enter");
-  await expect(page.locator("#inside")).toBeFocused();
-  await expect(page.locator("#inside")).toBeInViewport();
-  await page.keyboard.press("Tab");
-  await expect(page.locator(".tell button").first()).toBeFocused();
+  await expect(page.locator(".story")).toHaveAttribute("data-page", /./);
+  await page.evaluate(() => scrollTo({ top: innerHeight * 8.1, behavior: "instant" }));
+  await expect(page.locator(".rig")).toHaveClass(/free/);
+  await expect(page.locator(".grab")).toHaveCSS("touch-action", "pan-y");
+  await page.evaluate(() => {
+    const phone = document.querySelector(".ph")!, log: number[][] = []; let last: number | null = null, sum = 0;
+    const look = (t: number) => {
+      const m = new DOMMatrix(getComputedStyle(phone).transform), yaw = Math.atan2(-m.m13, m.m11) * 180 / Math.PI;
+      if (last !== null) sum += yaw - last - Math.round((yaw - last) / 360) * 360;
+      last = yaw; log.push([t, sum]); requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look); Object.assign(window, { turnLog: log });
+  });
+  const turned = () => page.evaluate(() => (window as unknown as { turnLog: number[][] }).turnLog.at(-1)![1]);
+  const { x, y, width, height } = (await page.locator(".grab").boundingBox())!;
+  await page.mouse.move(x + width * 0.3, y + height / 2);
+  await expect.poll(async () => { const a = await turned(); await page.waitForTimeout(200); return Math.abs(await turned() - a); }).toBeLessThan(0.2);
+  const rest = await turned();
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.3, y + height * 0.9, { steps: 5 });
+  await page.waitForTimeout(300);
+  expect(Math.abs(await turned() - rest)).toBeLessThan(25); // only the mouse tilt goes away
+  const tipped = () => page.evaluate(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector(".ph")!).transform); return Math.abs(Math.atan2(m.m23, Math.hypot(m.m21, m.m22)) * 180 / Math.PI); });
+  await expect.poll(tipped).toBeGreaterThan(20);
+  expect(await tipped()).toBeLessThanOrEqual(45);
+  const start = await turned();
+  await page.mouse.move(x + width * 0.9, y + height * 0.9, { steps: 3 });
+  await expect.poll(async () => await turned() - start).toBeGreaterThan(50);
+  await page.mouse.up();
+  const fastest = await page.evaluate(() => { const l = (window as unknown as { turnLog: number[][] }).turnLog; return Math.max(...l.slice(8).map(([t, a], i) => Math.abs(a - l[i][1]) / (t - l[i][0]) * 1000)); });
+  expect(fastest).toBeLessThan(260);
+  await expect.poll(tipped, { timeout: 12_000 }).toBeLessThan(8); // let go, it stands up again; a slow machine draws it in slow motion
+  await page.evaluate(() => scrollTo({ top: innerHeight * 5.8, behavior: "instant" }));
+  await expect(page.locator(".rig")).not.toHaveClass(/free/);
+});
+
+test("Creative Voice Notes: the open layers never reach the title on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 326, height: 700 });
+  await page.goto("/creative/voicenotes");
+  await page.locator(".in .pile").evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const least = await page.evaluate(async () => {
+    const title = document.querySelector(".in h2")!, layers = [...document.querySelectorAll(".lay > *")], names = document.querySelectorAll<HTMLElement>(".tell button");
+    let gap = Infinity; const begin = performance.now();
+    for (let i = 0; performance.now() - begin < 4000;) {
+      if (performance.now() - begin > (i + 1) * 800 && i < 4) names[++i % 4].click();
+      gap = Math.min(gap, Math.min(...layers.map((l) => l.getBoundingClientRect().top)) - title.getBoundingClientRect().bottom);
+      await new Promise(requestAnimationFrame);
+    }
+    return gap;
+  });
+  expect(least).toBeGreaterThan(16);
+});
+
+test("Creative header hides what scrolls under it, from the very top of the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 703 });
+  const back = () => page.evaluate(() => { const c = getComputedStyle(document.querySelector(".nav")!, "::before"); return { top: c.top, opacity: c.opacity, solid: !/rgba|\/|transparent/.test(c.backgroundColor) }; });
+  for (const [path, stops] of [["", [0.3, 1.5]], ["voicenotes", [10.1]], ["lumingo", [1.6, 6.7]]] as const) {
+    await page.goto(`/creative/${path}`);
+    await expect.poll(async () => (await back()).opacity).toBe("0"); // nothing to hide yet
+    const spare = await page.evaluate(() => document.querySelector(".nav")!.getBoundingClientRect().bottom - Math.max(...[...document.querySelectorAll(".nav button")].map((b) => b.getBoundingClientRect().bottom)));
+    expect(spare).toBeGreaterThanOrEqual(8); // the bar melts below the buttons, not behind them
+    for (const at of stops) {
+      await page.evaluate((v) => scrollTo({ top: innerHeight * v, behavior: "instant" }), at);
+      await expect.poll(back).toEqual({ top: "0px", opacity: "1", solid: true });
+    }
+  }
+});
+
+test("Creative footer stays on one line on the narrowest phones", async ({ page }) => {
+  for (const width of [320, 326, 360]) {
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto("/creative/voicenotes");
+    const [credit, up] = await page.locator("footer .base > *").evaluateAll((all) => all.map((el) => { const r = document.createRange(); r.selectNodeContents(el); const box = el.getBoundingClientRect(); return { lines: r.getClientRects().length, left: box.left, right: box.right }; }));
+    expect(credit.lines).toBe(1); expect(up.lines).toBe(1);
+    expect(credit.right).toBeLessThan(up.left); expect(up.right).toBeLessThanOrEqual(width);
+  }
+});
+
+test("Creative Voice Notes: on a phone the title of the inside comes first, then the layers, then the list", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/creative/voicenotes");
+  await expect(page.locator(".wip")).toHaveCount(0);
+  const [title, layers, list] = await page.evaluate(() => [".in h2", ".in .pile", ".in ul"].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.top, r.bottom]; }));
+  expect(title[1]).toBeLessThanOrEqual(layers[0]);
+  expect(layers[1]).toBeLessThanOrEqual(list[0]);
+});
+
+test("Creative on an iPhone: the lines that colour Safari's bars follow the scene, the footer and the contacts", async ({ page }) => {
+  await page.addInitScript(() => { const real = CSS.supports.bind(CSS); CSS.supports = ((...a: [string, string]) => a[0] === "-webkit-touch-callout" || real(...a)) as typeof CSS.supports; });
+  await page.setViewportSize({ width: 390, height: 744 });
+  const lines = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".edge")].map((e) => [e.getBoundingClientRect().top === 0 ? "top" : "bottom", getComputedStyle(e).backgroundColor, e.offsetHeight]).sort((a, b) => (a[0] < b[0] ? 1 : -1)));
+  const both = (top: string, bottom = top) => [["top", top, 8], ["bottom", bottom, 8]];
+  const pink = "rgb(197, 44, 94)", dark = "rgb(18, 22, 46)";
+  await page.goto("/creative/voicenotes");
+  await expect(page.locator(".story")).toHaveAttribute("data-page", /./);
+  await expect.poll(lines).toEqual(both(pink));
+  for (const [at, colour] of [[4.65, "rgb(254, 247, 240)"], [8.1, pink]] as const) {
+    await page.evaluate((v) => scrollTo({ top: innerHeight * v, behavior: "instant" }), at);
+    await expect.poll(lines).toEqual(both(colour));
+  }
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await expect.poll(async () => (await lines())[1]).toEqual(["bottom", dark, 8]);
+  await page.locator(".nav .btn").click();
+  await expect.poll(lines).toEqual(both(dark));
+  await expect(page.locator("dialog[open] .edge")).toHaveCount(2);
+});
+
+test("Creative footers hold only the credit and a soft ride to the top", async ({ page }) => {
+  for (const path of ["", "voicenotes", "lumingo"]) {
+    await page.goto(`/creative/${path}`);
+    await expect(page.locator(".skip")).toHaveCount(0);
+    await expect(page.locator("footer .base > *")).toHaveText(["Designed & built by Akbar", "To top"]);
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    const from = await page.evaluate(() => scrollY);
+    await page.getByRole("button", { name: "To top" }).click();
+    await expect.poll(() => page.evaluate(() => scrollY), { intervals: [50] }).toBeLessThan(from - 50);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0); // it rides, not jumps
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  }
 });
 
 test("Creative contacts reset the copy confirmation when reopened", async ({ page }) => {
