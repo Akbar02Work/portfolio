@@ -1,5 +1,5 @@
 // The end of a project page: the next project introduces itself in its own manner.
-import { $, calm, clamp, lerp } from "./core.js";
+import { $, calm, clamp, lerp, motion } from "./core.js";
 import { lang } from "./lang.js";
 
 const root = $(".nx"), word = $(".wd2", root), label = $(".lb", root);
@@ -7,12 +7,16 @@ const letters = (text) => [...text].map((c) => { const s = document.createElemen
 
 /** Runs `frame` only while the block is on screen. */
 const live = (frame, enter) => {
-  let raf = 0, last = 0;
+  let raf = 0, last = 0, visible = false;
   const step = (now) => { frame(Math.min(0.04, (now - last) / 1000), now / 1000); last = now; raf = requestAnimationFrame(step); };
-  new IntersectionObserver(([e]) => {
+  const update = () => {
     cancelAnimationFrame(raf); raf = 0;
-    if (e.isIntersecting) { enter?.(); last = performance.now(); if (calm) frame(0, 0); else raf = requestAnimationFrame(step); }
-  }, { threshold: 0.12 }).observe(root);
+    if (!visible) return;
+    enter?.(); last = performance.now();
+    if (calm) frame(0, 0); else raf = requestAnimationFrame(step);
+  };
+  motion.addEventListener("change", update);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; update(); }, { threshold: 0.12 }).observe(root);
 };
 let mouse = null;
 root.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") mouse = e.clientX; });
@@ -71,6 +75,7 @@ if (root.classList.contains("lum")) {
   const set = () => { build(); if (calm) { at = to = 6; from = 5; t = 1; frame(0, 0); } };
   document.fonts.load("900 100px Unbounded", "Lumıngo").catch(() => {}).then(set); set();
   addEventListener("resize", set);
+  motion.addEventListener("change", set);
   cat.onclick = (e) => {
     if (calm || e.ctrlKey || e.metaKey || e.shiftKey) return; // an ordinary link then
     e.preventDefault();

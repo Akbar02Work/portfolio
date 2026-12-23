@@ -16,8 +16,12 @@ const mimeTypes = {
   ".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8",
 };
 
-export const compileRoute = (source) =>
-  new RegExp(`^${source.replace(/:[a-zA-Z]+\*/g, "(.*)").replace(/:[a-zA-Z]+/g, "([^/]+)")}$`);
+export const compileRoute = (source) => {
+  const pattern = /^[\w./-]+$/.test(source)
+    ? source.replaceAll(".", "\\.")
+    : source.replace(/:[a-zA-Z]+\*/g, "(.*)").replace(/:[a-zA-Z]+/g, "([^/]+)");
+  return new RegExp(`^${pattern}$`);
+};
 
 export const isSafePathname = (pathname) =>
   pathname.startsWith("/") && !pathname.includes("\0") && !pathname.split("/").some((s) => s === "." || s === "..");

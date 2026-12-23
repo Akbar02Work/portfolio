@@ -1,77 +1,162 @@
-import { $, $$, clamp, ease, lerp, out, scrub, span } from "./core.js";
+// The Lumingo page is one day of learning: the scroll walks Lumi through a town, the visitor picks up four words, orders a coffee with them and sees how far the minutes of a day reach.
+import { $, $$, calm, clamp, ease, lerp, scrub, span } from "./core.js";
 import { lang, tr } from "./lang.js";
+import { ISLAND, PIER, PLANKS, VAN, WORDS, hour } from "./town-plan.js";
 
-/* A tangled wish straightens into a route: the same points move from a knot onto a road. */
-{
-  const N = 320, TAU = Math.PI * 2, st = $(".knot .st"), svg = $(".line"), core = $(".core"), edge = $(".edge"), h1 = $(".h1"), h2 = $(".h2"), mess = $$(".mess span"), intro = $(".intro"), stops = $$(".stops li"), [c1, c2] = $$(".cat");
-  let W = 0, H = 0, wide = true, knot = [], road = [], catWidth = 0, straight = false;
-  const STOP = [0.17, 0.39, 0.61, 0.83];
-  const roadAt = (t) => (wide ? [lerp(-0.06, 1.06, t) * W, H * (0.64 + 0.085 * Math.sin(t * TAU * 1.35 + 0.4))] : [W * (0.2 + 0.075 * Math.sin(t * TAU * 1.5)), lerp(0.29, 1.08, t) * H]);
-  const build = () => {
-    W = st.clientWidth; H = st.clientHeight; wide = W > 1000;
-    catWidth = c1.offsetWidth; straight = false;
-    svg.style.setProperty("--sw", `${clamp(W * 0.014, 9, 20)}px`);
-    knot = []; road = [];
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, a = 0.62 + 0.38 * Math.cos(TAU * 2.6 * t + 0.6);
-      const fade = Math.min(1, t * 9, (1 - t) * 9), kx = W * (0.5 + 0.43 * a * Math.sin(TAU * 3 * t + 0.5)), ky = H * (0.46 + 0.3 * (0.7 + 0.3 * Math.sin(TAU * 4 * t)) * Math.cos(TAU * 4 * t + 1.2));
-      const [ex, ey] = t < 0.5 ? [-40, H * 0.72] : [W + 40, H * 0.3], f = ease(fade);
-      knot.push([lerp(ex, kx, f), lerp(ey, ky, f)]); road.push(roadAt(t));
+const root = $(".town"), st = $(".st", root), cv = $("canvas", st), cues = $$(".cue", st), order = $(".order"), line = $(".line"), tray = $$(".tray li"), chips = $$(".chip"), tell = $(".tell"), shout = $(".shout"), gloss = $(".gloss"), range = $("#m");
+const mild = (t) => t * t * (3 - 2 * t);
+
+/* ---------- The day in screens of scroll ---------- */
+const LENGTH = 9.2, HOLD = [[1.25, 2], [2.5, 3.2], [3.7, 4.35], [4.85, 5.5]], CAFE = [6.1, 7.3], SEA = [7.95, LENGTH];
+const between = (keys) => (s) => { let i = 0; while (i < keys.length - 2 && s >= keys[i + 1][0]) i++; const [a, ...A] = keys[i], [b, ...B] = keys[i + 1], t = mild(span(s, a, b)); return A.map((v, j) => lerp(v, B[j], t)); };
+// eye x y z, look at x y z, field of view, slide of the picture x y
+const HERO = [6, 15, 60, 23, 3, -4, 37, 0, 0.1], HEROT = [-13, 18, 52, 9, 3.4, -4, 50, 0, 0.26];
+const shots = (wide) => {
+  const near = (x, side, d = 18) => (wide ? [x + side * 4.5, 4.6, d, x, 2.5, 0, 34, 0.3, -0.04] : [x + side * 4, 5.4, d * 1.36, x, 2.6, 0, 50, 0, 0.3]);
+  const K = [[0, ...(wide ? HERO : HEROT)], [0.25, ...(wide ? HERO : HEROT)]];
+  WORDS.forEach((w, i) => { const v = near(w.x, i % 2 ? 1 : -1, w.w > 9 ? 20 : 17.5); K.push([HOLD[i][0], ...v], [HOLD[i][1], ...v]); });
+  const cafe = wide ? [50, 4.2, 17.5, 52, 2.7, 1, 34, 0.26, 0.06] : [50, 4.8, 23, 52, 3, 1, 50, 0, 0.3], sea = wide ? [71, 10, 46, 85.5, 1.8, 2, 34, 0, -0.12] : [52, 11.5, 20.5, 80, 0, 4.2, 56, 0, -0.12];
+  K.push([CAFE[0], ...cafe], [CAFE[1], ...cafe], [SEA[0], ...sea], [LENGTH, ...sea]);
+  return between(K);
+};
+const daylight = between([[0, 0], [4, 0.4], [6.1, 0.56], [7.3, 0.66], [8, 0.74], [8.5, 0.8], [LENGTH - 0.02, 1], [LENGTH, 1]]);
+
+/* Lumi: along the road, then up onto the letters of every word. */
+const top = (i) => WORDS[i].top - 0.12;
+let SPOTS = [];
+const settle = () => { SPOTS = [[0, 1.3, 0, 4.3], ...WORDS.map((w, i) => [i, w.x + [1.2, -2.6, 1.7, -1.9][i], top(i), 2.25]), [0, 49.6, 0.62, 4.85], [0, PIER - 1.4, 0, 4.4]]; };
+const LEGS = [[0.3, HOLD[0][0]], [HOLD[0][1], HOLD[1][0]], [HOLD[1][1], HOLD[2][0]], [HOLD[2][1], HOLD[3][0]], [HOLD[3][1], CAFE[0]], [CAFE[1], 7.75]];
+const walk = (s) => {
+  let i = 0; while (i < LEGS.length - 1 && s >= LEGS[i + 1][0]) i++;
+  const t = span(s, ...LEGS[i]), a = SPOTS[i], b = SPOTS[i + 1], down = span(t, 0, 0.2), go = span(t, 0.12, 0.86), up = span(t, 0.78, 1), x = lerp(a[1], b[1], mild(go));
+  const arc = (k, from, to) => lerp(from, to, k) + Math.sin(k * Math.PI) * 1.5 * (Math.abs(from - to) > 0.2 ? 1 : 0), high = t < 0.5 ? arc(down, a[2], 0) : arc(up, 0, b[2]);
+  const stride = go > 0.1 && go < 0.95 ? Math.abs(Math.sin(x * 1.05)) : 0;
+  const roof = mild(span(x, VAN.x - 4.7, VAN.x - 3.2)) * (1 - mild(span(x, VAN.x + 2.6, VAN.x + 4))); // the post van is in the way: over its roof, not behind it
+  return { x, y: Math.max(high, roof * VAN.roof) + Math.sin(roof * Math.PI) * 0.7 + stride * (roof > 0.5 ? 0.2 : 0.42), z: lerp(t < 0.5 ? lerp(a[3], 4.3, down) : lerp(4.3, b[3], up), VAN.z, roof), hop: stride };
+};
+
+/* ---------- Words: a chip flies off the letters into the pocket ---------- */
+let world = null, wide = true, stage = -1, had = 0, done = false, cheer = 0, here = false, night = null;
+const chipOf = (id) => chips.find((c) => c.dataset.w === id);
+const collect = (n) => {
+  if (n === had) return;
+  WORDS.forEach((w, i) => {
+    const c = chipOf(w.id), on = i < n; if (c.classList.contains("got") === on) return;
+    c.classList.toggle("got", on);
+    if (!on && !done && c.parentNode === line) home(c);
+    if (on && !calm && world && n === had + 1) {
+      const r = c.getBoundingClientRect(), o = st.getBoundingClientRect(), [x, y] = world.project([w.x, w.mid, 1.4]), dx = x + o.left - r.left - r.width / 2, dy = y + o.top - r.top - r.height / 2;
+      c.animate([{ transform: `translate(${dx}px,${dy}px) scale(3.4) rotate(-8deg)`, opacity: 0 }, { transform: `translate(${dx * 0.8}px,${dy * 1.12}px) scale(2.6) rotate(6deg)`, opacity: 1, offset: 0.25 }, { transform: "none", opacity: 1 }], { duration: 900, easing: "cubic-bezier(.5,0,.15,1)" });
     }
-  };
-  const line = (p) => {
-    if (straight && p >= 0.5) return;
-    straight = p >= 0.5;
-    const m = ease(span(p, 0.1, 0.5));
-    let d = "";
-    for (let i = 0; i <= N; i++) {
-      const w = clamp(m * 1.5 - (i / N) * 0.5), e = ease(w), wob = (1 - e) * Math.sin(i * 0.07 + p * 22) * 9;
-      d += `${i ? "L" : "M"}${(lerp(knot[i][0], road[i][0], e) + wob).toFixed(1)} ${(lerp(knot[i][1], road[i][1], e) + wob).toFixed(1)}`;
-    }
-    core.setAttribute("d", d); edge.setAttribute("d", d); edge.style.opacity = 1 - m;
-  };
-  const draw = (p) => {
-    line(p);
-    const drop = span(p, 0.05, 0.32);
-    h1.style.transform = `translateY(${-ease(span(p, 0.12, 0.36)) * 95}svh) rotate(${span(p, 0.12, 0.36) * -6}deg)`;
-    intro.style.opacity = 1 - span(p, 0.03, 0.12); intro.style.visibility = p > 0.12 ? "hidden" : "visible";
-    mess.forEach((s, i) => { const t = clamp(drop * 1.6 - i * 0.12); s.style.transform = `translateY(${t * t * 105}svh) rotate(calc(var(--a) + ${t * (i % 2 ? 50 : -50)}deg))`; });
-    const hk = out(span(p, 0.3, 0.44)); h2.style.opacity = hk; h2.style.transform = `translateY(${(1 - hk) * 60}px)`;
-    const go = span(p, 0.5, 0.95), at = lerp(wide ? 0.05 : 0, STOP[3], ease(go));
-    stops.forEach((s, i) => { const [x, y] = roadAt(STOP[i]), k = clamp((at - STOP[i] + 0.05) / 0.05), b = k <= 0 ? 0 : 1 + 0.35 * Math.sin(k * Math.PI); s.style.transform = `translate(${x}px,${y}px) scale(${k < 1 ? k * b : 1})`; s.style.visibility = k > 0 ? "visible" : "hidden"; });
-    // Lumi sits puzzled on the knot, then walks the road.
-    const c = catWidth, [rx, ry] = roadAt(at), sit = [W * (wide ? 0.58 : 0.34), H * (wide ? 0.76 : 0.79)], s = ease(span(p, 0.3, 0.5)), hop = Math.abs(Math.sin(at * 40)) * 22 * (go > 0 && go < 1 ? 1 : 0);
-    const X = lerp(sit[0], rx, s) - c * (wide ? 0.5 : lerp(0.5, 0.72, s)), Y = lerp(sit[1] - c / 2, ry - c * (wide ? 1 : 0.55), s) - hop - Math.sin(s * Math.PI) * 120, T = `translate(${X}px,${Y}px) rotate(${Math.sin(at * 40) * 6 * (go > 0 && go < 1)}deg)`;
-    c1.style.transform = c2.style.transform = T; c1.style.opacity = go >= 0.98 ? 0 : 1; c2.style.opacity = go >= 0.98 ? 1 : 0;
-  };
-  scrub($(".knot"), draw, { measure: build });
-}
+  });
+  had = n;
+};
+/* Moves an element to a new parent and lets it travel there instead of jumping. */
+const carry = (el, to) => { const a = el.getBoundingClientRect(); to.append(el); const b = el.getBoundingClientRect(); if (!calm) el.animate({ transform: [`translate(${a.left - b.left}px,${a.top - b.top}px)`, "none"] }, { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); };
+const slot = new Map(chips.map((c) => [c, c.parentNode])), home = (c) => carry(c, slot.get(c));
 
-/* Same arithmetic as the product demo: six study days a week for nine months, 180 hours to B1. */
-{
-  const inp = $("#m"), track = $(".track"), val = $(".min b"), txt = $(".min span"), ver = $(".verdict");
-  let last = +inp.value;
-  const paint = () => {
-    const m = +inp.value, h = Math.round((274 * (6 / 7) * m) / 60), r = h / 180;
-    track.style.setProperty("--v", Math.min(1, r * 0.72));
-    track.style.setProperty("--tilt", `${clamp((m - last) * 2.4, -18, 18)}deg`); last = m;
-    clearTimeout(paint.id); paint.id = setTimeout(() => track.style.setProperty("--tilt", "0deg"), 160);
-    val.textContent = h; txt.textContent = lang === "en" ? `hours in 9 months at ${m} minutes a day` : `${h % 10 === 1 && h % 100 !== 11 ? "час" : h % 10 > 1 && h % 10 < 5 && !(h % 100 > 11 && h % 100 < 15) ? "часа" : "часов"} за 9 месяцев, если заниматься по ${m} минут в день`;
-    ver.textContent = tr(r >= 1 ? "Хватит" : r >= 0.8 ? "Реально, при регулярности" : "Пока не хватает");
-    inp.setAttribute("aria-valuetext", lang === "en" ? `${m} minutes a day, ${h} hours. ${ver.textContent}` : `${m} минут в день, ${h} часов. ${ver.textContent}`);
-  };
-  inp.oninput = paint; paint();
-}
+/* ---------- The order. Both polite word orders are right in Spanish, so both pass. ---------- */
+const RIGHT = ["hola quisiera cafe favor", "hola favor quisiera cafe"];
+let voice = null, back = 0;
+const listen = () => { voice = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("es")).sort((a, b) => b.localService - a.localService)[0] ?? null; for (const b of $$(".ear")) b.hidden = !voice; };
+if ("speechSynthesis" in window) { listen(); speechSynthesis.addEventListener?.("voiceschanged", listen); }
+const say = (text) => { if (!voice) return; const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.rate = 0.88; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+for (const b of $$(".ear")) b.onclick = () => say(b.closest(".card").dataset.say);
+const check = () => {
+  const said = $$(".chip", line).map((c) => c.dataset.w);
+  if (said.length < 4) { tell.textContent = tr("Нажимайте на слова по порядку."); return; }
+  if (RIGHT.includes(said.join(" "))) {
+    done = true; cheer = performance.now(); order.classList.add("done"); for (const c of chips) c.disabled = true;
+    tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); $("h2", tell.parentNode).textContent = tr("Заказ принят"); say(said[1] === "favor" ? "Hola, por favor, quisiera un café." : "Hola, quisiera un café, por favor."); loop.kick(); return;
+  }
+  tell.textContent = tr(said[0] !== "hola" ? "Почти. Начните с приветствия." : "Почти. Quisiera стоит прямо перед тем, чего хочется.");
+  back = setTimeout(() => { for (const c of $$(".chip", line)) home(c); }, 1700); // the words go home by themselves, the hint stays
+  if (!calm) line.animate({ transform: ["none", "translateX(-9px)", "translateX(8px)", "translateX(-5px)", "none"] }, 380);
+};
+for (const c of chips) c.onclick = () => { clearTimeout(back); if (c.parentNode === line) home(c); else { carry(c, line); say(c.textContent.replace(",", "")); } check(); };
 
+/* ---------- The bridge: six study days a week for nine months, one plank for every six hours ---------- */
+let laid = 0, minutes = +range.value;
+const planks = Array.from({ length: PLANKS }, () => ({ k: 0, v: 0 }));
+const count = () => {
+  minutes = +range.value;
+  const h = Math.round((274 * (6 / 7) * minutes) / 60), r = h / 180, word = h % 10 === 1 && h % 100 !== 11 ? "час" : h % 10 > 1 && h % 10 < 5 && !(h % 100 > 11 && h % 100 < 15) ? "часа" : "часов";
+  laid = Math.min(PLANKS, Math.floor(h / 6)); $(".sum b").textContent = h; $(".sum span").textContent = lang === "en" ? "hours in 9 months" : `${word} за 9 месяцев`; $(".drag output").textContent = minutes;
+  range.style.setProperty("--v", (minutes - 10) / 50); $(".verdict").textContent = tr(r >= 1 ? "Хватит" : r >= 0.8 ? "Реально, при регулярности" : "Пока не хватает");
+  range.setAttribute("aria-valuetext", lang === "en" ? `${minutes} minutes a day, ${h} hours. ${$(".verdict").textContent}` : `${minutes} минут в день, ${h} ${word}. ${$(".verdict").textContent}`);
+};
+range.oninput = () => { count(); loop?.kick(); }; count();
+
+/* ---------- Without a graphics card the same walk is a row of pictures, taken in the same town: [picture, hour, what a narrow screen shows of it] ---------- */
+const STILLS = [["start", 0, 12], ["hola", 0.12, 84], ["quisiera", 0.27, 84], ["cafe", 0.36, 85], ["favor", 0.47, 84], ["luz", 0.6, 75], ["sea", 0.77, 72], ["served", 0.6, 75], ["island", 1, 72]];
+let plain = false, still = -1;
+const paint = (n) => {
+  if (n === still) return; still = n; const m = new Image(); m.className = "still"; m.alt = ""; m.src = `img/town/${STILLS[n][0]}.webp`; m.style.objectPosition = `${STILLS[n][2]}% 50%`;
+  m.decode().then(() => {
+    if (still !== n) return; const rest = $$(".still", st), alone = () => { if (still === n) for (const o of rest) o.remove(); };
+    $(".intro").before(m); if (calm) alone(); else m.animate({ opacity: [0, 1] }, 400).finished.then(alone, alone);
+  }, () => {});
+};
+
+/* ---------- One frame ---------- */
+let shot = shots(true), loop = null, last = 0, sea = PIER - 1.4, lean = [0, 0], aim = [0, 0], cup = 0, seen = -1, busy = false;
+const show = (n) => { if (n === stage) return; stage = n; cues.forEach((c, i) => { const on = i === n || (n === 6 && i === 7); c.classList.toggle("on", on); c.inert = !on; }); };
+const draw = (p, now) => {
+  const calls = p !== seen || busy, going = calls && now - last < 60; // the sea alone is content with 30 frames a second, a scroll or a jump gets them all
+  if (world && !calm && !calls && now - last < 30) return here;
+  const s = p * LENGTH, dt = clamp((now - last) / 1000, 0, 0.05), time = now / 1000; last = now; seen = p;
+  const at = HOLD.findIndex(([a, b]) => s > a - 0.2 && s < b + 0.12), atCafe = s > CAFE[0] - 0.2 && s < CAFE[1] + 0.05, atSea = s > SEA[0] - 0.35;
+  show(s < 0.45 ? 0 : at >= 0 ? at + 1 : atCafe ? 5 : atSea ? 6 : -1);
+  collect(HOLD.filter(([a]) => s > a + 0.3).length);
+  order.classList.toggle("on", s > HOLD[0][0] - 0.3 && s < CAFE[1] + 0.05); order.classList.toggle("open", atCafe);
+  for (const c of chips) { const off = !atCafe || done; if (c.disabled !== off) c.disabled = off; }
+  if (!atCafe) shout.classList.remove("on");
+  if (plain && stage >= 0) paint(stage === 5 && done ? 7 : stage === 6 && laid === PLANKS ? 8 : stage);
+  const day = plain ? STILLS[Math.max(0, still)][1] : daylight(s)[0], o = hour(day), dark = o.night[0] > 0.4, page = `rgb(${o.top.map((v) => Math.round(v * 32) * 8).join(" ")})`;
+  if (page !== night) { night = page; root.dataset.page = page; root.dataset.bar = dark ? "light" : "dark"; st.classList.toggle("dark", dark); }
+  if (!world) return false;
+
+  // planks fall one after another, each with a small bounce
+  const open = s > 7.45; let ready = 0;
+  planks.forEach((q, i) => {
+    const goal = open && i < laid && (!i || planks[i - 1].k > 0.35) ? 1 : i + 1 < PLANKS && planks[i + 1].k > 0.6 && open ? 1 : 0;
+    if (calm) { q.k = open && i < laid ? 1 : 0; q.v = 0; } else for (let j = 0; j < 3; j++) { q.v += ((goal - q.k) * 420 - q.v * 26) * (dt / 3); q.k += q.v * (dt / 3); }
+    if (q.k > 0.8) ready = i + 1;
+  });
+  const across = ready === PLANKS, goal = ready ? (across ? ISLAND - 3.4 : PIER + ready - 1) : PIER - 1.4, gap = goal - sea, stride = clamp(gap * 2.2, -13, 13) * dt; sea = calm ? goal : sea + (Math.abs(stride) > Math.abs(gap) ? gap : stride);
+  const onSea = span(s, 7.6, 7.9), w = walk(s), moving = onSea > 0.5 && Math.abs(gap) > 0.12, joy = done ? span(now - cheer, 0, 900) : 0;
+  cup = done ? (calm ? 1 : Math.min(1, joy * 1.6)) : 0;
+  const x = lerp(w.x, sea, onSea), jump = moving ? Math.abs(Math.sin(sea * 1.3)) : w.hop, y = lerp(w.y, 0, onSea) + (moving ? jump * 0.5 : 0) + (atCafe && joy > 0 && joy < 1 ? Math.abs(Math.sin(joy * Math.PI * 2)) * 1.1 : 0);
+  const h = laid / PLANKS, pose = onSea > 0.5 ? (across ? "cool" : moving ? "main" : h < 0.8 ? "support" : "main") : atCafe ? (done ? "cool" : "main") : at >= 0 && s > HOLD[at][0] + 0.25 ? "wink" : "main";
+  const breath = calm ? 1 : 1 + Math.sin(time * 2.6) * 0.018 - (1 - jump) * (moving || w.hop ? 0.09 : 0);
+  lean = lean.map((v, i) => v + (aim[i] - v) * (1 - Math.exp(-dt * 5)));
+  busy = !calm && (moving || (joy > 0 && joy < 1) || lean.some((v, i) => Math.abs(aim[i] - v) > 0.004) || planks.some((q) => Math.abs(q.v) > 0.02));
+  const c = shot(s), away = Math.hypot(c[0] - c[3], c[2] - c[5]) * 0.035;
+  world.draw({ cam: { eye: [c[0] + lean[0] * away, c[1] - lean[1] * away * 0.5, c[2]], at: c.slice(3, 6), fov: c[6], shift: c.slice(7) }, day, time: calm ? 0 : time, going, planks: planks.map((q) => q.k), cup, cat: { x, y, z: lerp(w.z, 4.4, onSea), size: wide ? 2.1 : 2.3, squash: breath, tilt: jump ? Math.sin(x * 1.05) * 0.1 : 0, pose } });
+  if (shout.classList.contains("on")) { const [a, b] = world.project([53, 2.9, 0.4]); shout.style.transform = `translate(${Math.min(a, st.clientWidth - (wide ? 320 : 236))}px,${b}px)`; }
+  return here && !calm && (busy || !world.lazy); // the sea and the steam never stop while they can be seen
+};
+const measure = () => { wide = innerWidth > 1000; shot = shots(wide); world?.size(); };
+loop = scrub(root, draw, { measure });
+new IntersectionObserver(([e]) => { here = e.isIntersecting; if (here) loop.kick(); }).observe(root);
+const flat = () => { world = null; plain = true; root.classList.remove("ready"); root.classList.add("plain"); loop.redraw(); };
+import("./town.js").then((m) => m.town(cv)).then((t) => { if (!t) return flat(); world = t; settle(); root.classList.add("ready"); loop.redraw(); loop.kick(); }).catch((e) => { console.warn(e); flat(); });
+cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); flat(); });
+
+/* Every sign of the street explains itself. */
+const MEAN = { HOTEL: "Гостиница", "PANADERÍA": "Пекарня", FLORES: "Цветы", "LIBRERÍA": "Книжный магазин", CORREOS: "Почта", HELADOS: "Мороженое", FARMACIA: "Аптека", CINE: "Кино", "CAFÉ LUZ": "Кафе «Свет»", "PUERTO DE LA LUZ": "Гавань Света", B1: "Можно жить и работать" };
+const point = (e) => {
+  const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = world?.sign(x, y);
+  if (e.pointerType === "mouse") aim = [x / r.width - 0.5, y / r.height - 0.5];
+  gloss.classList.toggle("on", Boolean(s)); cv.style.cursor = s ? "help" : ""; if (!s) return;
+  $("b", gloss).textContent = s.text; $("span", gloss).textContent = tr(MEAN[s.text]); const [a, b] = world.tip(s); gloss.style.transform = `translate(${clamp(a, 110, r.width - 110)}px,${b}px)`;
+};
+cv.addEventListener("pointermove", point); cv.addEventListener("pointerdown", (e) => { point(e); const s = $("b", gloss).textContent; if (gloss.classList.contains("on") && s !== "B1") say(s.toLowerCase()); });
+cv.addEventListener("pointerleave", () => gloss.classList.remove("on")); addEventListener("scroll", () => gloss.classList.remove("on"), { passive: true });
+
+/* ---------- The product itself: five steps, one screen ---------- */
 {
-  const reel = $(".reel"), st = $(".shots .st"), F = $$(".reel figure");
-  let width, travel, centers;
-  const measure = () => {
-    width = st.clientWidth; travel = reel.scrollWidth - width;
-    centers = F.map((f) => f.offsetLeft + f.offsetWidth / 2);
-  };
-  scrub($(".shots"), (p) => {
-    const x = travel * p; reel.style.transform = `translateX(${-x}px)`;
-    F.forEach((f, i) => { const c = clamp((centers[i] - x) / width - 0.5, -1, 1); f.style.transform = `rotate(${c * 5}deg) translateY(${Math.abs(c) * 5}%)`; });
-  }, { measure });
+  const B = $$(".demo button"), S = $$(".screen img");
+  const pick = (n) => { B.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n))); S.forEach((m, i) => m.classList.toggle("on", i === n)); };
+  B.forEach((b, i) => { b.onclick = () => pick(i); b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") pick(i); }); });
 }

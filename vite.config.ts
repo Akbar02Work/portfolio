@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv, normalizePath, type Plugin, type ViteDevServer } from "vite";
+import { defineConfig, loadEnv, normalizePath, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
 import path from "path";
@@ -9,6 +9,28 @@ import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } fr
 import { messages } from "./src/i18n/messages.ts";
 import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait.ts";
 import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
+import vercelConfig from "./vercel.json" with { type: "json" };
+
+function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
+  const isCreativePath = ({ source }: { source: string }) => source === "/creative" || source.startsWith("/creative/");
+  const withBase = (route: string) => `${server.config.base}${route.slice(1)}`;
+  const redirects = new Map(vercelConfig.redirects.filter(isCreativePath).map((rule) => [withBase(rule.source), rule]));
+  const rewrites = new Map(vercelConfig.rewrites.filter(isCreativePath).map((rule) => [withBase(rule.source), rule]));
+
+  server.middlewares.use((req, res, next) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const redirect = redirects.get(url.pathname);
+    if (redirect) {
+      res.writeHead(redirect.permanent ? 308 : 307, { Location: withBase(redirect.destination) + url.search });
+      res.end();
+      return;
+    }
+
+    const rewrite = rewrites.get(url.pathname);
+    if (rewrite) req.url = withBase(rewrite.destination) + url.search;
+    next();
+  });
+}
 
 const alternatesFor = (neutralPath: string) => [
   ...LOCALES.map((locale) => ({ hrefLang: HTML_LANG[locale], path: localizePath(neutralPath, locale) })),
@@ -72,12 +94,11 @@ export default defineConfig(({ mode }) => {
       {
         name: "static-version-dev-routes",
         apply: "serve",
+        configurePreviewServer: configureCreativeRoutes,
         configureServer(server: ViteDevServer) {
+          configureCreativeRoutes(server);
           server.middlewares.use((req, res, next) => {
             const url = new URL(req.url ?? "/", "http://localhost");
-            const creativePath = `${server.config.base}creative`;
-            if (url.pathname === creativePath) { res.writeHead(307, { Location: `${creativePath}/${url.search}` }); res.end(); return; }
-            if (url.pathname === `${creativePath}/`) req.url = `${creativePath}/index.html${url.search}`;
             const archivePath = `${server.config.base}old`;
             if (url.pathname === archivePath) { res.writeHead(307, { Location: `${archivePath}/${url.search}` }); res.end(); return; }
             if (url.pathname === `${archivePath}/` || url.pathname === `${archivePath}/projects` || url.pathname.startsWith(`${archivePath}/projects/`) || url.pathname === `${archivePath}/easter`) {

@@ -1,0 +1,222 @@
+// The town of the Lumingo page on a canvas (WebGL 2): paper-flat colour, ink outlines, hard shadows. What stands in it is built in town-build.js.
+import { clamp } from "./core.js";
+import { GLASS, GROW, INK, LAMP, LINE, ROOM, SEA, cross, dot, kit, norm, unit } from "./town-kit.js";
+import { PIER, TABLE, WORDS, hour, stir } from "./town-plan.js";
+import { paper } from "./town-print.js";
+
+const ink = unit(INK).map((v) => v.toFixed(3)).join(", ");
+
+/* ---------- Matrices, column by column ---------- */
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const look = (eye, at) => { const z = norm(eye.map((v, i) => v - at[i])), x = norm(cross([0, 1, 0], z)), y = cross(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]); };
+/** `sx`, `sy` slide the picture inside the frame without turning the camera: the scene makes room for the text. */
+const lens = (fov, aspect, sx, sy) => { const f = 1 / Math.tan((fov * Math.PI) / 360), n = 2, r = 420; return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, -sx, -sy, (r + n) / (n - r), -1, 0, 0, (2 * r * n) / (n - r), 0]); };
+const place = (x, y, z, s = 1, sy = s, turn = 0, tilt = 0) => { const c = Math.cos(turn), d = Math.sin(turn), a = Math.cos(tilt), b = Math.sin(tilt); return new Float32Array([c * a * s, b * s, -d * a * s, 0, -c * b * sy, a * sy, d * b * sy, 0, d * s, 0, c * s, 0, x, y, z, 1]); };
+const SELF = place(0, 0, 0);
+/** Whether a box can be seen through a matrix. */
+const sees = (m, lo, hi, near) => { for (let r = 0; r < 3; r++) for (const s of [1, -1]) { if (r === 2 && s < 0 && near) continue; const a = m[3] * 1 + s * m[r], b = m[7] + s * m[4 + r], c = m[11] + s * m[8 + r], d = m[15] + s * m[12 + r]; if (a * (a > 0 ? hi[0] : lo[0]) + b * (b > 0 ? hi[1] : lo[1]) + c * (c > 0 ? hi[2] : lo[2]) + d < 0) return false; } return true; };
+
+/* ---------- Shaders ---------- */
+const NEAR = 1 / 58; // metres to a pixel of the screen: below this the small things are shown
+// `pen` is the width of an outline in metres: steady on the screen from afar, steady in the town from nearby
+const MOVE = `uniform mat4 VP, M; uniform float px, dots, time;
+vec3 blow(vec3 w, float k){ return k > 0. ? w + k * vec3(.05 * sin(time * 1.7 + w.x * 1.1 + w.y), .03 * sin(time * 2.3 + w.x * 1.7), .17 * sin(time * 2.1 + w.x * 1.6 - w.y * .7)) : w; }
+float pen(float w){ return clamp(px * w * dots * 1.25, .04, .34); }`;
+// in `sun` the blurred edge of a shadow is tightened again: hard, and without steps
+const LIGHT = `uniform vec3 L, light, shade, haze, eye; uniform highp sampler2DShadow SM; uniform float night, grain;
+float sun(vec3 s){ if (any(greaterThan(abs(s.xy - .5), vec2(.495)))) return 1.; vec2 t = vec2(grain * .75, grain * .25); float a = textureLod(SM, vec3(s.xy + t.xy, s.z), 0.) + textureLod(SM, vec3(s.xy + vec2(-t.y, t.x), s.z), 0.) + textureLod(SM, vec3(s.xy - t.xy, s.z), 0.) + textureLod(SM, vec3(s.xy + vec2(t.y, -t.x), s.z), 0.); return smoothstep(.28, .72, a * .25); }
+vec3 air(vec3 c, vec3 w){ return mix(c, haze, .62 * smoothstep(38., 190., distance(eye, w))); }`;
+const SOLID = [`#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 f; layout(location=3) in vec4 c;
+uniform mat4 SP; ${MOVE} out vec3 N, W, S; flat out vec4 K; flat out float Q;
+void main(){ int k = int(c.a * 255. + .5); vec4 w = M * vec4(p, 1.); bool own = k == ${GLASS} || k == ${ROOM}; N = normalize(mat3(M) * n.xyz); S = (SP * vec4(w.xyz + N * .05, 1.)).xyz * .5 + .5; if (!own) w.xyz = blow(w.xyz, f.w); gl_Position = VP * w; K = c; Q = f.w; W = w.xyz; }`, `#version 300 es
+precision highp float; in vec3 N, W, S; flat in vec4 K; flat in float Q; out vec4 O; uniform float time; uniform vec3 sea, disc; uniform vec4 orb; uniform vec2 view; ${LIGHT}
+void main(){ int k = int(K.a * 255. + .5); vec3 n = normalize(N), c = K.rgb, warm = vec3(1.08, .9, .62);
+  float d = dot(n, L), e0 = fwidth(d), e1 = e0 < 1e-5 ? .04 : min(e0, .05), lit = smoothstep(.26 - e1, .26 + e1, d); if (lit > 0.) lit *= sun(S); // a curved shape turns away from the sun along a sharp line, a flat one all at once and slowly
+  if (k == ${SEA}) { lit = .55 + .45 * lit; vec2 q = W.xz * vec2(.16, .5); float a = sin(q.x + sin(q.y * 1.7) * 1.4 + time * .35) + sin(q.y * 2.6 + time * .5) * .5, e = fwidth(a), foam = smoothstep(1.28 - e, 1.28 + e, a); c = mix(sea, vec3(1), foam * .4);
+    if (orb.w > 0.) { float r = log2(max(2., distance(eye.xz, W.xz))) * 15., x = (gl_FragCoord.x / view.x * 2. - 1. - orb.x) * orb.z; for (int j = 0; j < 2; j++) { float u = r + float(j) * .5, i = floor(u), h = fract(sin(i * 12.9898 + float(j) * 4.7) * 43758.5453), v = x - (h - .5) * (j == 0 ? .06 : .2), w = (j == 0 ? .03 + .1 * fract(h * 57.) : .012 + .04 * fract(h * 91.)) * (.75 + .25 * sin(time * 1.4 + i * 2.1)), b = v * v / w / w + pow((fract(u) - .5) / .26, 2.), g = min(fwidth(b), .5); c = mix(c, disc, orb.w * (1. - smoothstep(1. - g, 1. + g, b))); } } }
+  vec3 o = c * mix(shade, light, lit) * (.94 + .06 * n.y);
+  if (k == ${GLASS}) { float on = smoothstep(Q * .7 + .12, Q * .7 + .2, night) * step(.02, Q); o = mix(o + .13 * step(.62, fract((W.x + W.y) * .42)) * (1. - night), vec3(1., .82, .36), on); }
+  if (k == ${ROOM}) { o = mix(o, c * vec3(1., .97, .9), .5 * (1. - night)); float on = smoothstep(Q * .7 + .12, Q * .7 + .2, night) * step(.02, Q); o = mix(o, c * warm, on); }
+  if (k == ${LAMP}) o = mix(o, vec3(1., .92, .6), smoothstep(.08, .4, night));
+  O = vec4(air(o, W), 1.); }`];
+const EDGE = [`#version 300 es
+layout(location=0) in vec3 p; layout(location=2) in vec4 f; ${MOVE} out vec3 W;
+void main(){ vec4 w = M * vec4(p, 1.); w.xyz = blow(w.xyz, f.w); gl_Position = VP * w; w.xyz += normalize(mat3(M) * f.xyz + 1e-6) * length(f.xyz) * ${GROW.toFixed(1)} * pen(gl_Position.w); W = w.xyz; gl_Position = VP * w; }`, `#version 300 es
+precision highp float; in vec3 W; out vec4 O; uniform vec3 haze, eye; uniform float night;
+void main(){ O = vec4(mix(mix(vec3(${ink}), vec3(.055, .045, .1), night), haze, .62 * smoothstep(38., 190., distance(eye, W))), 1.); }`];
+// A pen line that would be thinner than a pixel stays one pixel wide and turns pale instead: nothing flickers on the way.
+const LINES = [`#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 f; layout(location=3) in vec4 c; ${MOVE} out vec3 W; out float A; flat out vec3 K;
+void main(){ vec4 w = M * vec4(p, 1.); w.xyz = blow(w.xyz, f.w); gl_Position = VP * w; float u = px * gl_Position.w, l = length(f.xyz), h = l * ${GROW.toFixed(1)} * pen(gl_Position.w), thin = min(1., h / (u * .6)); if (l > .004) w.xyz += normalize(mat3(M) * f.xyz) * max(h, u * .6); A = (l > .004 ? thin : 1.) * mix(1., smoothstep(${NEAR.toFixed(4)}, ${(NEAR * 0.7).toFixed(4)}, u), n.w); K = c.rgb; W = w.xyz; gl_Position = VP * w; gl_Position.z -= 4e-5 * gl_Position.w; }`, `#version 300 es
+precision highp float; in vec3 W; in float A; flat in vec3 K; out vec4 O; uniform vec3 haze, eye, shade, light; uniform float night;
+void main(){ vec3 c = mix(K * mix(shade, light, .6), vec3(.055, .045, .1), night * .5); O = vec4(mix(c, haze, .62 * smoothstep(38., 190., distance(eye, W))), 1.) * A; }`];
+/* Everything drawn on the sheet. `own`: a little light of its own, so that Lumi and the words can be read at night; less than 0: it is only there at night. */
+const PRINT = [`#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec2 t; layout(location=3) in float b; uniform mat4 SP; uniform vec4 R; ${MOVE} out vec3 W, S; out vec2 T; flat out float B, D; uniform vec3 L;
+void main(){ vec4 w = M * vec4(p, 1.); vec3 g = normalize(mat3(M) * n.xyz); S = (SP * vec4(w.xyz + g * .07, 1.)).xyz * .5 + .5; w.xyz = blow(w.xyz, b); gl_Position = VP * w; D = dot(g, L); W = w.xyz; T = R.xy + t * R.zw; B = n.w; }`, `#version 300 es
+precision highp float; in vec3 W, S; in vec2 T; flat in float B, D; out vec4 O; uniform sampler2D A; uniform float own; ${LIGHT.replace("uniform vec3 L,", "uniform vec3")}
+void main(){ vec4 c = texture(A, T, -.6); if (c.a < .01) discard; if (B < 0.) { O = c * smoothstep(.15, .6, night); return; }
+  float lit = smoothstep(.22, .3, D); if (lit > 0.) lit *= sun(S); vec3 o = c.rgb * mix(mix(shade, light, lit), vec3(1.), max(clamp(own + B * night, 0., 1.), B > .7 ? .55 : 0.)); O = vec4(air(o / c.a, W) * c.a, c.a); }`];
+const CAST = [`#version 300 es
+layout(location=0) in vec3 p; uniform mat4 VP, M; void main(){ gl_Position = VP * M * vec4(p, 1.); }`, `#version 300 es
+precision mediump float; void main(){}`];
+const CASTP = [`#version 300 es
+layout(location=0) in vec3 p; layout(location=2) in vec2 t; uniform mat4 VP, M; uniform vec4 R; out vec2 T; void main(){ gl_Position = VP * M * vec4(p, 1.); T = R.xy + t * R.zw; }`, `#version 300 es
+precision mediump float; in vec2 T; uniform sampler2D A; void main(){ if (texture(A, T).a < .5) discard; }`];
+const SKY = [`#version 300 es
+out vec2 q; void main(){ q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(q, .99999, 1.); }`, `#version 300 es
+precision highp float; in vec2 q; out vec4 O; uniform vec3 top, haze, disc; uniform vec4 orb; uniform float aspect, night, dot1, big;
+void main(){ vec3 c = mix(haze, top, smoothstep(-.15, .95, q.y)); vec2 g = vec2(q.x * aspect, q.y) * 15., i = floor(g); float h = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5), r = length(fract(g) - .5 - (vec2(h, fract(h * 57.)) - .5) * .6), e = fwidth(g.y);
+  c = mix(c, vec3(1., .95, .8), night * step(.8, h) * (1. - smoothstep(.05, .05 + e, r))); vec2 o = vec2((q.x - orb.x) * aspect, q.y - orb.y); float d = length(o), f = fwidth(d);
+  c = mix(c, vec3(${ink}), (1. - smoothstep(big + dot1, big + dot1 + f, d)) * (1. - night)); vec3 m = disc; o /= big; for (int j = 0; j < 4; j++) { vec3 k = j == 0 ? vec3(-.32, .3, .2) : j == 1 ? vec3(.34, .06, .14) : j == 2 ? vec3(-.1, -.42, .17) : vec3(.3, .55, .1); m = mix(m, disc * .88, night * (1. - smoothstep(k.z - f / big, k.z, distance(o, k.xy)))); }
+  c = mix(c, m, 1. - smoothstep(big - f, big, d)); O = vec4(c, 1.); }`];
+
+/* ---------- The giant letters: their edge is read off the drawing and pulled back into a body ---------- */
+const DEPTH = [1.5, 2.07];
+/** Closed outlines of everything in a drawing that is at least half covered, as points between the pixels. */
+const outlines = (a, w, h) => {
+  const v = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : a[(y * w + x) * 4 + 3]), next = new Map(), id = (x, y, s) => (y * (w + 2) + x) * 2 + s, P = new Map(), T = 128;
+  const cut = (x, y, s) => { const i = id(x + 1, y + 1, s), p = v(x, y), q = s ? v(x, y + 1) : v(x + 1, y), k = (T - p) / (q - p); if (!P.has(i)) P.set(i, s ? [x, y + k] : [x + k, y]); return i; };
+  for (let y = -1; y < h; y++) for (let x = -1; x < w; x++) {
+    const c = (v(x, y) >= T ? 1 : 0) | (v(x + 1, y) >= T ? 2 : 0) | (v(x + 1, y + 1) >= T ? 4 : 0) | (v(x, y + 1) >= T ? 8 : 0); if (!c || c === 15) continue;
+    const u = () => cut(x, y, 0), r = () => cut(x + 1, y, 1), d = () => cut(x, y + 1, 0), l = () => cut(x, y, 1), go = (f, t) => next.set(f, t); // the covered side stays on the right hand
+    switch (c) { case 1: go(u(), l()); break; case 2: go(r(), u()); break; case 3: go(r(), l()); break; case 4: go(d(), r()); break; case 5: go(u(), r()); go(d(), l()); break; case 6: go(d(), u()); break; case 7: go(d(), l()); break; case 8: go(l(), d()); break; case 9: go(u(), d()); break; case 10: go(l(), u()); go(r(), d()); break; case 11: go(r(), d()); break; case 12: go(l(), r()); break; case 13: go(u(), r()); break; case 14: go(l(), u()); break; }
+  }
+  const loops = []; while (next.size) { const loop = [], from = next.keys().next().value; let i = from; do { loop.push(P.get(i)); const j = next.get(i); next.delete(i); i = j; } while (i !== undefined && i !== from); if (loop.length > 12) loops.push(loop); } return loops;
+};
+/** Fewer points, the same line: drops those that lie closer to it than `e`. */
+const plain = (p, e) => { const keep = new Uint8Array(p.length), go = (a, b) => { const [x, y] = p[a], [u, v] = p[b % p.length], l = Math.hypot(u - x, v - y) || 1; let m = 0, k = 0; for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i][0] - x) * (v - y) - (p[i][1] - y) * (u - x)) / l; if (d > m) { m = d; k = i; } } if (m > e) { go(a, k); keep[k] = 1; go(k, b); } }, h = p.length >> 1; keep[0] = keep[h] = 1; go(0, h); go(h, p.length); return p.filter((_, i) => keep[i]); };
+
+/** The town is built beside the page, in a worker; where that cannot be had, here. */
+const built = () => new Promise((ok, no) => { const w = new Worker(new URL("./town-work.js", import.meta.url), { type: "module" }); w.onmessage = (e) => { ok(e.data); w.terminate(); }; w.onerror = (e) => { e.preventDefault(); no(e); }; }).catch(async () => (await import("./town-build.js")).build());
+
+/** Opens the town on a canvas. Resolves to null without WebGL 2, and where the processor would have to draw instead of a graphics card. */
+export async function town(cv) {
+  const gl = cv.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
+  if (!gl) return null;
+  const name = String(gl.getParameter(gl.RENDERER)), more = name.includes("WebGL") && gl.getExtension("WEBGL_debug_renderer_info"), weak = /intel|swiftshader|llvmpipe|basic render|mali-[4t]|mali-g[35]|adreno\D*[3-6][01]\d/i.test(more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : name);
+  const small = Math.min(innerWidth, innerHeight) < 600, font = "900 100px Unbounded, sans-serif";
+  // the graphics card prepares the shaders while the town is being built
+  const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) }; };
+  const P = { solid: make(SOLID), edge: make(EDGE), line: make(LINES), print: make(PRINT), cast: make(CAST), castp: make(CASTP), sky: make(SKY) };
+  const POSES = ["main", "wink", "cool", "support"].map((n) => { const m = new Image(); m.fetchPriority = "high"; m.src = `img/lumi-${n}.webp`; return { n, m }; });
+  const [world] = await Promise.all([built(), document.fonts.load(font, "¡HOLAÉÍ!").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
+  const texts = [...new Map(world.signs.map((s) => [s.text + s.ink, [s.text + s.ink, s.text, s.ink]])).values()], top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const { cv: art, cells, read } = paper(texts, WORDS, POSES, small || top < 4096 ? 0.5 : 1);
+  for (const { p } of Object.values(P)) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
+
+  /* ---------- Bodies ---------- */
+  const attr = (i, n, type, at, whole = false) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, !whole, 24, at); };
+  const load = ({ v, i, parts }) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i, gl.STATIC_DRAW); attr(0, 3, gl.FLOAT, 0, true); attr(1, 4, gl.BYTE, 12); attr(2, 4, gl.BYTE, 16); attr(3, 4, gl.UNSIGNED_BYTE, 20); return { vao, still: parts.filter((p) => p.name[0] !== "@"), loose: new Map(parts.filter((p) => p.name[0] === "@").map((p) => [p.name.slice(1), p])) }; };
+  const letters = kit();
+  for (const w of WORDS) {
+    const { data, width: pw, height: ph } = read(w.id), h = w.w / cells.get(w.id).ratio, k = w.w / pw, X = (u) => w.x - w.w / 2 + (u + 0.5) * k, Y = (u) => 0.14 + h - (u + 0.5) * k; w.top = 0.14 + h; w.mid = 0.14 + h / 2;
+    const loops = outlines(data, pw, ph).map((l) => plain(l, 0.3).map(([a, b]) => [X(a), Y(b)]));
+    letters.chunk(w.id, () => { for (const l of loops) {
+      const n = l.length, N = l.map(([a, b], i) => { const [e, f] = l[(i + 1) % n], d = Math.hypot(e - a, f - b) || 1; return [(b - f) / d, (e - a) / d]; }), G = N.map((q, i) => { const e = N[(i + n - 1) % n], d = Math.max(0.6, 1 + e[0] * q[0] + e[1] * q[1]); return [(e[0] + q[0]) / d, (e[1] + q[1]) / d]; });
+      const near = (i, j) => { const [a, b] = N[i], [e, f] = N[j]; if (a * e + b * f < 0.8) return N[i]; const d = Math.hypot(a + e, b + f); return [(a + e) / d, (b + f) / d]; }, [z0, z1] = DEPTH, put = (i, z, q, s) => letters.put(l[i][0], l[i][1], z, q[0], q[1], 0, G[i][0], G[i][1], s, w.side, 0);
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = near(i, (i + n - 1) % n), b = near(i, j); letters.four(put(i, z0, a, -1), put(j, z0, b, -1), put(j, z1, b, 0), put(i, z1, a, 0)); }
+      const e = l.map((q, i) => [0, 1].map((s) => letters.put(q[0], q[1], z0, 0, 0, 1, G[i][0] * s, G[i][1] * s, 0, INK, LINE))); e.forEach(([a, b], i) => letters.band(a, e[(i + 1) % n][0], e[(i + 1) % n][1], b));
+    } });
+  }
+  const bodies = [load(world), load(letters.done())]; world.v = world.i = null; // the graphics card has them now
+
+  /* ---------- Drawings: signs and posters, then the faces of the words, then a square for Lumi ---------- */
+  const Q = [], quad = ({ c, u, v, n, w, h }, cell, own = 0, wind = 0) => { const at = (a, b) => [0, 1, 2].map((i) => c[i] + u[i] * a * w + v[i] * b * h); for (const [a, b] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) Q.push([at(a, b), n, own, cell.u + (a + 0.5) * cell.w, cell.v + (0.5 - b) * cell.h, Array.isArray(wind) ? wind[a < 0 ? 0 : 1] : wind]); };
+  const Z = { u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1] }, signs = world.signs, count = {};
+  for (const s of world.prints) if (s.own >= 0) quad(s, cells.get(s.name), s.own, s.wind);
+  for (const s of signs) {
+    const c = cells.get(s.text + s.ink); s.w = Math.min(s.w, s.tall * c.ratio); s.h = s.w / c.ratio; if (!s.cloth) { quad(s, c, 0.5); continue; }
+    const n = 10, a = 0.5 - s.w / s.cloth.w / 2; for (let i = 0; i < n; i++) { const at = (k) => Math.min(1, (a + (k * s.w) / s.cloth.w) * 1.7), q = (i + 0.5) / n; quad({ ...s, c: s.c.map((v, j) => v + s.u[j] * (q - 0.5) * s.w), w: s.w / n }, { ...c, u: c.u + (c.w * i) / n, w: c.w / n }, 0.5, [at(i / n), at((i + 1) / n)]); } // letters on a flag bend with it
+  }
+  count.sign = Q.length; for (const w of WORDS) quad({ ...Z, c: [w.x, w.mid, DEPTH[1]], w: w.w, h: w.w / cells.get(w.id).ratio }, cells.get(w.id), 0.5);
+  count.word = Q.length; quad({ ...Z, c: [0, 0.5, 0], w: 1, h: 1 }, { u: 0, v: 0, w: 1, h: 1 });
+  count.cat = Q.length; for (const s of world.prints) if (s.own < 0) quad(s, cells.get(s.name), -1);
+  count.all = Q.length;
+  const flat = gl.createVertexArray(), none = gl.createVertexArray(), qb = new ArrayBuffer(Q.length * 24), qf = new Float32Array(qb), qi = new Int8Array(qb), qs = new Uint16Array(qb);
+  Q.forEach(([p, n, own, u, v, wind], i) => { qf.set(p, i * 6); n.forEach((e, j) => (qi[i * 24 + 12 + j] = Math.round(e * 127))); qi[i * 24 + 15] = Math.round(own * 127); qs[i * 12 + 8] = Math.round(u * 65535); qs[i * 12 + 9] = Math.round(v * 65535); qi[i * 24 + 20] = Math.round(wind * 127); });
+  gl.bindVertexArray(flat); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, qb, gl.STATIC_DRAW); attr(0, 3, gl.FLOAT, 0, true); attr(1, 4, gl.BYTE, 12); attr(2, 2, gl.UNSIGNED_SHORT, 16); attr(3, 1, gl.BYTE, 20);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D); art.width = art.height = 1;
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, small ? 2 : 4);
+
+  /* ---------- Shadows ---------- */
+  const fb = gl.createFramebuffer(); let D = 0, depth = null;
+  const dark = (d) => { D = d; if (depth) gl.deleteTexture(depth); depth = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, depth); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, D, D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
+  const FULL = small || top < 4096 ? 2048 : 4096; dark(weak ? 2048 : FULL);
+
+  let W = 1, H = 1, dots = 2, VP = SELF, cast = "", SUN = null, odd = false;
+  /* The picture is as fine as the machine can draw in time: one that cannot keep up gets a smaller picture, not a slow one. A screen that never shows more than 30 frames a second (a phone that saves its battery) is not a slow machine: there a smaller picture changes nothing, so the full one comes back. */
+  const LEAST = 0.5; let scale = weak ? 0.75 : 1, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
+  const size = () => { W = cv.clientWidth; H = cv.clientHeight; dots = Math.min(Math.max(devicePixelRatio || 1, 1.25), 2, Math.sqrt(6.5e6 / Math.max(1, W * H))) * scale; cv.width = Math.round(W * dots); cv.height = Math.round(H * dots); };
+  const resize = (s, d) => { scale = s; run = 0; pace = 16; if (d !== D) { dark(d); cast = ""; } size(); };
+  const judge = (going) => {
+    const now = performance.now(), d = now - was; was = now; if (!going || d > 400) { run = 0; pace = 16; return; }
+    pace += (Math.min(d, 120) - pace) * 0.1; if (++run < 20 || steady) return;
+    if (pace > 24) { if (tried && pace > tried.pace * 0.9 && tried.pace < 37) { steady = true; resize(tried.scale, tried.D); } else if (scale > LEAST) { tried ??= { pace, scale, D }; resize(Math.max(LEAST, scale * clamp(Math.sqrt(15 / pace), 0.5, 0.75)), 2048); } else lazy = pace > 45; }
+    else if (pace < 17.6 && scale < 1 && rises && run > 240) { rises--; tried = null; resize(Math.min(1, scale * 1.25), D); }
+  };
+  const range = (list, r) => { if (!r[1]) return; const l = list[list.length - 1]; if (l && l[0] + l[1] === r[0]) l[1] += r[1]; else list.push([...r]); };
+  const stats = { calls: 0, tris: 0 };
+
+  return {
+    size, stats,
+    /** Too slow for a picture that never stops: it should only be drawn again when something happens. */
+    get lazy() { return lazy; },
+    /** Where a point of the town is on the screen, in CSS pixels. */
+    project([x, y, z]) { const c = [0, 1, 3].map((r) => VP[r] * x + VP[4 + r] * y + VP[8 + r] * z + VP[12 + r]); return [(c[0] / c[2] / 2 + 0.5) * W, (0.5 - c[1] / c[2] / 2) * H, c[2]]; },
+    /** The place over a sign, for its translation. */
+    tip(s) { return this.project(s.c.map((v, i) => v + s.v[i] * (s.h / 2 + 0.25))); },
+    /** The sign under the pointer. */
+    sign(x, y) { return signs.find((s) => { const at = (a, b) => this.project([0, 1, 2].map((i) => s.c[i] + s.u[i] * a * (s.w / 2 + 0.3) + s.v[i] * b * (s.h / 2 + 0.2))), a = at(-1, 1), b = at(1, -1); return a[2] > 1 && a[2] < 60 && x > a[0] && x < b[0] && y > Math.min(a[1], b[1]) && y < Math.max(a[1], b[1]); }); },
+    /** `cam`: eye, at, fov, shift; `day` 0..1; `cat`: x, y, z, size, squash, tilt, pose; `planks`: 0..1 each; `cup`: 0..1; `going`: this frame follows right after the last one. */
+    draw({ cam, day, cat, planks, cup, time, going = false }) {
+      if (gl.isContextLost()) return;
+      judge(going);
+      const o = hour(day), [ex, ey, ez] = cam.eye, aspect = W / H, px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H / dots; VP = mul(lens(cam.fov, aspect, ...cam.shift), look(cam.eye, cam.at)); stats.calls = stats.tris = 0;
+      const reach = clamp(Math.hypot(ex - cam.at[0], ey - cam.at[1], ez - cam.at[2]) * 0.86, 15, 56), step = (reach * 2) / D, snap = (v) => Math.round(v / step) * step;
+      const c = [snap(cam.at[0]), 0, 0]; let SP = mul(new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -1 / 90, 0, 0, 0, -1, 1]), look([c[0] + o.L[0] * 90, o.L[1] * 90, o.L[2] * 90], c));
+
+      /* what moves: [part, matrix, does it cast a shadow] */
+      const { loose } = bodies[0], moving = [], move = (n, m, shade = true) => { const p = loose.get(n); if (p) moving.push([p, m, shade]); };
+      planks.forEach((k, i) => { if (k > 0.01) move(`plank${i}`, place(PIER + 0.5 + i, (1 - k) * 3.2, 0, 1, 1, 0, (1 - k) * 0.6)); });
+      if (cup > 0.01) { move("cup", place(TABLE[0], TABLE[1] + Math.max(0, 1 - cup) * 5, TABLE[2], 1.35 * Math.min(1, cup * 3))); if (cup >= 1) for (let i = 0; i < 3; i++) { const u = (time * 0.28 + i / 3) % 1; move("puff", place(TABLE[0] + Math.sin(u * 7 + i * 2) * 0.14, TABLE[1] + 0.8 + u * 1.5, TABLE[2], 0.2 * Math.sin(u * Math.PI) + 0.001), false); } }
+      stir({ move, place, time, day });
+
+      const drawn = (list) => { for (const [a, n] of list) { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); stats.calls++; stats.tris += n / 3; } };
+      /** Draws the kinds of shapes asked for, only from the parts that a matrix can see. */
+      const solids = (u, kinds, m, shadow) => {
+        for (const b of bodies) {
+          gl.bindVertexArray(b.vao); gl.uniformMatrix4fv(u.M, false, SELF);
+          for (const k of kinds) { const list = []; for (const l of shadow ? [0] : [0, 1, 2]) for (const p of b.still) if (shadow ? sees(m, p.lo, p.hi, true) : p.seen && (!l || p.close === (l === 1))) range(list, p[k][l]); drawn(list); }
+        }
+        gl.bindVertexArray(bodies[0].vao); for (const [p, mat, shade] of moving) { if (shadow && !shade) continue; gl.uniformMatrix4fv(u.M, false, mat); for (const k of kinds) { const list = []; range(list, p[k][0]); if (!shadow) range(list, p[k][1]); drawn(list); } }
+      };
+      for (const b of bodies) for (const p of b.still) { const d = Math.hypot(Math.max(p.lo[0] - ex, 0, ex - p.hi[0]), Math.max(p.lo[1] - ey, 0, ey - p.hi[1]), Math.max(p.lo[2] - ez, 0, ez - p.hi[2])); p.seen = sees(VP, p.lo.map((v) => v - 0.4), p.hi.map((v) => v + 0.4)); p.close = px * d < NEAR; }
+      const pc = cells.get(cat.pose), turn = Math.atan2(ex - cat.x, ez - cat.z) * 0.7, me = place(cat.x, cat.y - cat.size * 0.1, cat.z, cat.size * (2 - cat.squash), cat.size * cat.squash, turn, cat.tilt), R = [pc.u, pc.v, pc.w, pc.h];
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+
+      /* the shadows are drawn again only when the sun, the camera or something that casts one has moved */
+      const key = [...SP, ...me, cat.pose, cup, ...planks].map((v) => (typeof v === "number" ? v.toFixed(4) : v)).join(); let u;
+      odd = !odd; const wait = going && cast && scale < 1 && odd && Math.abs(SUN.x - c[0]) < 1.5; // on a slow machine every other frame makes do with the shadows of the one before
+      if (key !== cast && wait) SP = SUN.m;
+      else if (key !== cast) {
+        cast = key; SUN = { m: SP, x: c[0] }; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, D, D); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+        u = P.cast.u; gl.useProgram(P.cast.p); gl.uniformMatrix4fv(u.VP, false, SP); solids(u, ["solid"], SP, true);
+        u = P.castp.u; gl.useProgram(P.castp.p); gl.bindVertexArray(flat); gl.uniformMatrix4fv(u.VP, false, SP); gl.uniformMatrix4fv(u.M, false, SELF); gl.uniform1i(u.A, 0); gl.uniform4f(u.R, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, count.sign, count.word - count.sign);
+        gl.uniformMatrix4fv(u.M, false, me); gl.uniform4f(u.R, ...R); gl.drawArrays(gl.TRIANGLES, count.word, 6); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.DEPTH_BUFFER_BIT);
+      const tall = aspect < 0.8, orb = tall ? [0.68, 0.74] : o.sun, night = clamp((o.night[0] - 0.5) * 2);
+      const lit = (v) => { gl.uniform3fv(v.L, o.L); gl.uniform3fv(v.light, o.light); gl.uniform3fv(v.shade, o.shade); gl.uniform3fv(v.haze, o.haze); gl.uniform3fv(v.eye, cam.eye); gl.uniform1f(v.night, o.night[0]); gl.uniform1i(v.SM, 1); gl.uniform1f(v.grain, 1 / D); gl.uniform1f(v.px, px); gl.uniform1f(v.dots, dots); gl.uniform1f(v.time, time); gl.uniformMatrix4fv(v.VP, false, VP); gl.uniformMatrix4fv(v.SP, false, SP); };
+      u = P.solid.u; gl.useProgram(P.solid.p); lit(u); gl.uniform3fv(u.sea, o.sea); gl.uniform3fv(u.disc, o.disc); gl.uniform4f(u.orb, orb[0], orb[1], aspect, 0.72 * clamp((day - 0.62) * 9)); gl.uniform2f(u.view, cv.width, cv.height); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); solids(u, ["solid", "quiet"], VP);
+      u = P.edge.u; gl.useProgram(P.edge.p); lit(u); gl.cullFace(gl.FRONT); solids(u, ["edge"], VP); gl.disable(gl.CULL_FACE);
+      u = P.sky.u; gl.useProgram(P.sky.p); gl.bindVertexArray(none); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.uniform3fv(u.top, o.top); gl.uniform3fv(u.haze, o.haze); gl.uniform3fv(u.disc, o.disc); gl.uniform1f(u.aspect, aspect); gl.uniform1f(u.night, night); gl.uniform4f(u.orb, orb[0], orb[1], 0, 0); gl.uniform1f(u.big, tall ? 0.075 : 0.13); gl.uniform1f(u.dot1, 7 / H); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = P.line.u; gl.useProgram(P.line.p); lit(u); solids(u, ["line"], VP);
+      u = P.print.u; gl.useProgram(P.print.p); gl.bindVertexArray(flat); lit(u); gl.uniform1i(u.A, 0); gl.uniformMatrix4fv(u.M, false, SELF); gl.uniform4f(u.R, 0, 0, 1, 1); gl.uniform1f(u.own, 0);
+      gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, count.sign); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, count.sign, count.word - count.sign);
+      gl.uniformMatrix4fv(u.M, false, me); gl.uniform4f(u.R, ...R); gl.uniform1f(u.own, 0.35 + o.night[0] * 0.35); gl.drawArrays(gl.TRIANGLES, count.word, 6);
+      if (o.night[0] > 0.15 && count.all > count.cat) { gl.depthMask(false); gl.uniformMatrix4fv(u.M, false, SELF); gl.uniform4f(u.R, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, count.cat, count.all - count.cat); gl.depthMask(true); }
+    },
+  };
+}

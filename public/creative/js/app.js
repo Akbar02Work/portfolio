@@ -36,9 +36,10 @@ const I = {
   mic: ico('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>'), copy: ico('<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M5 16V5a2 2 0 0 1 2-2h9"/>'),
   play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>', star: ico('<path d="M10 4c.9 5 2.600 6.800 7.500 7.700C12.600 12.600 10.900 14.400 10 19.400 9.100 14.400 7.400 12.600 2.500 11.700 7.400 10.800 9.100 9 10 4zM19 3v4M17 5h4M19 17v4M17 19h4"/>'), lines: ico('<path d="M4 7h16M4 12h16M4 17h10"/>'), send: ico('<path d="M12 19V5M6 11l6-6 6 6" stroke-width="2.600"/>'),
 };
-// The keyboard: the key of the letter being typed goes down.
+// The keyboard, laid out like the ones people type on: letters, shift and erase, then symbols, comma, space, full stop and enter. The key being typed goes down.
 const KEYS = { ru: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"], en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"] }[lang];
-const keyboard = `<div class="kb">${KEYS.map((row, i) => `<div>${i === 2 ? "<u></u>" : ""}${[...row].map((c) => `<b data-k="${c}">${c}</b>`).join("")}${i === 2 ? "<u></u>" : ""}</div>`).join("")}<div><u></u><b class="sp" data-k=" "></b><u class="ok"></u></div></div>`;
+const cap = (c) => `<b data-k="${c}">${c}</b>`, SHIFT = ico('<path d="M12 4 4 12.500h4V19h8v-6.500h4z"/>'), ERASE = ico('<path d="M8.500 5.500H21v13H8.500L3 12zM12 9.500l5 5M17 9.500l-5 5"/>'), ENTER = ico('<path d="M20 6v4a3 3 0 0 1-3 3H4.500M9 8l-5 5 5 5"/>');
+const keyboard = `<div class="kb">${KEYS.map((row, i) => { const caps = [...row].map(cap).join(""); return `<div>${i === 2 ? `<u class="sh">${SHIFT}</u>${caps}<u class="er">${ERASE}</u>` : caps}</div>`; }).join("")}<div><u class="sy">#1?</u>${cap(",")}<b class="sp" data-k=" "><span>${{ ru: "Русский", en: "English" }[lang]}</span></b>${cap(".")}<u class="en">${ENTER}</u></div></div>`;
 const press = (root, c) => { const k = c?.toLowerCase(); for (const b of $$(".kb b", root)) b.classList.toggle("dn", b.dataset.k === k); };
 const card = (title, body, small, cls = "") => `<div class="cd ${cls}"><b>${title}</b><p>${body}</p><small>${small}</small><i>${I.play}</i></div>`;
 const BARS = 46, wave = print(lang, BARS);

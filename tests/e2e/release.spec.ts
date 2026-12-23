@@ -54,7 +54,7 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   expect(await (await request.get("/ru")).text()).toContain(`og:image" content="${SITE_URL}/og-image-ru.png"`);
   expect((await request.get("/og-image-ru.png")).status()).toBe(200);
 
-  for (const route of ["/creative/", "/creative/voicenotes.html", "/creative/lumingo.html", "/signal-lab/", "/old/", "/old/projects/voicenotes"]) {
+  for (const route of ["/creative/", "/creative/voicenotes", "/creative/lumingo", "/signal-lab/", "/old/", "/old/projects/voicenotes"]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(200);
     expect(await response.text()).toContain('name="robots" content="noindex, nofollow"');
@@ -83,6 +83,14 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   expect(sitemap).not.toContain(`${SITE_URL}/old/`);
   expect(sitemap).not.toContain("/projects/lumingo");
   for (const project of publicProjectsCatalog) expect(sitemap).toContain(`/projects/${project.slug}`);
+});
+
+test("redirects old Creative HTML addresses to clean URLs", async ({ request }) => {
+  for (const [file, slug] of [["index", ""], ["lumingo", "lumingo"], ["voicenotes", "voicenotes"]]) {
+    const response = await request.get(`/creative/${file}.html?ref=portfolio`, { maxRedirects: 0 });
+    expect(response.status()).toBe(308);
+    expect(response.headers().location).toBe(`/creative/${slug}?ref=portfolio`);
+  }
 });
 
 test("serves the CV in the language of each home page", async ({ page, request }) => {

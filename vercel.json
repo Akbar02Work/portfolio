@@ -119,6 +119,21 @@
       "permanent": false
     },
     {
+      "source": "/creative/index.html",
+      "destination": "/creative/",
+      "permanent": true
+    },
+    {
+      "source": "/creative/lumingo.html",
+      "destination": "/creative/lumingo",
+      "permanent": true
+    },
+    {
+      "source": "/creative/voicenotes.html",
+      "destination": "/creative/voicenotes",
+      "permanent": true
+    },
+    {
       "source": "/signal-lab",
       "destination": "/signal-lab/",
       "permanent": false
@@ -128,6 +143,14 @@
     {
       "source": "/creative/",
       "destination": "/creative/index.html"
+    },
+    {
+      "source": "/creative/lumingo",
+      "destination": "/creative/lumingo.html"
+    },
+    {
+      "source": "/creative/voicenotes",
+      "destination": "/creative/voicenotes.html"
     },
     {
       "source": "/signal-lab/",

@@ -1,6 +1,6 @@
 import { STORY, mine, play, screens } from "./app.js";
 import { loudAt, trace } from "./trace.js";
-import { $, $$, calm, clamp, ease, lerp, out, scrub, span } from "./core.js";
+import { $, $$, calm, clamp, ease, lerp, motion, out, scrub, span } from "./core.js";
 import { lang, tr } from "./lang.js";
 import { current, onTint, swatches } from "./tint.js";
 import { phone } from "./body.js";
@@ -25,7 +25,7 @@ const settled = W.map((w) => (w[2] === "k" ? mine.words[nth++] : null));
 let M = [], early = false, box = null; // box: the glass without its tilt, for the two halves of the text
 
 const talk = (p, tilt, sink) => {
-  if (p > 0.02 && !early) { early = true; hush(); speak(END + 2); ui("end"); } // scrolled before the end: say the rest at once
+  if (p > 0.02 && !early) { early = true; leave(); speak(END + 2); ui("end"); } // scrolled before the end: all the words at once, the voice walks away
   if (p <= 0.02) early = false;
   ink.scroll(p);
   const g = span(p, 0.03, 0.28);
@@ -65,15 +65,30 @@ let clock = 0, mute = true, locked = true;
 const ui = (s) => { hear.dataset.s = s; hear.setAttribute("aria-label", LABEL[s]); };
 const run = () => {
   const t = mute ? (performance.now() - clock) / 1000 : voice.ended ? END + 2 : voice.currentTime;
-  speak(t);
+  if (!calm) speak(t);
   if (t < END + 1.2) { run.id = requestAnimationFrame(run); return; }
   run.id = 0; ui("end");
 };
-const hush = () => { cancelAnimationFrame(run.id); run.id = 0; voice.pause(); };
+/* Sound never breaks off when the page scrolls on: it keeps playing and gets quieter until it is gone. */
+const full = (a) => { clearInterval(a.fade); a.volume = 1; };
+const fade = (a, ms) => {
+  if (a.paused) return;
+  clearInterval(a.fade);
+  const t0 = performance.now(), from = a.volume;
+  a.fade = setInterval(() => { // a timer, not a frame: it also finishes in a hidden tab
+    const k = clamp((performance.now() - t0) / ms);
+    a.volume = from * (1 - k) ** 2;
+    if (a.paused || (k === 1 && (a.volume < 0.01 || loudAt(a === title ? "name" : lang, a.currentTime) < 0.12))) { a.pause(); full(a); } // iPhones ignore volume: there it stops at the next breath
+  }, 16);
+};
+let take = 0; // a start that was overtaken by a scroll or a pause must not wake the words again
+const hush = () => { take++; cancelAnimationFrame(run.id); run.id = 0; voice.pause(); full(voice); };
+const leave = () => { take++; cancelAnimationFrame(run.id); run.id = 0; fade(voice, 2800); };
 /** Speaks from second `t`; false when the browser keeps the page silent. */
 const start = async (t) => {
-  hush(); voice.currentTime = t;
-  try { await voice.play(); } catch { return false; }
+  hush(); voice.currentTime = t; const id = take;
+  try { await voice.play(); } catch { return id !== take; }
+  if (id !== take) return true;
   mute = false; locked = false; ui("on"); cancelAnimationFrame(run.id); run(); return true;
 };
 const silent = () => { mute = true; clock = performance.now(); ui("play"); cancelAnimationFrame(run.id); run(); };
@@ -86,7 +101,7 @@ const seen0 = () => new Promise((r) => { // the page is in front and the greetin
   const ok = () => { if (document.hidden || $(".hello-box") || document.documentElement.dataset.hello) return false; r(); return true; };
   if (!ok()) { const id = setInterval(() => { if (ok()) clearInterval(id); }, 120); }
 });
-if (calm) { speak(END + 2); ui("end"); } else document.fonts.ready.then(seen0).then(async () => { if (early || !mute) return; if (!await start(0) && !early && mute) silent(); });
+if (calm) { speak(END + 2); ui("end"); } else document.fonts.ready.then(seen0).then(async () => { if (calm || early || !mute) return; if (!await start(0) && !early && mute) silent(); });
 
 /* ---------- One phone: it turns its back to you and comes round with the next screen ---------- */
 let home = [0, 0, 0, 0];
@@ -127,35 +142,52 @@ const show = (n) => { screens.forEach((m, i) => m.classList.toggle("on", i === n
 // Scroll, pointer tilt, the colour fade and the spring share one frame and one WebGL draw.
 let goalTurn = 0, speed = 0, tone = current(), previous = 0, to = [0, 0];
 const reflection = $(".gz", ph);
-const draw = (p, now) => {
+const advanceSpin = (now) => {
   const dt = clamp((now - previous) / 1000, 0, 0.032);
   previous = now;
+  if (calm) {
+    spin = goalTurn = speed = whirl = 0;
+    to = lean = [0, 0];
+  }
   if (spin || goalTurn || speed) {
     speed += ((goalTurn - spin) * 17 - speed * 7.3) * dt;
     spin += speed * dt;
     whirl += (clamp(speed / 620, -1, 1) - whirl) * (1 - Math.exp(-dt * 9));
     if (Math.abs(goalTurn - spin) < 0.05 && Math.abs(speed) < 0.5) spin = goalTurn = speed = whirl = 0;
   }
-  const s = p * LENGTH, said = clamp(s / TALK), P = ease(span(said, 0.14, 0.44));
+  return dt;
+};
+
+const sceneAt = (s) => {
   let k = 0; while (k < 6 && s >= START[k + 1]) k++;
-  const u = k ? span(s, START[k], START[k] + TURN) : 1, e = ease(u), a = poses[Math.max(0, k - 1)], b = poses[k];
+  const u = k ? span(s, START[k], START[k] + TURN) : 1;
+  return { s, k, u, said: clamp(s / TALK) };
+};
+
+const positionPhone = ({ k, u, said }, now) => {
+  const dt = advanceSpin(now), P = ease(span(said, 0.14, 0.44));
+  const e = ease(u), a = poses[Math.max(0, k - 1)], b = poses[k];
   const dir = b.x >= a.x ? 1 : -1;
   const turn = calm || !k ? 0 : dir * 360 * e + spin, mix = (q) => lerp(a[q], b[q], e);
   const arc = Math.sin(e * Math.PI);
   if (!k || k === 6) to = [0, 0];
   const tilting = Math.abs(to[0] - lean[0]) + Math.abs(to[1] - lean[1]) > 0.05;
-  lean = tilting ? lean.map((v, i) => v + (to[i] - v) * 0.09) : to;
+  lean = tilting ? lean.map((v, i) => v + (to[i] - v) * (1 - Math.exp(-dt / 0.14))) : to;
   const yaw = mix("ry") + turn + lean[0], sink = (1 - P) * 1.15 * innerHeight, g = Math.sin((yaw * Math.PI) / 180);
   reflection.style.transform = `translateX(${g * 46}%)`;
   reflection.style.opacity = Math.min(1, Math.abs(g) * 1.6) * 0.9;
   const fading = shell.pose({ x: mix("x"), y: sink + lerp(a.y ?? 0, b.y ?? 0, e), s: mix("s") * (1 - arc * 0.1 - Math.abs(whirl) * 0.09), rz: mix("rz") + (1 - P) * -9 + arc * dir * 5 + whirl * 5, rx: mix("rx") + lean[1], ry: yaw }, now);
-  if (said !== draw.said) {
-    draw.said = said;
+  if (said !== talk.progress) {
+    talk.progress = said;
     talk(said, mix("rz") + (1 - P) * -9, sink);
   }
   const seen = e < 0.5 ? a.img : b.img;
-  if (seen !== draw.img) { draw.img = seen; show(seen); }
+  if (seen !== show.current) { show.current = seen; show(seen); }
   pick.classList.toggle("off", seen !== 4); rig.classList.toggle("gone", k === 6 && u >= 1);
+  return fading || tilting || spin !== 0 || goalTurn !== 0;
+};
+
+const paintScene = ({ s, k }) => {
   for (let i = 1; i < 4; i++) if (k === i || (calm && k > i)) play[i](calm ? 1 : span(s, START[i] + TURN * 0.7, START[i + 1] - 0.14));
 
   const cx = innerWidth / 2, r1 = ease(span(s, FIRST, FIRST + TURN)), r2 = ease(span(s, PLACE + 0.04, PLACE + TURN)), r3 = ease(span(s, PAINT, PAINT + TURN));
@@ -166,15 +198,27 @@ const draw = (p, now) => {
   const far = Math.hypot(cx + Math.abs(home[0]), Math.max(home[3], innerHeight - home[3]));
   paint.style.clipPath = shut ? `circle(${lerp(far, home[2], shut)}px at ${cx + home[0]}px ${home[3]}px)` : r3 < 1 ? `circle(${r3 * reach}px at 50% 52%)` : "none";
   paint.style.visibility = r3 ? "visible" : "hidden"; fin.style.visibility = shut ? "visible" : "hidden";
-  snap(s > FIN + 0.52);
+  snap(s > FIN + 0.52, s === LENGTH);
+};
 
+const captions = ({ s, k, u, said }) => {
   cue(!k ? (said < 0.86 ? -1 : s > FIRST - 0.08 ? 0.5 : 0) : k === 6 ? 6 : u < 0.1 ? (k === 1 ? 0.5 : k - 1) : u > 0.55 ? k : k - 0.5);
   const at = u > 0.5 || !k ? k : k - 1;
   if (at !== stage) {
     stage = at; story.dataset.bar = at > 0 && at < 4 ? "dark" : "light"; story.dataset.page = at > 0 && at < 4 ? "#fef7f0" : at === 4 ? "split" : at === 6 ? "var(--d)" : "var(--c)";
     if (at === 4) fly.start(); else fly.stop();
   }
-  return fading || tilting || spin !== 0 || goalTurn !== 0;
+};
+
+const draw = (p, now) => {
+  const scene = sceneAt(p * LENGTH);
+  const moving = positionPhone(scene, now);
+  if (draw.last !== p) {
+    draw.last = p;
+    paintScene(scene);
+    captions(scene);
+  }
+  return moving;
 };
 
 const measure = () => {
@@ -194,7 +238,7 @@ const measure = () => {
     const q = e.getBoundingClientRect(), to = settled[i].getBoundingClientRect(), sy = parseFloat(getComputedStyle(settled[i]).fontSize) / fs;
     return { k: k++, dx: to.left - q.left, dy: to.top + up * sy - base * sy - q.top, sx: to.width / q.width, sy, up: 30 + (k % 3) * 26, r: k % 2 ? 5 : -5 };
   });
-  draw.said = -1;
+  draw.last = talk.progress = -1;
   fly.size();
 };
 
@@ -276,8 +320,8 @@ const fly = (() => {
     b.onfocus = () => { if (b.matches(":focus-visible")) choose(n); }; b.onblur = () => choose(0);
   });
   return {
-    start: () => { size(); alive = true; born = heat; step(0, calm ? 0.6 : heat, true); if (calm) paint(); else { last = performance.now(); raf ||= requestAnimationFrame(frame); } },
-    stop: () => { alive = false; if (goal) choose(0); },
+    start: () => { cancelAnimationFrame(raf); raf = 0; size(); alive = true; born = heat; step(0, calm ? 0.6 : heat, true); if (calm) paint(); else { last = performance.now(); raf ||= requestAnimationFrame(frame); } },
+    stop: () => { alive = false; if (calm) { cancelAnimationFrame(raf); raf = 0; } if (goal) choose(0); },
     size: () => { if (raf || alive) { size(); step(0, heat, true); paint(); } },
   };
 })();
@@ -285,19 +329,22 @@ const fly = (() => {
 /* ---------- The end: the page closes into the app icon and the voice says its name ---------- */
 const NAME = [0.08, 0.38, 0.88]; // where each word of the name starts in the recording
 let title = null, beat = 0;
-const pulse = () => { disc.style.scale = 1 + loudAt("name", title.currentTime) * 0.1; beat = title.paused ? 0 : requestAnimationFrame(pulse); if (!beat) disc.style.scale = ""; };
+const pulse = () => { disc.style.scale = 1 + loudAt("name", title.currentTime) * 0.1; beat = calm || title.paused ? 0 : requestAnimationFrame(pulse); if (!beat) disc.style.scale = ""; };
 const pop = async () => {
   logo.classList.remove("pop", "ask"); let loud = true;
-  title ||= new Audio("audio/name.mp4"); title.currentTime = 0;
+  title ||= new Audio("audio/name.mp4"); full(title); title.currentTime = 0;
   try { await title.play(); locked = false; cancelAnimationFrame(beat); pulse(); } catch { loud = false; } // no sound yet: the name still appears, the first press says it
   if (!snap.on) { title.pause(); return; }
   $$(".wm span", logo).forEach((w, i) => w.style.setProperty("--t", `${loud ? NAME[i] : i * 0.09}s`));
   void logo.offsetWidth; logo.classList.add("pop"); logo.classList.toggle("ask", !loud);
 };
-const snap = (on) => {
+const snap = (on, skipped) => {
   if (on === snap.on) return;
   snap.on = on; logo.inert = !on; logo.classList.toggle("off", !on);
-  if (on) { hush(); pop(); } else { title?.pause(); logo.classList.remove("pop", "ask"); }
+  if (on) {
+    hush();
+    if (skipped) logo.classList.add("pop"); else pop();
+  } else { if (title) fade(title, 900); logo.classList.remove("pop", "ask"); }
 };
 disc.onclick = pop;
 /* A press on the first screen: the whole screen is the progress bar. Any first press also gives the voice back wherever the page is. */
@@ -319,9 +366,17 @@ onTint((i) => {
   tone = i;
   kick();
 });
-if (matchMedia("(hover:hover)").matches && !calm) {
+motion.addEventListener("change", () => {
+  if (stage === 4) fly.start(); else fly.stop();
+  if (calm) {
+    if (mute) { hush(); ui("end"); }
+    speak(END + 2);
+    cancelAnimationFrame(beat); disc.style.scale = "";
+  }
+});
+if (matchMedia("(hover:hover) and (pointer:fine)").matches) {
   st.addEventListener("pointermove", (e) => {
-    if (stage < 1 || stage === 6) return;
+    if (calm || stage < 1 || stage === 6) return;
     to = [(e.clientX / innerWidth - 0.5) * 10, (0.5 - e.clientY / innerHeight) * 7];
     kick();
   });

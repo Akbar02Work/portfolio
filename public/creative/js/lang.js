@@ -4,16 +4,17 @@ import { arrive, makeSwitch } from "./switch.js";
 const root = document.documentElement;
 export const lang = root.lang === "en" ? "en" : "ru";
 const EN = {
+  "Перейти к описанию": "Skip to details",
   // Navigation, contacts, footers
-  "Главная": "Main", "Акбар Азизов": "Akbar Azizov", "Проекты": "Projects", "Обо мне": "About", "Связаться": "Contact", "Скачать CV": "Download CV", "Скачивается": "Downloading", "Следующий проект": "Next project", "Контакты": "Contacts",
+  "Главная": "Main", "Акбар Азизов": "Akbar Azizov", "Проекты": "Projects", "Обо мне": "About", "Связаться": "Contact", "Скачать CV": "Download CV", "Скачивается": "Downloading", "Наверх": "To top", "Следующий проект": "Next project", "Контакты": "Contacts",
   "На связи": "Say hello", "Закрыть": "Close", "Почта": "Email", "Телефон": "Phone", "Показать номер": "Show number", "Открыть Telegram": "Open Telegram", "Написать письмо": "Write an email", "Позвонить": "Call", "Открыть LinkedIn": "Open LinkedIn", "Открыть GitHub": "Open GitHub",
   "Скопировать": "Copy", "Скопировано": "Copied", "Не вышло": "No luck", "скопировано": "copied", "не удалось скопировать": "could not copy",
   // Home
   "Akbar, Android-разработчик": "Akbar, Android engineer", "Акбар Азизов, Android-разработчик и основатель Lumingo.": "Akbar Azizov, Android engineer and founder of Lumingo.", "Akbar, Android-разработчик и основатель Lumingo": "Akbar, Android engineer and founder of Lumingo",
   "Следующая обложка": "Next cover", "Люми, прыгни": "Lumi, jump", "Приложения": "Apps I", "довожу до ума": "polish", "придумываю": "dream up", "рисую": "sketch", "пишу": "code", "ломаю": "break", "чиню": "fix",
-  "Android-разработчик, основатель Lumingo": "Android engineer, founder of Lumingo", "Говорите как есть, читайте уже заметку": "Say it as it comes, read it as a note", "скоро в Google Play": "soon on Google Play", "Смотреть проект": "View project",
+  "Android-разработчик, основатель Lumingo": "Android engineer, founder of Lumingo", "Говорите как есть, читайте уже заметку": "Say it as it comes, read it as a note", "скоро в Google Play": "soon on Google Play", "скоро": "soon", "Скоро": "Soon", "Google Play, скоро": "Google Play, soon", "App Store, скоро": "App Store, soon", "Смотреть проект": "View project",
   "Режет лишнее": "Cuts the clutter", "«Э-э» и «короче» до заметки не доходят.": "“Um” and “like” never reach the note.", "Пишет суть": "Gets the point", "Сам ставит заголовок и делает краткое содержание.": "Writes the title and the summary itself.", "Слышит без сети": "Hears offline", "Русскую речь расшифровывает прямо на телефоне.": "Transcribes Russian speech right on the phone.",
-  "Новый язык, по одной задаче в день": "A new language, one task a day", "Веб": "Web", "открытая бета": "open beta", "готовится к релизу": "release in the works", "в планах": "planned",
+  "Новый язык, по одной задаче в день": "A new language, one task a day", "Веб": "Web",
   "Спросит, зачем": "Asks you why", "Переезд, работа или экзамен. От этого зависит план.": "A move, a job or an exam. The plan depends on it.", "Посчитает часы": "Counts the hours", "И честно скажет, успеете ли к сроку.": "And tells you honestly if you will make it.", "Нажмите на Люми": "Press Lumi", "Она знает, как поздороваться.": "She knows how to say hi.", "Обложка": "Cover",
   "так,": "so,", "у старого моста": "at the old bridge", "э-э…": "um…", "в 6:30": "at 6:30", "ну,": "well,", "взять штатив": "bring a tripod", "короче,": "like,",
   "Аудио расшифровывается": "Audio being transcribed", "Идёт запись": "Recording", "Готовая заметка с кратким содержанием": "Finished note with a summary", "Список заметок": "List of notes", "Наговорите мысль как есть, а читать будете уже заметку.": "Say a thought the way it comes. Read it back as a note.",
@@ -37,6 +38,11 @@ const EN = {
   "Lumingo, проект Акбара Азизова": "Lumingo, a project by Akbar Azizov", "Lumingo превращает желание выучить язык в личный маршрут с задачей на каждый день.": "Lumingo turns the wish to learn a language into a personal route with a task for every day.",
   "Хочу выучить испанский": "I want to learn Spanish", "143 сохранённых видео": "143 saved videos", "ещё один метод": "one more method", "стрик 300 дней": "a 300-day streak", "закладки на потом": "bookmarks for later", "марафон на 30 дней": "a 30-day challenge", "Lumingo. Продукт, который распутывает это желание в маршрут. Я основатель и разработчик.": "Lumingo. A product that untangles this wish into a route. I am its founder and developer.", "Теперь это маршрут": "Now it’s a route",
   "Уровень": "Level", "Сейчас A2": "A2 now", "Срок": "Deadline", "B1 за 9 месяцев": "B1 in 9 months", "Сегодня": "Today", "Люми, проводник Lumingo": "Lumi, the Lumingo guide", "Успеете за девять месяцев?": "Will nine months do?", "Lumingo считает часы и отвечает честно. Подвигайте Люми.": "Lumingo counts the hours and answers honestly. Drag Lumi.", "B1, 180 часов": "B1, 180 hours", "Минут в день": "Minutes a day",
+  "Закажите кофе на испанском": "Order a coffee in Spanish", "Это одна задача из Lumingo, моего продукта для изучения языков. Пройдите её вместе с Люми.": "This is one task from Lumingo, my language-learning product. Walk through it with Lumi.", "Послушать": "Listen",
+  "Привет": "Hello", "Читается «ола». Букву H испанцы пишут, но не произносят.": "Say “ola”. Spaniards write the H but never pronounce it.", "Я бы хотел": "I would like", "Quiero значит «хочу». Quisiera просит о том же, только вежливо.": "Quiero means “I want”. Quisiera asks for the same thing, politely.", "Кофе": "A coffee", "Один, поэтому un. Ударение там, где чёрточка: кафе́.": "Un, because it is one. The accent mark shows where the stress goes: ca-FÉ.", "Пожалуйста": "Please", "Кофе дадут и без него. С ним ещё и улыбнутся.": "You would get the coffee without it. With it you also get a smile.",
+  "Теперь закажите": "Now order", "Заказ принят": "Order taken", "Нажимайте на слова по порядку.": "Tap the words in order.", "Ваш заказ": "Your order", "Собранные слова": "Words you picked up", "Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая.": "You ordered a coffee. That was today’s task, tomorrow brings the next one.", "Почти. Начните с приветствия.": "Almost. Start with a greeting.", "Почти. Quisiera стоит прямо перед тем, чего хочется.": "Almost. Quisiera goes right before the thing you want.",
+  "Кофе заказали, до уровня B1 осталось 180 часов. Каждые шесть часов занятий кладут в мост ещё одну доску.": "The coffee is ordered, B1 is 180 hours away. Every six hours of study lay one more plank of the bridge.",
+  "Гостиница": "Hotel", "Пекарня": "Bakery", "Цветы": "Flowers", "Книжный магазин": "Bookshop", "Мороженое": "Ice cream", "Аптека": "Pharmacy", "Кино": "Cinema", "Кафе «Свет»": "Café Light", "Гавань Света": "Harbour of Light", "Можно жить и работать": "Enough to live and work",
   "Хватит": "Enough", "Реально, при регулярности": "Doable, if you keep it up", "Пока не хватает": "Not enough",
   "Попробовать можно ещё до регистрации": "You can try it before signing up", "Назовите цель": "Name your goal", "Люми спросит, какой язык и зачем.": "Lumi asks which language and why.", "Проверьте уровень": "Check your level", "Вопросы подстраиваются под ответы.": "Questions adapt to your answers.", "Сверьте срок": "Check the deadline", "Сразу видно, хватит ли часов.": "You see at once if the hours add up.", "Возьмите одну задачу": "Take one task", "Ровно на те минуты, что есть сегодня.": "Sized to the minutes you have today.", "Поменяйте маршрут": "Change the route", "Люми предлагает правки, решаете вы.": "Lumi suggests edits, you decide.",
   "Экран выбора цели": "Goal screen", "Экран проверки уровня": "Level check screen", "Экран расчёта срока": "Deadline screen", "Экран задачи на день": "Task of the day screen", "Экран изменения маршрута": "Route change screen",
@@ -69,10 +75,7 @@ const remember = () => {
   try { localStorage.setItem("locale", next); } catch { window.name = `locale=${next};y=${scrollY / innerHeight}`; }
   try { sessionStorage.setItem(KEY, String(scrollY / innerHeight)); if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch { /* opens at the top */ }
 };
-for (const box of document.querySelectorAll(".nav div, [data-lang]")) {
-  const b = makeSwitch(lang, remember);
-  if (box.dataset.lang !== undefined) box.append(b); else box.insertBefore(b, box.querySelector(".btn"));
-}
+for (const box of document.querySelectorAll(".nav div")) box.insertBefore(makeSwitch(lang, remember), box.querySelector(".btn"));
 arrive();
 {
   let y = null;

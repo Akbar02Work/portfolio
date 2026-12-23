@@ -76,7 +76,7 @@ const mesh = () => {
   }
   for (const [top, long] of KEYS) {
     const b = KEY, a = long / 2, cy = top + a, rows = path([[0, -0.004], [0, 0.0105, 0.0045], [b * 0.6, 0.0105]], 7);
-    rows.push([b * 0.999, 0.0105, 1, 0]);
+    rows.push([b, 0.0105, 1, 0]);
     skin(corners(10), rows.length, ([c, t], v) => { const [q, up, dq, du] = rows[v], r = b - q, cs = Math.cos(t), sn = Math.sin(t); return [[0.5 + up, cy + SX[c] * (a - b) + r * cs, KEYZ + r * sn], [0, -sn, cs], [du, -dq * cs, -dq * sn]]; }, METAL, 1, [1, 0, 0]);
   }
   return { v: new Float32Array(V), i: new Uint16Array(I) };
@@ -86,12 +86,12 @@ const mesh = () => {
 const VERT = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 m;
 uniform mat4 M; uniform vec4 C; uniform vec2 S; uniform float D;
-out vec3 P, N, W; flat out vec4 K;
-void main(){ vec4 w = M * vec4(p, 1.); W = w.xyz; P = p; N = n; K = m; float q = 1. - w.z / D; gl_Position = vec4((w.x - C.x * q) / S.x, -(w.y - C.y * q) / S.y, -w.z / 1200., q); }`;
+out vec3 P, W; centroid out vec3 E, N; flat out vec4 K;
+void main(){ vec4 w = M * vec4(p, 1.); W = w.xyz; P = E = p; N = n; K = m; float q = 1. - w.z / D; gl_Position = vec4((w.x - C.x * q) / S.x, -(w.y - C.y * q) / S.y, -w.z / 1200., q); }`;
 
 const FRAG = `#version 300 es
 precision highp float;
-in vec3 P, N, W; flat in vec4 K; out vec4 O;
+in vec3 P, W; centroid in vec3 E, N; flat in vec4 K; out vec4 O; // E is P kept inside the triangle: on faces thinner than a pixel the plain value overshoots and the edges break into dashes
 uniform mat3 Q; uniform float D; uniform vec3 tint; uniform vec4 L[6]; uniform sampler2D logo; uniform vec2 at;
 /* The studio stands still around you, so the reflections slide over the phone as it turns. d: right, up, towards you. s: how blurred. */
 float lamp(vec3 d, vec3 l, vec2 h, float s){ l = normalize(l); vec3 t = normalize(cross(vec3(0, 1, 0), l)); float z = dot(d, l); vec2 q = abs(vec2(dot(d, t), dot(d, cross(l, t)))) / max(z, .06), e = 1. - smoothstep(max(h - s, -s * .5), h + s, q); return e.x * e.y * smoothstep(0., .1 + s * .5, z) * h.x * h.y / ((h.x + s * .45) * (h.y + s * .45)); }
@@ -100,19 +100,26 @@ vec3 studio(vec3 d, float s){
   c += vec3(1., .96, .91) * (lamp(d, vec3(.45, .42, .8), vec2(.34, .5), s) * 2.3 + lamp(d, vec3(-.95, .1, .42), vec2(.17, 2.4), s) * 2.6 + lamp(d, vec3(-.3, 1., .1), vec2(.7, .5), s) * 1.4);
   return c + vec3(.93, .95, 1.) * (lamp(d, vec3(1., .05, .12), vec2(.2, 2.4), s) * 2.2 + lamp(d, vec3(-.62, 0., -.8), vec2(.3, 2.4), s) * 1.1);
 }
+/* What the lenses see: the same studio with round lamps. Square ones add up to a head and shoulders in the small dome; the two tall strips stay and slide over it as crescents. */
+float orb(vec3 d, vec3 l, float w){ return exp((dot(d, normalize(l)) - 1.) / w); }
+vec3 optic(vec3 d, float s){
+  vec3 c = mix(vec3(.04, .036, .042), vec3(.36, .34, .34), smoothstep(-1., 1.1, d.y));
+  c += vec3(1., .96, .91) * (orb(d, vec3(.45, .42, .8), .07 + s) * 2. + orb(d, vec3(-.3, 1., .1), .2 + s) * .9 + lamp(d, vec3(-.95, .1, .42), vec2(.15, 2.4), .1 + s) * 2.8);
+  return c + vec3(.93, .95, 1.) * (lamp(d, vec3(1., .05, .12), vec2(.18, 2.4), .1 + s) * 2.4 + lamp(d, vec3(-.62, 0., -.8), vec2(.3, 2.4), .12 + s) * 1.1);
+}
 vec3 view(vec3 v){ v = Q * v; return vec3(v.x, -v.y, v.z); }
-float groove(float y, float h){ return mix(.3, 1., smoothstep(0., .007, length(vec2(max(abs(P.y - y) - h, 0.), P.z - ${KEYZ.toFixed(5)})) - ${KEY.toFixed(5)})); } // the frame darkens round a key
+float groove(float y, float h){ return mix(.3, 1., smoothstep(0., .007, length(vec2(max(abs(E.y - y) - h, 0.), E.z - ${KEYZ.toFixed(5)})) - ${KEY.toFixed(5)})); } // the frame darkens round a key
 float fres(float c, float f){ return f + (1. - f) * pow(1. - c, 5.); }
 /* Under the glass: black steps going down, each with a smaller hole, and a domed element at the bottom. The ray is followed through all of them, so the depth is real. */
 vec3 barrel(vec2 p, vec3 r, float kind){
   vec2 s = r.xy / max(r.z, .25); bool sq = kind == 1.; vec3 c = vec3(0);
-  float zd = sq ? .62 : .46, rs = sq ? 3. : .95; vec3 o = vec3(p, 0) - vec3(0, 0, zd + rs), dir = normalize(vec3(s, 1.)); float b = dot(o, dir), h = b * b - dot(o, o) + rs * rs;
+  float zd = sq ? .62 : .46, rs = sq ? 3. : .95; vec3 o = vec3(p, 0) - vec3(0, 0, zd + rs), dir = normalize(vec3(s, 1.)); float b = dot(o, dir), h = b * b - dot(o, o) + rs * rs, soft = fwidth(h);
   if (h > 0.) {
     float t = -b - sqrt(h); vec3 n = normalize(o + dir * t), e = reflect(dir, n); float ca = max(-dot(dir, n), 0.), q = length(o.xy + dir.xy * t);
     vec3 coat = mix(vec3(.12, .34, 1.), vec3(.4, .2, .86), smoothstep(.55, 1.25, ca + q * .4)); // the purple and blue of a coated lens
-    c = vec3(.004, .006, .014) + coat * studio(view(e), .05) * (sq ? .14 : .24);
-    vec3 in2 = normalize(vec3(-e.xy * 1.5, e.z)); c += vec3(.1, .55, .5) * studio(view(in2), .1) * .05; // a second element deeper inside throws the light back upside down
-    if (!sq) c = mix(c * .22, c, smoothstep(.14, .24, q));
+    c = vec3(.004, .006, .014) + coat * optic(view(e), 0.) * (sq ? .14 : .24);
+    vec3 in2 = normalize(vec3(-e.xy * 1.5, e.z)); c += vec3(.1, .55, .5) * optic(view(in2), .25) * .05; // a second element deeper inside throws the light back upside down
+    if (!sq) c *= mix(.3, 1., smoothstep(.0, .42, q)) * min(h / soft, 1.); // the rim of the dome, smoothed
   }
   for (int i = 3; i >= 0; i--) {
     float f = float(i), z = f * .16, a = sq && i > 1 ? .54 - (f - 2.) * .07 : .92 - f * .1; vec2 q = p + s * z;
@@ -129,9 +136,9 @@ void main(){
   vec3 c = vec3(0), hull = tint * .5 + .004, metal = mix(tint, vec3(.95, .84, .78), .17) * .95 + .016; float bend = min(length(fwidth(n)) * .7, .6);
   if (m == ${METAL} || m == ${RING}) {
     float ca = max(dot(n, vp), 0.), ao = 1.; vec3 r = view(reflect(-vp, n));
-    if (m == ${RING}) { ao = mix(.45, 1., smoothstep(0., .012, -P.z - ${T})); metal = mix(tint, vec3(.9, .8, .76), .14) * .8 + .012; }
-    else if (K.y < .5) { float y = abs(abs(P.y) - ${(H / 2 - 0.2).toFixed(4)}); ao = 1. - .42 * (1. - smoothstep(.0035, .0035 + fwidth(P.y), y)) * step(.4, abs(P.x)); // antenna lines
-      if (P.x > .49) ao *= min(groove(${KEYS.map(([t, l]) => `${(t + l / 2).toFixed(4)}, ${(l / 2 - KEY).toFixed(4)}`).join("), groove(")})); }
+    if (m == ${RING}) { ao = mix(.45, 1., smoothstep(0., .012, -E.z - ${T})); metal = mix(tint, vec3(.9, .8, .76), .14) * .8 + .012; }
+    else if (K.y < .5) { float y = abs(abs(E.y) - ${(H / 2 - 0.2).toFixed(4)}); ao = 1. - .42 * (1. - smoothstep(.0035, .0035 + fwidth(P.y), y)) * step(.4, abs(E.x)); // antenna lines
+      if (E.x > .49) ao *= min(groove(${KEYS.map(([t, l]) => `${(t + l / 2).toFixed(4)}, ${(l / 2 - KEY).toFixed(4)}`).join("), groove(")})); }
     c = (studio(r, .12 + bend) * .78 + studio(r, .55) * .4) * mix(metal, vec3(1), fres(ca, 0.) * .7) * ao;
   } else if (m == ${BACK}) {
     n = normalize(n + vec3(P.x * .1, P.y * .05, 0.)); float ca = max(dot(n, vp), 0.); vec3 r = view(reflect(-vp, n)), e = view(n);
@@ -147,7 +154,7 @@ void main(){
     if (kind < 2.) c = barrel(p, refract(-vp, n, .67), kind) * (1. - fres(ca, .04));
     else if (kind < 3.) { vec2 q = p + refract(-vp, n, .67).xy * .25; float d = length(q - vec2(0, -.3)), g = length(q - vec2(0, .32)); c = vec3(.0022) + vec3(.2, .012, .014) * (1. - smoothstep(.15, .2, d)) + vec3(.35, .05, .05) * (1. - smoothstep(.0, .13, d)) + vec3(.012, .012, .02) * (1. - smoothstep(.24, .28, g)); }
     else { float l = length(p), g = sin(l * 34.); vec3 k = mix(vec3(1., .72, .28), vec3(1., .95, .8), smoothstep(.75, .2, l)); c = k * (.8 + .12 * g) * (.72 + .4 * studio(view(normalize(n + vec3(p * g * .3, 0.))), .6)); }
-    c += max(studio(r, .03) - .25, 0.) * fres(ca, .007) * vec3(.8, .86, 1.);
+    c += max(optic(r, .04) - .25, 0.) * fres(ca, .007) * vec3(.8, .86, 1.);
   } else c = vec3(.006);
   c = mix(c, .72 + .28 * (1. - exp(-(c - .72) / .28)), step(.72, c)); // bright spots roll off instead of clipping
   c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c));
@@ -165,8 +172,8 @@ void main(){ float r = min(A.z * .7, min(B.z, B.w)); vec2 q = abs(p) - B.zw + r;
 
 const linear = (h) => [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 
-/** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. */
-export function phone(rig) {
+/** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. A `lazy` phone keeps its CSS body until `wake()`. */
+export function phone(rig, { lazy = false } = {}) {
   const st = rig.parentNode, ph = $(".ph", rig), cv = document.createElement("canvas"), G = {};
   let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(COLORS[current()][1]), fade = null;
   const build = () => {
@@ -209,20 +216,50 @@ export function phone(rig) {
     gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.CULL_FACE);
   };
+  // Only the shell changes resolution. Its projection, CSS size and HTML screen stay pixel-aligned.
+  let full = 2, lastFrame = 0, slow = 0, restore = 0;
+  const resolution = (ratio) => {
+    const cw = Math.round(box[0] * ratio), ch = Math.round(box[1] * ratio);
+    if (cv.width !== cw) cv.width = cw;
+    if (cv.height !== ch) cv.height = ch;
+  };
+  const settle = () => {
+    clearTimeout(restore);
+    restore = lastFrame = slow = 0;
+    resolution(full);
+  };
+  const adapt = (time) => {
+    if (!gl || document.hidden || gl.isContextLost()) return;
+    if (calm) { if (restore) settle(); return; }
+    const dt = time - lastFrame;
+    lastFrame = time;
+    // Ignore pauses between gestures. A single dropped frame must never resize a canvas.
+    if (!restore) {
+      slow = dt > 200 ? 0 : dt > 25 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow < 5) return;
+      resolution(Math.max(1.25, full * 0.6));
+    }
+    clearTimeout(restore);
+    restore = setTimeout(() => { settle(); render(); }, 220);
+  };
   const open = () => { try { gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" }); if (gl) build(); } catch (e) { console.warn(e); gl = null; } rig.classList.toggle("solid", Boolean(gl)); }; // no WebGL: the plain back from phone.css
-  cv.className = "shell"; cv.setAttribute("aria-hidden", "true"); rig.after(cv); open();
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); rig.classList.remove("solid"); });
+  cv.className = "shell"; cv.setAttribute("aria-hidden", "true"); rig.after(cv); if (!lazy) open();
+  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); rig.classList.remove("solid"); settle(); });
   cv.addEventListener("webglcontextrestored", () => { open(); render(); });
   onTint((i) => {
     fade = { from: color, to: linear(COLORS[i][1]), start: performance.now() };
   });
   return {
+    wake() { if (!gl) { open(); render(); } },
     size() {
       now = null; // measure() temporarily resets the CSS matrix, even if the pose stays the same
-      w = rig.offsetWidth; st0 = [st.clientWidth / 2, st.clientHeight / 2]; mid = [rig.offsetLeft - st0[0], rig.offsetTop - st0[1]]; D = parseFloat(getComputedStyle(st).perspective) || 1700;
-      const k = clamp(devicePixelRatio || 1, gl?.getContextAttributes()?.antialias ? 1 : 2, 3), h = w * H; box = [Math.ceil(w * 1.95), Math.ceil(h * 1.16 + w * 0.62)];
-      const [cw, ch] = [Math.round(box[0] * k), Math.round(box[1] * k)];
-      ph.style.setProperty("--w", `${w}px`); cv.style.width = `${box[0]}px`; cv.style.height = `${box[1]}px`; if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+      w = rig.offsetWidth; st0 = [st.clientWidth / 2, st.clientHeight / 2]; mid = [rig.offsetLeft - st0[0], rig.offsetTop - st0[1]]; D = parseFloat(getComputedStyle(rig).perspective) || 1700;
+      // Project one flat screen to avoid tile seams in Gecko. Keep its vanishing point at the WebGL stage centre.
+      rig.style.perspectiveOrigin = `calc(50% - ${mid[0]}px) calc(50% - ${mid[1]}px)`;
+      full = clamp(devicePixelRatio || 1, 2, 3);
+      const h = w * H; box = [Math.ceil(w * 1.95), Math.ceil(h * 1.16 + w * 0.62)];
+      settle();
+      ph.style.setProperty("--w", `${w}px`); cv.style.width = `${box[0]}px`; cv.style.height = `${box[1]}px`;
     },
     pose(p, time) {
       // The HTML screen keeps playing while the 3D shell stands still.
@@ -238,6 +275,7 @@ export function phone(rig) {
       // Which side faces the eye is worked out here: browsers do not agree on backface-visibility and may show the screen through the back.
       const { m31, m32, m33, m41, m42, m43 } = now.m;
       ph.classList.toggle("turned", m31 * -m41 + m32 * -m42 + m33 * (D - m43) <= 0);
+      adapt(time);
       render();
       return Boolean(fade);
     },
