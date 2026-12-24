@@ -135,7 +135,7 @@ export async function town(cv, signal = new AbortController().signal) {
   const name = String(gl.getParameter(gl.RENDERER)), more = name.includes("WebGL") && gl.getExtension("WEBGL_debug_renderer_info"), weak = /intel|swiftshader|llvmpipe|basic render|mali-[4t]|mali-g[35]|adreno\D*[3-6][01]\d/i.test(more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : name);
   const small = Math.min(innerWidth, innerHeight) < 600, font = "900 100px Unbounded, sans-serif";
   // the graphics card prepares the shaders while the town is being built
-  const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) }; };
+  const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) }; };
   const P = { solid: make(SOLID), edge: make(EDGE), line: make(LINES), print: make(PRINT), cast: make(CAST), castp: make(CASTP), sky: make(SKY) };
   const POSES = poses();
   const [world] = await Promise.all([built(signal), document.fonts.load(font, "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
@@ -143,6 +143,20 @@ export async function town(cv, signal = new AbortController().signal) {
   if (gl.isContextLost()) return null;
   const top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const { cv: art, cells, read } = artwork(world, POSES, small || top < 4096 ? 0.5 : 1);
+  // Give input a turn between rasterising the atlas and tracing its outlines.
+  await (window.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0)));
+  signal.throwIfAborted();
+  if (gl.isContextLost()) return null;
+  // LINK_STATUS can stall the main thread while the driver is compiling.
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  if (parallel) {
+    const programs = Object.values(P);
+    while (programs.some(({ p }) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))) {
+      if (gl.isContextLost()) return null;
+      await new Promise((resolve) => setTimeout(resolve, 16));
+      signal.throwIfAborted();
+    }
+  }
   for (const { p } of Object.values(P)) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
 
   /* ---------- Bodies ---------- */

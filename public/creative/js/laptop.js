@@ -34,6 +34,7 @@ const KEYS = ROWS.flatMap((row, r) => {
 });
 
 /* ---------- The mesh ---------- */
+let geometry;
 const mesh = () => {
   const V = [], I = [], Q = Math.PI / 2;
   const put = (p, n, mat, lid) => V.push(...p, ...n, mat, lid) / 8 - 1;
@@ -241,7 +242,7 @@ export function laptop(st, { screens, mark, bar, paint, signal, onDisplay }) {
     const p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); }
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
-    return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
+    return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) };
   };
   const load = async (src) => { const im = new Image(); im.src = src; await im.decode(); return im; };
   /** A picture of the web version under the menu bar of the system. */
@@ -252,7 +253,7 @@ export function laptop(st, { screens, mark, bar, paint, signal, onDisplay }) {
   };
   const build = () => {
     G = { an: gl.getExtension("EXT_texture_filter_anisotropic"), body: program(VERT, FRAG), shade: program(SVERT, SFRAG), vao: gl.createVertexArray(), none: gl.createVertexArray(), view: [] };
-    const m = mesh(); G.count = m.i.length; gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);
+    const m = geometry ??= mesh(); G.count = m.i.length; gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);
     [[3, 0], [3, 12], [2, 24]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, o); });
     const clear = document.createElement("canvas"); clear.width = clear.height = 1; G.mark = texture(clear, 0); G.keys = texture(keyboard(), 1); G.view.blank = texture(clear, 2); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const mine = G; // a lost context starts over with a new one
@@ -316,6 +317,8 @@ export function laptop(st, { screens, mark, bar, paint, signal, onDisplay }) {
     try { build(); render(); } catch (e) { G = null; console.warn(e); }
   }, { signal });
   return {
+    // Only CPU geometry. No context, textures or screen downloads yet.
+    prepare() { if (!asked && !signal.aborted) geometry ??= mesh(); },
     wake() { if (!asked) { asked = true; open(); } return !dead; },
     size(width) {
       w = width; bw = Math.ceil(w * 1.7); bh = Math.ceil(w * 1.6);

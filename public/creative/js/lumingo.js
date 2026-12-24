@@ -238,7 +238,11 @@ enhance(".town", (signal) => {
     const page = `rgb(${lighting.top.map((v) => Math.round(v * 32) * 8).join(" ")})`;
     const water = `rgb(${lighting.sea.map((v, i) => Math.min(255, Math.round(v * lighting.light[i] * 255))).join(" ")})`; // Safari's bars are see-through: behind the upper one is the sky, behind the lower one the water
     const mid = `${Math.round(scrollY / innerHeight * 4) / 4 * innerHeight + innerHeight / 2 | 0}px`; if (root.style.getPropertyValue("--mid") !== mid) root.style.setProperty("--mid", mid);
-    if (page !== night || root.style.getPropertyValue("--sea") !== water || dark !== st.classList.contains("dark")) { night = page; root.dataset.page = page; root.style.setProperty("--sea", water); root.dataset.bar = dark ? "light" : "dark"; st.classList.toggle("dark", dark); }
+    if (page !== night) { night = page; root.dataset.page = page; }
+    if (root.style.getPropertyValue("--sea") !== water) root.style.setProperty("--sea", water);
+    const ink = dark ? "light" : "dark";
+    if (root.dataset.bar !== ink) root.dataset.bar = ink;
+    st.classList.toggle("dark", dark);
     if (!world || !here) return false;
 
     // planks fall one after another, each with a small bounce

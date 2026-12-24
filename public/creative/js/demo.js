@@ -25,7 +25,7 @@ enhance(".show", (signal) => {
   const rig = add("rig", `<div class="ph"><div class="gl"><div class="fr">${BAR}</div></div><div class="bk"><svg viewBox="0 0 72 72"><use href="#logo"/></svg></div></div>`);
   const glass = $(".fr", rig), pictures = texts.map((li) => $("img", li));
   glass.prepend(...pictures);
-  const shell = phone(rig, { lazy: true, maxDpr: 3, paint: "#ff7a1f", mark: "img/lumi-face.webp" });
+  const shell = phone(rig, { lazy: true, maxDpr: 2, paint: "#ff7a1f", mark: "img/lumi-face.webp" });
   let displayed = 0;
   const onDisplay = (view) => { displayed = view; syncScreen(); };
   const lap = laptop(st, { signal, onDisplay, screens: pictures.slice(0, SWAP).map((img) => screenURL(img.dataset.screen, lang, isDark(), "laptop")), mark: "img/lumi-face.webp", bar: [L("Lumingo Файл Правка Вид Окно", "Lumingo File Edit View Window").split(" "), "9:41"], paint: "#ff7a1f" });
@@ -215,6 +215,19 @@ enhance(".show", (signal) => {
   const loop = scrub(show, draw, { measure, signal });
   document.fonts.ready.then(loop.redraw); onTheme((dark) => { TONES = dark ? NIGHT : DAY; loop.redraw(); }, signal);
   for (const m of [side, desk]) m.addEventListener("change", loop.redraw, { signal });
+  // Use spare time just ahead of the WebGL activation zone on desktop.
+  if (window.requestIdleCallback && desk.matches) {
+    let idle = 0;
+    const ahead = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || !desk.matches || idle) return;
+      ahead.disconnect();
+      idle = requestIdleCallback((deadline) => {
+        if (desk.matches && deadline.timeRemaining() > 10) lap.prepare();
+      });
+    }, { rootMargin: "180% 0px" });
+    ahead.observe(show);
+    signal.addEventListener("abort", () => { ahead.disconnect(); cancelIdleCallback(idle); }, { once: true });
+  }
   const view = new IntersectionObserver(([e]) => {
     near = e.isIntersecting;
     show.classList.toggle("near", near);

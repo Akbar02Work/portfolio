@@ -234,9 +234,11 @@ export function frameBudget() {
   // Measure the next available frame, not the interval between pointer events.
   // Six samples tolerate a single hitch. Recover more slowly to avoid flicker.
   const scales = [1, .84, .7, .58, .48, .4, .33];
+  let cadence = 0, uneven = false;
   let level = 0, samples = 0, elapsed = 0, fast = 0, last = 0, pending = 0;
   const reset = () => {
     cancelAnimationFrame(pending);
+    cadence = 0; uneven = false;
     pending = level = samples = elapsed = fast = last = 0;
   };
   const sample = (time, floor) => {
@@ -247,10 +249,17 @@ export function frameBudget() {
       pending = 0;
       const dt = end - time;
       if (dt < 4 || dt > 2500 || document.hidden) return;
+      // A steady 30 Hz cap looks like overload. Try one cheaper tier and
+      // restore full quality if the next six frames have the same cadence.
+      if (dt < 31 || dt > 36) uneven = true;
       elapsed += Math.min(dt, 50);
       if (++samples < 6) return;
       const average = elapsed / samples;
       elapsed = samples = 0;
+      if (uneven) cadence = 0;
+      else if (cadence < 2) cadence++;
+      uneven = false;
+      if (cadence >= 2) { level = fast = 0; return; }
       fast = average < 18.5 ? fast + 1 : 0;
       if (average > 24 && level < scales.length - 1 && scales[level] > floor) level++;
       if (fast >= 8 && level > 0) { level--; fast = 0; }
@@ -312,7 +321,7 @@ export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, 
   const build = (gl, programs) => {
     const make = (p) => {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
-      return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
+      return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) };
     };
     G.body = make(programs[0]); G.shade = make(programs[1]); G.none = gl.createVertexArray(); G.vao = gl.createVertexArray();
     const m = frontOnly ? (frontGeometry ??= mesh(true)) : (geometry ??= mesh(false));
@@ -361,7 +370,7 @@ export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, 
     const density = Math.min(clamp(devicePixelRatio || 1, lazy ? 1.5 : 2, maxDpr), Math.sqrt(maxPixels / (box[0] * box[1])));
     viewport.size(box[0], box[1], density);
   };
-  /* A lazy phone is lit while the page is being scrolled: its shaders compile in the background and the CSS body stays until they are ready. */
+  /* The phone can start on the first screen or while scrolling: its shaders compile in the background and the CSS body stays until they are ready. */
   let opening = 0;
   const open = () => {
     clearTimeout(opening); opening = 0;
@@ -370,10 +379,10 @@ export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, 
     try {
       const c = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
       if (!c) { done(null); return; }
-      const programs = [link(c, VERT, fragment(frontOnly)), link(c, SVERT, SFRAG)], later = lazy && c.getExtension("KHR_parallel_shader_compile");
+      const programs = [link(c, VERT, fragment(frontOnly)), link(c, SVERT, SFRAG)], later = c.getExtension("KHR_parallel_shader_compile");
       const finish = () => { opening = 0; try { build(c, programs); done(c); } catch (e) { fail(e); } };
       const poll = () => {
-        if (c.isContextLost()) { opening = 0; return; }
+        if (signal?.aborted || c.isContextLost()) { opening = 0; return; }
         if (programs.every((p) => c.getProgramParameter(p, later.COMPLETION_STATUS_KHR))) finish(); else opening = setTimeout(poll, 30);
       };
       if (later) poll(); else finish();

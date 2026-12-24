@@ -127,7 +127,9 @@ const bar = () => {
   const ink = isDark() && "night" in s.dataset ? "light" : s.dataset.bar, bg = s.dataset.page ?? getComputedStyle(s).backgroundColor;
   const page = bg === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.body).backgroundColor : bg;
   if (bar.was === ink + page) return;
-  bar.was = ink + page; root.dataset.bar = ink; root.style.setProperty("--page", split ? "var(--far)" : page);
+  bar.was = ink + page;
+  if (root.dataset.bar !== ink) root.dataset.bar = ink;
+  root.style.setProperty("--page", split ? "var(--far)" : page);
 };
 addEventListener("scroll", bar, { passive: true }); addEventListener("resize", bar); onTheme(bar);
 for (const s of under) new MutationObserver(bar).observe(s, { attributeFilter: ["data-bar", "data-page"] });
