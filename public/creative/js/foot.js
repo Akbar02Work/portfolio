@@ -1,5 +1,5 @@
 // The end of a project page: the next project introduces itself in its own manner.
-import { $, calm, clamp, lerp, motion, toTop } from "./core.js";
+import { $, calm, clamp, lerp, motion, toTop, onPause, paused } from "./core.js";
 import { lang } from "./lang.js";
 
 $(".ftr .up").onclick = toTop;
@@ -14,11 +14,12 @@ const live = (frame, enter) => {
   const step = (now) => { frame(Math.min(0.04, (now - last) / 1000), now / 1000); last = now; raf = requestAnimationFrame(step); };
   const update = () => {
     cancelAnimationFrame(raf); raf = 0;
-    if (!visible) return;
+    if (!visible || paused()) return;
     enter?.(); last = performance.now();
     if (calm) frame(0, 0); else raf = requestAnimationFrame(step);
   };
   motion.addEventListener("change", update);
+  onPause(update);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; update(); }, { threshold: 0.12 }).observe(root);
 };
 let mouse = null;

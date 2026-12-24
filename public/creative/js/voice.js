@@ -1,6 +1,6 @@
 import { STORY, createApp } from "./app.js";
 import { loudAt, trace } from "./trace.js";
-import { $, $$, calm, clamp, ease, lerp, motion, out, scrub, span, enhance } from "./core.js";
+import { $, $$, calm, clamp, ease, lerp, motion, out, scrub, span, enhance, rotateGesture, paused, onPause } from "./core.js";
 import { lang, tr } from "./lang.js";
 import { onTheme } from "./theme.js";
 import { current, onTint, swatches } from "./tint.js";
@@ -70,27 +70,24 @@ enhance(".story", (signal) => {
     E.forEach((e, i) => { e.firstChild.style.scale = i === now ? 1 + ink.loud(t) * 0.09 : ""; });
     ink.play(t);
   };
-  /* The recording starts by itself. Browsers let a page speak only after a press, so until then the words run silently and the first press anywhere adds the voice. */
-  const voice = new Audio(STORY.voice), LABEL = { play: tr("Включить запись"), on: tr("Пауза"), end: tr("Включить сначала") };
-  voice.preload = "auto";
-  const title = new Audio("audio/name.mp4"); // says the name of the app at the end
-  title.preload = "auto";
-  /* An iPhone unlocks every player separately, only inside a press, and downloads nothing before that. The first press anywhere, a button included, readies both, so the name sounds the moment it appears. */
-  const PRESS = ["pointerup", "touchend", "click", "keydown"];
-  const unlock = () => {
-    if (navigator.userActivation && !navigator.userActivation.isActive) return; // the end of a swipe does not count
-    for (const n of PRESS) removeEventListener(n, unlock, true);
-    for (const a of [voice, title]) if (a.paused && !a.currentTime) a.load();
-  };
-  for (const n of PRESS) addEventListener(n, unlock, { capture: true, passive: true, signal });
-  let clock = 0, mute = true, locked = true;
+  // The text runs silently until the visitor chooses a recording. Both
+  // controls share one stop action. Scrolling never grants audio permission.
+  const voice = new Audio(), title = new Audio(), transcript = $(".transcript");
+  const LABEL = { play: tr("Включить запись"), on: tr("Пауза записи"), end: tr("Включить сначала") };
   const ui = (s) => { hear.dataset.s = s; hear.setAttribute("aria-label", LABEL[s]); };
+  let clock = 0, silent = false, take = 0, beat = 0;
   const run = () => {
-    const t = mute ? (performance.now() - clock) / 1000 : voice.ended ? END + 2 : voice.currentTime;
+    const t = silent ? (performance.now() - clock) / 1000 : voice.ended ? END + 2 : voice.currentTime;
     if (!calm) speak(t);
     if (t < END + 1.2) { run.id = requestAnimationFrame(run); return; }
     run.id = 0; ui("end");
   };
+  transcript.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && transcript.open) {
+      transcript.open = false;
+      $("summary", transcript).focus({ preventScroll: true });
+    }
+  });
   /* Sound never breaks off when the page scrolls on: it keeps playing and gets quieter until it is gone. */
   const full = (a) => { clearInterval(a.fade); a.volume = 1; };
   const fade = (a, ms) => {
@@ -103,27 +100,62 @@ enhance(".story", (signal) => {
       if (a.paused || (k === 1 && (a.volume < 0.01 || loudAt(a === title ? "name" : lang, a.currentTime) < 0.12))) { a.pause(); full(a); } // iPhones ignore volume: there it stops at the next breath
     }, 16);
   };
-  let take = 0; // a start that was overtaken by a scroll or a pause must not wake the words again
-  const hush = () => { take++; cancelAnimationFrame(run.id); run.id = 0; voice.pause(); full(voice); };
-  const leave = () => { take++; cancelAnimationFrame(run.id); run.id = 0; fade(voice, 2800); };
-  /** Speaks from second `t`; false when the browser keeps the page silent. */
-  const start = async (t) => {
-    hush(); voice.currentTime = t; const id = take;
-    try { await voice.play(); } catch { return id !== take; }
-    if (id !== take) return true;
-    mute = false; locked = false; ui("on"); cancelAnimationFrame(run.id); run(); return true;
+  const stopWords = () => { take++; cancelAnimationFrame(run.id); run.id = 0; silent = false; };
+  const leave = () => { stopWords(); transcript.open = false; fade(voice, 2800); };
+  const titleIdle = () => {
+    cancelAnimationFrame(beat); beat = 0; disc.style.scale = "";
+    disc.setAttribute("aria-label", tr("Послушать название"));
+    logo.classList.add("ask");
   };
-  const silent = () => { mute = true; clock = performance.now(); ui("play"); cancelAnimationFrame(run.id); run(); };
-  hear.onclick = async () => {
-    const s = hear.dataset.s;
-    if (s === "on") { hush(); ui("play"); return; }
-    if (!await start(s === "end" || mute ? 0 : voice.currentTime)) silent();
+  const stopAudio = () => {
+    stopWords();
+    for (const a of [voice, title]) { a.pause(); full(a); }
+    if (hear.dataset.s === "on") ui("play");
+    titleIdle();
   };
-  const seen0 = () => new Promise((r) => { // the page is in front and the greeting is over
-    const ok = () => { if (signal.aborted) return true; if (document.hidden || $(".hello-box") || document.documentElement.dataset.hello) return false; r(); return true; };
-    if (!ok()) { const id = setInterval(() => { if (ok()) clearInterval(id); }, 120); }
-  });
-  if (calm) { speak(END + 2); ui("end"); } else document.fonts.ready.then(seen0).then(async () => { if (signal.aborted || calm || early || !mute) return; if (!await start(0) && !early && mute) silent(); });
+  const listen = async (player, src, time) => {
+    stopAudio();
+    if (paused()) return;
+    const id = take;
+    if (!player.src) player.src = src;
+    player.currentTime = time;
+    if (player === voice) ui("on");
+    else {
+      disc.setAttribute("aria-label", tr("Остановить озвучивание названия"));
+      logo.classList.remove("ask");
+    }
+    try {
+      await player.play();
+      if (id !== take) return;
+      if (player === voice) run(); else pulse();
+    } catch {
+      if (id !== take) return;
+      stopAudio();
+      if (player === voice) speak(END + 2);
+    }
+  };
+  hear.onclick = () => {
+    if (hear.dataset.s === "on") return stopAudio();
+    listen(voice, STORY.voice, hear.dataset.s === "end" ? 0 : voice.currentTime);
+  };
+  voice.onended = () => {
+    if (!early) { stopWords(); speak(END + 2); ui("end"); }
+  };
+  voice.onerror = () => {
+    if (hear.dataset.s === "on") { stopAudio(); speak(END + 2); }
+  };
+  title.onerror = titleIdle;
+  title.onended = titleIdle;
+  const quietIntro = () => {
+    if (signal.aborted || early || take || paused()) return;
+    if (calm) { speak(END + 2); return; }
+    if ($(".hello-box") || document.documentElement.dataset.hello) {
+      setTimeout(quietIntro, 120);
+      return;
+    }
+    silent = true; clock = performance.now(); run();
+  };
+  document.fonts.ready.then(quietIntro);
 
   /* ---------- One phone: it leans a little on the way and the next screen pushes the last one aside. Only for the new paint it turns round once ---------- */
   let home = [0, 0, 0, 0], drop = [0, 0, 0, 0, 0, 0];
@@ -250,7 +282,7 @@ enhance(".story", (signal) => {
     paint.style.visibility = r3 && (r3 < 1 || shut) ? "visible" : "hidden"; fin.style.visibility = shut ? "visible" : "hidden";
     const under = shut === 1 ? "end" : r3 === 1 ? "paint" : r2 === 1 ? "split" : r1 === 1 ? "cream" : ""; // what has covered the scene is also the section's own colour, behind Safari's bars
     if (story.dataset.under !== under) story.dataset.under = under;
-    snap(s > FIN + 0.52, s === LENGTH);
+    snap(s > FIN + 0.52);
   };
 
   const captions = ({ s, k, u, said }) => {
@@ -264,6 +296,12 @@ enhance(".story", (signal) => {
 
   const draw = (p, now) => {
     const scene = sceneAt(p * LENGTH);
+    if (calm) {
+      // Jump between readable poses instead of sweeping the phone across the page.
+      scene.u = Math.round(scene.u);
+      scene.said = +(scene.said >= 0.45);
+      if (scene.k) scene.s = START[scene.k] + (scene.u ? 0.65 : 0);
+    }
     const moving = positionPhone(scene, now);
     if (draw.last !== p) {
       draw.last = p;
@@ -383,41 +421,42 @@ enhance(".story", (signal) => {
     return {
       start: () => { cancelAnimationFrame(raf); raf = 0; size(); alive = true; born = heat; step(0, calm ? 0.6 : heat, true); if (calm) paint(); else { last = performance.now(); raf ||= requestAnimationFrame(frame); } },
       stop: () => { alive = false; if (calm) { cancelAnimationFrame(raf); raf = 0; } if (goal) choose(0); },
-      size: () => { if (raf || alive) { size(); step(0, heat, true); paint(); } },
+      pause: () => { cancelAnimationFrame(raf); raf = 0; },
+      size: () => { if (!paused() && (raf || alive)) { size(); step(0, heat, true); paint(); } },
     };
   })();
 
   /* ---------- The end: the page closes into the app icon and the voice says its name ---------- */
-  const NAME = [0.08, 0.38, 0.88]; // where each word of the name starts in the recording
-  let beat = 0;
-  const pulse = () => { disc.style.scale = 1 + loudAt("name", title.currentTime) * 0.1; beat = calm || title.paused ? 0 : requestAnimationFrame(pulse); if (!beat) disc.style.scale = ""; };
-  const pop = async () => {
-    logo.classList.remove("pop", "ask"); let loud = true;
-    full(title); title.currentTime = 0;
-    try { await title.play(); locked = false; cancelAnimationFrame(beat); pulse(); } catch { loud = false; } // no sound yet: the name still appears, the first press says it
-    if (!snap.on) { title.pause(); return; }
-    $$(".wm span", logo).forEach((w, i) => w.style.setProperty("--t", `${loud ? NAME[i] : i * 0.09}s`));
-    void logo.offsetWidth; logo.classList.add("pop"); logo.classList.toggle("ask", !loud);
+  const pulse = () => {
+    beat = calm || title.paused ? 0 : requestAnimationFrame(pulse);
+    disc.style.scale = beat ? 1 + loudAt("name", title.currentTime) * 0.1 : "";
   };
-  const snap = (on, skipped) => {
+  const snap = (on) => {
     if (on === snap.on) return;
     snap.on = on; logo.inert = !on; logo.classList.toggle("off", !on);
     if (on) {
-      hush();
-      if (skipped) logo.classList.add("pop"); else pop();
-    } else { fade(title, 900); logo.classList.remove("pop", "ask"); }
+      stopAudio();
+      $$(".wm span", logo).forEach((w, i) => w.style.setProperty("--t", `${i * 0.09}s`));
+      logo.classList.add("pop");
+    } else {
+      take++;
+      fade(title, 900);
+      titleIdle();
+      logo.classList.remove("pop", "ask");
+    }
   };
-  disc.onclick = pop;
-  /* A press on the first screen: the whole screen is the progress bar. Any first press also gives the voice back wherever the page is. */
-  let down = null;
-  const press = async (target, x, y) => {
-    if (!down || Math.hypot(x - down[0], y - down[1]) > 8 || $("dialog[open]") || target.closest?.("a,button,input,.hello-box")) return;
-    if (snap.on) { if (locked || logo.classList.contains("ask")) pop(); return; }
-    if (!early && st.contains(target) && !await start(locked ? 0 : clamp(x / innerWidth) * END) && !early) silent();
+  snap.on = false;
+  disc.onclick = () => {
+    if (!logo.classList.contains("ask")) stopAudio();
+    else listen(title, "audio/name.mp4", 0);
   };
-  addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; }, { signal });
-  addEventListener("pointerup", (e) => { if (!e.button && e.pointerType !== "touch") press(e.target, e.clientX, e.clientY); }, { signal });
-  addEventListener("touchend", (e) => { const t = e.changedTouches[0]; if (!e.touches.length) press(e.target, t.clientX, t.clientY); }, { passive: true, signal }); // on a phone only this one lets the sound in
+  const suspend = () => {
+    stopAudio();
+    if (!early) speak(END + 2);
+  };
+  signal.addEventListener("abort", stopAudio);
+  addEventListener("pagehide", suspend, { signal });
+  onPause(() => { if (paused()) suspend(); else if (!take) quietIntro(); }, signal);
 
   /* ---------- Paint: a new colour turns the phone round once ---------- */
   swatches($(".sws"));
@@ -426,7 +465,7 @@ enhance(".story", (signal) => {
   // Keep native Tab within groups and out of the story. Crossing a boundary
   // reveals the next chapter before its controls receive keyboard focus.
   const groups = [
-    { at: 0, actions: [hear] },
+    { at: 0, actions: [$("summary", transcript), hear] },
     { at: (TALK + FIRST) / 2, actions: [$(".gh", story)] },
     { at: PLACE + (PAINT - PLACE) * 0.75, actions: $$(".pl", story) },
     { at: PAINT + (FIN - PAINT) * 0.75, actions: $$(".sws button", story) },
@@ -446,6 +485,10 @@ enhance(".story", (signal) => {
     if (document.activeElement === target) e.preventDefault();
   }, { signal });
   document.fonts.ready.then(redraw); onTheme(fly.size, signal);
+  onPause(() => {
+    if (paused()) fly.pause();
+    else if (stage === 4) fly.start();
+  }, signal);
   onTint((i) => {
     if (!calm && stage === 5) { held = false; face(); goalTurn += i < tone ? -360 : 360; }
     tone = i;
@@ -453,33 +496,28 @@ enhance(".story", (signal) => {
   }, signal);
   /* The phone can be turned by hand here. Sideways it lags a little behind the finger, glides on when let go and stays as it was left; up and down it tips by no more than TIP degrees and comes back upright. */
   {
-    let id = null, x = 0, y = 0, at = 0, v = 0;
-    grab.addEventListener("pointerdown", (e) => {
-      if (calm || e.button || id !== null) return;
-      id = e.pointerId; x = e.clientX; y = e.clientY; at = e.timeStamp; v = 0; held = true; goalTurn = spin; to = [0, 0];
-      grab.setPointerCapture(id);
-    });
-    grab.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== id || !held) return;
+    let x = 0, y = 0, at = 0, v = 0;
+    rotateGesture(grab, signal, (e) => {
+      x = e.clientX; y = e.clientY; at = e.timeStamp; v = 0; held = true; goalTurn = spin; to = [0, 0];
+    }, (e) => {
+      if (!held) return;
       e.stopPropagation(); // the page must not tilt the phone towards the pointer meanwhile
       const d = (e.clientX - x) * (170 / rig.offsetWidth), dt = Math.max(1, e.timeStamp - at);
       x = e.clientX; at = e.timeStamp; v = lerp(v, d / dt, 0.3);
       goalTurn = clamp(goalTurn + d, spin - 110, spin + 110); // a fast swipe does not wind it up
       goalTip = -TIP * Math.tanh(((e.clientY - y) * 110) / rig.offsetHeight / TIP); // the further, the heavier
       kick();
-    });
-    const drop = (e) => {
-      if (e.pointerId !== id) return;
-      id = null; goalTip = 0;
+    }, (e) => {
+      goalTip = 0;
+      if (e.type !== "pointerup") { held = false; face(); }
       if (held && e.type === "pointerup" && e.timeStamp - at < 80) goalTurn += clamp(v * 160, -70, 70);
       kick();
-    };
-    grab.addEventListener("pointerup", drop); grab.addEventListener("pointercancel", drop);
+    });
   }
   motion.addEventListener("change", () => {
-    if (stage === 4) fly.start(); else fly.stop();
+    if (stage === 4 && !paused()) fly.start(); else fly.stop();
     if (calm) {
-      if (mute) { hush(); ui("end"); }
+      if (silent) stopWords();
       speak(END + 2);
       cancelAnimationFrame(beat); disc.style.scale = "";
     }

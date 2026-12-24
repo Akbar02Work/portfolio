@@ -1,5 +1,5 @@
 // The Lumingo page is one day of learning: the scroll walks Lumi through a town, the visitor picks up four words, orders a coffee with them and sees how far the minutes of a day reach.
-import { $, $$, calm, clamp, lerp, scrub, span, enhance } from "./core.js";
+import { $, $$, calm, clamp, lerp, scrub, span, enhance, paused } from "./core.js";
 import { isDark, onTheme } from "./theme.js";
 import { lang, tr } from "./lang.js";
 import { WORDS, lettering, meaning, orders, progress, reply, target } from "./town-lesson.js";
@@ -190,7 +190,13 @@ enhance(".town", (signal) => {
   };
 
   /* ---------- One frame ---------- */
-  const contacts = $("dialog.ct");
+  // Each quiet stop keeps the matching word, camera and character together.
+  const stops = [0, ...HOLD.map(([a, b]) => (a + b) / 2), 6.7, 8.6];
+  const edges = [...HOLD.map(([a]) => a - 0.2), CAFE[0] - 0.2, SEA[0] - 0.35];
+  const quietPosition = (s) => {
+    const next = edges.findIndex((edge) => s < edge);
+    return next < 0 ? stops.at(-1) : stops[next];
+  };
   let dusk = +isDark(); // the dark theme: 0 the hour of the walk, 1 night all the way
   let shot, loop = null, last = 0, sea = PIER - 1.4, lean = [0, 0], aim = [0, 0], cup = 0, seen = -1, busy = false;
   const show = (n) => {
@@ -203,12 +209,12 @@ enhance(".town", (signal) => {
     });
   };
   const draw = (p, now) => {
-    if (contacts.open || document.hidden) return false;
-    const progressChanged = p !== seen, falls = dusk !== +isDark();
+    const s = calm ? quietPosition(p * LENGTH) : p * LENGTH;
+    const progressChanged = s !== seen, falls = dusk !== +isDark();
     if (falls) dusk = calm || !world || !here ? +isDark() : clamp(dusk + (isDark() ? 1 : -1) * Math.min(50, now - last) / 1100);
     const calls = progressChanged || busy || falls, going = calls && now - last < 300;
     if (world && !world.lazy && !calm && !calls && now - last < 30) return here;
-    const s = p * LENGTH, dt = clamp((now - last) / 1000, 0, 0.05), time = now / 1000; last = now; seen = p;
+    const dt = clamp((now - last) / 1000, 0, 0.05), time = now / 1000; last = now; seen = s;
     const at = HOLD.findIndex(([a, b]) => s > a - 0.2 && s < b + 0.12), atCafe = s > CAFE[0] - 0.2 && s < CAFE[1] + 0.05, atSea = s > SEA[0] - 0.35;
     if (progressChanged) {
       show(s < 0.45 ? 0 : at >= 0 ? at + 1 : atCafe ? 5 : atSea ? 6 : -1);
@@ -285,13 +291,11 @@ enhance(".town", (signal) => {
   };
   loop = scrub(root, draw, { measure, signal });
   const resume = () => {
-    if (here && !document.hidden && !contacts.open) { seen = -1; loop.kick(); }
+    if (here && !paused()) { seen = -1; loop.kick(); }
   };
   const view = new IntersectionObserver(([e]) => { here = e.isIntersecting; resume(); });
   view.observe(st);
   signal.addEventListener("abort", () => view.disconnect());
-  contacts.addEventListener("close", resume, { signal });
-  document.addEventListener("visibilitychange", resume, { signal });
   onTheme(() => loop.kick(), signal);
   // The deadline keeps running even when the visitor scrolls past the town.
   const loading = setTimeout(() => {

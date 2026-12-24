@@ -38,7 +38,7 @@ h2{font-weight:600;letter-spacing:-.045em;line-height:1;font-size:clamp(40px,6.2
 /* the phone */
 .rig{position:absolute;left:50%;top:53.5%;height:var(--phone);aspect-ratio:1/2.058;translate:-50% -50%;z-index:6;pointer-events:none;perspective:1700px}
 /* the finger turns the phone round its own axis and tips it; a swipe that starts up or down still scrolls the page */
-.grab{position:absolute;inset:0 -12%;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.free .grab{pointer-events:auto;cursor:grab}.free .grab:active{cursor:grabbing}
+.grab{position:absolute;inset:0 -12%;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.free .grab{pointer-events:auto;cursor:grab}.free .grab:active{cursor:grabbing}
 .pick{position:absolute}.pick{left:5.4%;width:89.2%;top:22.7%;height:23.7%;border-radius:clamp(14px,2.6svh,24px);box-shadow:0 0 0 4px #c52c5e;opacity:0;scale:1.06;transform-origin:50% 0;transition:transform .32s cubic-bezier(.2,0,0,1),opacity .2s,scale .25s cubic-bezier(.16,1,.3,1)}.pick:is(.dev,.sky){opacity:1;scale:1}html[data-theme=dark] .pick{box-shadow:0 0 0 4px #ffb1c7}.pick.sky{transform:translateY(108.34%) scaleY(1.1055)}:lang(en) .pick{top:27%;height:21.3%}:lang(en) .pick.sky{transform:translateY(109.2%)}.pick.off.pick{opacity:0}
 /* steps */
 .cream,.paint{position:absolute;inset:0 0 calc(var(--more)*-1);visibility:hidden;will-change:transform,clip-path}.cream{background:var(--calm);z-index:1}.paint{background:var(--near);z-index:3}/* closing into the icon, the dark page lights up to its colour */html[data-theme=dark] .paint{background:color-mix(in oklab,var(--lamp) calc(var(--shut,0)*100%),var(--near))}
@@ -133,3 +133,12 @@ h2{font-weight:600;letter-spacing:-.045em;line-height:1;font-size:clamp(40px,6.2
 
 /* A keyboard jump should not wait for the staggered entrance. */
 .story .on:focus-within .wo{transition:none}
+
+/* The same example is readable before any module loads. */
+html[lang=ru] .transcript [lang=en],html[lang=en] .transcript [lang=ru]{display:none}
+.transcript{font-size:clamp(15px,1.1vw,18px);line-height:1.45}
+.transcript summary{width:fit-content;cursor:pointer;min-height:44px;padding-block:11px;text-decoration:underline;text-underline-offset:.2em}
+.transcript p+b{display:block;margin-top:.75em}
+.story[data-ready] .transcript>div{position:absolute;bottom:100%;left:0;max-height:calc(100svh - 100% - 92px);overflow:auto;overscroll-behavior:contain;width:min(100%,32em);padding:1em 1.2em;background:#fff8ee;color:#33131f;border-radius:18px}
+.story[data-ready] .transcript summary{margin-bottom:-10px}
+@media(max-height:460px){.story[data-ready] .transcript>div{bottom:44px;max-height:calc(100svh - 116px);width:min(72%,32em)}}

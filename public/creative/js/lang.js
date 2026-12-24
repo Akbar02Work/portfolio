@@ -6,6 +6,9 @@ import { screenURL } from "./screens.js";
 const root = document.documentElement;
 export const lang = root.lang === "en" ? "en" : "ru";
 const EN = {
+  "Остановить смену слов": "Pause changing words", "Продолжить смену слов": "Resume changing words",
+  "Остановить смену этажей": "Pause floor changes", "Продолжить смену этажей": "Resume floor changes",
+  "Пауза записи": "Pause the recording", "Остановить озвучивание названия": "Stop reading the name",
   // Navigation, contacts, footers
   "Главная": "Main", "Проекты": "Projects", "Обо мне": "About", "Скачать CV": "Download CV", "Скачивается": "Downloading", "Наверх": "To top", "Следующий проект": "Next project", "Контакты": "Contact", "Версия сайта": "Site version", "Бизнес": "Business", "Креатив": "Creative", "Меню": "Menu", "Открыть меню": "Open menu", "Закрыть меню": "Close menu", "Выбрать тему": "Select theme", "Светлая": "Light", "Тёмная": "Dark", "Системная": "System",
   "На связи": "Say hello", "Закрыть": "Close", "Почта": "Email", "Телефон": "Phone",
@@ -56,7 +59,7 @@ export const missing = () => [...miss];
 if (lang === "en") {
   document.title = tr(document.title);
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) { const n = walk.currentNode; if (/[а-яё]/i.test(n.data)) n.data = tr(n.data); }
+  while (walk.nextNode()) { const n = walk.currentNode; if (/[а-яё]/i.test(n.data) && !n.parentElement.closest(".transcript")) n.data = tr(n.data); }
   const example = document.querySelector(".town .example");
   if (example) { example.textContent = tr(example.textContent); example.lang = "ru"; }
   for (const name of ["aria-label", "alt", "content", "data-chapter"]) for (const el of document.querySelectorAll(`[${name}]`)) el.setAttribute(name, tr(el.getAttribute(name)));

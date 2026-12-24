@@ -1,5 +1,6 @@
 // Lumingo cut open like a house: Lumi rides the lift with an order, floor by floor, and comes back up with the coffee. A press on a room or on its name takes over.
-import { $, $$, calm, motion, enhance } from "./core.js";
+import { tr } from "./lang.js";
+import { $, $$, calm, motion, enhance, onPause, paused } from "./core.js";
 
 enhance(".inner", (signal) => {
   for (const title of $$(".floors h3")) {
@@ -9,6 +10,11 @@ enhance(".inner", (signal) => {
   }
   const root = $(".inner"), plan = $(".plan", root), rooms = $$(".room", root), items = $$(".floors li", root), buttons = $$(".floors button", root);
   const STAY = 4600;
+  const toggle = document.createElement("button");
+  toggle.className = "auto"; toggle.type = "button";
+  plan.removeAttribute("aria-hidden");
+  $("svg", plan).setAttribute("aria-hidden", "true");
+  plan.append(toggle);
   let now = -1, timer = 0, visible = false, manual = false;
   const open = (n, home = false) => {
     plan.classList.toggle("back", home);
@@ -21,22 +27,31 @@ enhance(".inner", (signal) => {
   /** Down with the order, one floor at a time, then straight up with the answer. */
   const ride = (n) => {
     timer = setTimeout(() => {
-      if (n < rooms.length) { open(n); ride(n + 1); } else open(0, true);
+      if (n < rooms.length) { open(n); ride(n + 1); }
+      else { open(0, true); manual = true; sync(); }
     }, STAY);
   };
-  const sync = () => {
+  const sync = (resume = false) => {
     clearTimeout(timer);
-    if (!manual && visible && !calm) ride(now + 1);
+    toggle.hidden = calm;
+    toggle.classList.toggle("resume", manual);
+    toggle.setAttribute("aria-label", manual ? tr("Продолжить смену этажей") : tr("Остановить смену этажей"));
+    if (!manual && visible && !calm && !paused() && (resume === true || !root.matches(":focus-within"))) ride(now + 1);
   };
   const seen = new IntersectionObserver(([e]) => {
     visible = e.intersectionRatio >= 0.45;
     sync();
   }, { threshold: 0.45 });
-  const take = (n) => { manual = true; clearTimeout(timer); seen.disconnect(); open(n); };
+  const take = (n) => { manual = true; open(n); sync(); };
+  toggle.onclick = () => { manual = !manual; sync(!manual); };
+  root.addEventListener("focusin", sync, { signal });
+  root.addEventListener("focusout", () => queueMicrotask(sync), { signal });
+  onPause(sync, signal);
+  signal.addEventListener("abort", () => { seen.disconnect(); clearTimeout(timer); });
 
   open(0);
   rooms.forEach((r, i) => { r.onclick = () => take(i); });
   buttons.forEach((b, i) => { b.onclick = () => take(i); });
   motion.addEventListener("change", sync, { signal });
-  seen.observe(plan);
+  sync(); seen.observe(plan);
 });

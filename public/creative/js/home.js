@@ -1,4 +1,4 @@
-import { $, $$, board, calm, clamp, ease, enhance, lerp, motion, out, scrub, span, toTop, travel } from "./core.js";
+import { $, $$, board, calm, clamp, ease, enhance, lerp, motion, out, scrub, span, toTop, travel, onPause, paused } from "./core.js";
 import { tr } from "./lang.js";
 
 const XC = '900 100px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
@@ -8,7 +8,6 @@ const HELLO = [
   ["مرحبا!", "арабский"], ["Сәлем!", "казахский"], ["Ahoj!", "чешский"], ["Xin chào!", "вьетнамский"], ["Բարև!", "армянский"], ["Hei!", "финский"], ["สวัสดี!", "тайский"], ["Szia!", "венгерский"], ["שלום!", "иврит"], ["Jambo!", "суахили"],
 ];
 const POSES = ["img/lumi-main.webp", "img/lumi-cool.webp"];
-const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const letters = (el, text) => { el.replaceChildren(...[...text].map((c) => { const s = document.createElement("span"); s.textContent = c; s.ariaHidden = "true"; return s; })); return [...el.children]; };
 const split = (el) => { el.setAttribute("aria-label", el.textContent); return letters(el, el.textContent); };
 const landscape = matchMedia("(min-width:540px) and (max-height:550px)");
@@ -18,7 +17,6 @@ const greet = (el, n) => { const [word, lang] = HELLO[n % HELLO.length]; el.inne
 
 /* ---------- Cover ---------- */
 const hero = $(".hero"), box = $(".name"), word = $(".word"), portrait = $(".man img");
-let run = 0; // cancels the verbs when the cover is out of sight
 
 /* The name fills the line: its letters grow from the baseline and lean gently towards the pointer. No letter gets wider than half as much again, a longer line leaves room on both sides. */
 const WIDEST = 1.5;
@@ -69,24 +67,43 @@ const go = () => { if (seen && t0 && !raf) { last = performance.now(); raf = req
 
 /* The verbs keep turning over letter by letter for as long as the cover is on screen. */
 const VERBS = ["придумываю", "рисую", "пишу", "ломаю", "чиню", "довожу до ума"].map(tr);
-const contacts = $("dialog.ct");
-const visible = () => !document.hidden && !contacts.open && !$(".veil");
-let seen = true;
-const verbs = async (id) => {
-  const vb = $(".vb"), roll = { duration: 1050, easing: "cubic-bezier(.72,0,.16,1)", fill: "both" };
-  const set = (text) => { const n = document.createElement("i"); n.append(...[...text].map((ch) => { const s = document.createElement("s"); s.textContent = ch; return s; })); vb.append(n); return n; };
-  vb.replaceChildren();
-  if (calm) { set(VERBS.at(-1)); return; }
-  for (let i = 0, old = null; ; i++) {
-    const v = VERBS[i % VERBS.length], n = set(v), wasOld = old, first = i ? 0 : 450;
-    [...n.children].forEach((s, k) => s.animate({ transform: ["translateY(115%)", "none"] }, { ...roll, delay: first + k * 28 }));
-    if (old) [...old.children].forEach((s, k) => s.animate({ transform: ["none", "translateY(-115%)"] }, { ...roll, delay: k * 28 }));
-    old = n;
-    await wait(first + (v === VERBS.at(-1) ? 3600 : 2150));
-    wasOld?.remove();
-    if (id !== run) return;
+const visible = () => !paused() && !$(".veil");
+let seen = true, stopped = false, verb = 0, timer = 0;
+const vb = $(".vb"), toggle = document.createElement("button");
+toggle.type = "button"; toggle.className = "auto";
+const write = (value) => {
+  const line = document.createElement("i");
+  for (const letter of value) {
+    const s = document.createElement("s");
+    s.textContent = letter; line.append(s);
   }
+  vb.append(line);
+  return line;
 };
+const cycle = () => {
+  const old = vb.lastElementChild;
+  verb = (verb + 1) % VERBS.length;
+  const line = write(VERBS[verb]);
+  const roll = { duration: 1050, easing: "cubic-bezier(.72,0,.16,1)", fill: "both" };
+  for (const item of [old, line]) [...item.children].forEach((s, k) => {
+    s.animate({ transform: item === old ? ["none", "translateY(-115%)"] : ["translateY(115%)", "none"] }, { ...roll, delay: k * 28 });
+  });
+  timer = setTimeout(() => { old.remove(); cycle(); }, verb === VERBS.length - 1 ? 3600 : 2150);
+};
+const verbs = (resume = false) => {
+  clearTimeout(timer);
+  if (!t0) return;
+  if (calm) toggle.remove();
+  else if (!toggle.isConnected) $(".big .sr").before(toggle);
+  toggle.setAttribute("aria-label", tr(stopped ? "Продолжить смену слов" : "Остановить смену слов"));
+  toggle.classList.toggle("resume", stopped);
+  vb.replaceChildren();
+  write(calm ? VERBS.at(-1) : VERBS[verb]);
+  if (seen && !calm && !stopped && (resume || !hero.matches(":focus-within"))) timer = setTimeout(cycle, 2600);
+};
+toggle.onclick = () => { stopped = !stopped; verbs(!stopped); };
+hero.addEventListener("focusin", () => verbs());
+hero.addEventListener("focusout", () => queueMicrotask(verbs));
 
 $(".cv").addEventListener("click", (e) => { const c = e.currentTarget; c.classList.add("go"); setTimeout(() => c.classList.remove("go"), 2400); });
 document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => {
@@ -95,13 +112,13 @@ document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => {
   hero.dataset.ready = "";
   measure();
   t0 = performance.now() + 60;
-  if (seen) verbs(++run);
+  verbs();
   go();
 });
 new ResizeObserver(() => { measure(); go(); }).observe(hero);
 motion.addEventListener("change", () => {
   px = null;
-  if (run && seen) verbs(++run);
+  verbs();
   go();
 });
 if (fine) {
@@ -143,20 +160,18 @@ function whileVisible(el, change, signal) {
     if (active !== next) { active = next; change(next); }
   };
   const view = new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: "-2px 0px" });
-  const dialog = new MutationObserver(sync);
   view.observe(el);
-  document.addEventListener("visibilitychange", sync, { signal });
-  dialog.observe(contacts, { attributeFilter: ["open"] });
-  signal?.addEventListener("abort", () => { view.disconnect(); dialog.disconnect(); });
+  onPause(sync, signal);
+  signal?.addEventListener("abort", () => view.disconnect());
 }
 whileVisible(hero, (active) => {
   if (active === seen) return;
   seen = active;
   if (!active) {
-    px = null; run++;
+    px = null; clearTimeout(timer);
     cancelAnimationFrame(raf); raf = 0;
   } else if (t0) {
-    verbs(++run); go();
+    verbs(); go();
   }
 });
 
@@ -229,6 +244,7 @@ export function startFan(frameBudget, phone) {
       else { cancelAnimationFrame(id); id = 0; }
     }, signal);
     scrub(sec, (v, now) => {
+      if (calm) v = v < 0.26 ? 0 : v < 0.65 ? 0.6 : 1;
       const moving = p < 0.24 || v < 0.24;
       p = v;
       if (live && moving && !calm) id ||= requestAnimationFrame(wave);
@@ -308,7 +324,7 @@ enhance(".lu", (signal) => {
     P.push([left + card.offsetLeft + card.offsetWidth * (stacked ? 0.84 : 0.8), list.offsetTop + card.offsetTop + front + 4]);
   };
   const draw = (v) => {
-    p = v;
+    p = calm ? 1 : v;
     const n = P.length - 1, u = span(p, 0, 0.8) * n, j = Math.min(n - 1, Math.floor(u)), f = u >= n ? 1 : u - j;
     const m = clamp((f - 0.22) / 0.78), a = P[j], b = P[j + 1], w = catWidth, H = innerHeight; // sits 22% of a step, then flies
     const dip = j > 0 ? Math.sin(clamp(f / 0.22) * Math.PI) * 0.26 : 0;

@@ -34,9 +34,44 @@ export function enhance(selector, setup) {
   }
 }
 
+// A dialog owns the page from showModal through its closing animation.
+// Switching from menu to contacts keeps this state uninterrupted.
+export const paused = () => document.hidden || document.documentElement.hasAttribute("data-overlay");
+export function onPause(sync, signal) {
+  document.addEventListener("overlaychange", sync, { signal });
+  document.addEventListener("visibilitychange", sync, { signal });
+}
+
+// Only one pointer can own the model. A second touch may start outside the grab surface.
+export function rotateGesture(el, signal, begin, move, end) {
+  let id = null;
+  const release = (e) => {
+    if (id === null) return;
+    const active = id;
+    id = null;
+    if (el.hasPointerCapture(active)) el.releasePointerCapture(active);
+    end(e);
+  };
+  addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" && !e.isPrimary) release(e);
+  }, { capture: true, signal });
+  el.addEventListener("pointerdown", (e) => {
+    if (calm || e.button || !e.isPrimary || id !== null || begin(e) === false) return;
+    id = e.pointerId;
+    el.setPointerCapture(id);
+  }, { signal });
+  el.addEventListener("pointermove", (e) => { if (id === e.pointerId) move(e); }, { signal });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    el.addEventListener(type, (e) => { if (id === e.pointerId) release(e); }, { signal });
+  }
+  onPause(release, signal);
+  motion.addEventListener("change", release, { signal });
+  addEventListener("blur", release, { signal });
+}
+
 /** Draw only on progress changes. Interactive scenes can kick the same loop and return true to keep it running. `soft`: ms it takes to catch up with the page, the same on 60 and 120 Hz. */
 export function scrub(el, draw, { enter = false, measure, soft = 38, signal } = {}) {
-  let cur = 0, target = 0, raf = 0, last = 0, range = 1;
+  let cur = 0, target = 0, raf = 0, last = 0, range = 1, pending = false;
   const goal = () => {
     const r = el.getBoundingClientRect(), h = innerHeight;
     range = enter ? Math.min(r.height, h) : Math.max(1, r.height - h);
@@ -49,7 +84,10 @@ export function scrub(el, draw, { enter = false, measure, soft = 38, signal } = 
     const active = draw(cur, now);
     raf = active || cur !== target ? requestAnimationFrame(step) : 0;
   };
-  const kick = () => { if (!signal?.aborted && !raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+  const kick = () => {
+    if (paused()) { pending = true; return; }
+    if (!signal?.aborted && !raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+  };
   addEventListener("scroll", () => {
     const next = goal();
     // Native wheel/touch inertia drives the page. Never replay skipped scenes after a jump.
@@ -61,10 +99,17 @@ export function scrub(el, draw, { enter = false, measure, soft = 38, signal } = 
   }, { passive: true, signal });
   const redraw = () => {
     if (signal?.aborted) return;
+    if (paused()) { pending = true; return; }
+    pending = false;
     measure?.();
     cur = target = goal();
     if (draw(cur, performance.now())) kick();
   };
+  onPause(() => {
+    if (paused()) {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; pending = true; }
+    } else if (pending) redraw();
+  }, signal);
   signal?.addEventListener("abort", () => cancelAnimationFrame(raf));
   addEventListener("resize", redraw, { signal });
   motion.addEventListener("change", redraw, { signal });

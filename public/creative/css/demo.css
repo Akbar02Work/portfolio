@@ -6,14 +6,14 @@ html[data-theme=dark] .show{background:#241005;color:#fff3e6}html[data-theme=dar
 .show h3{font-size:clamp(30px,3.7vw,66px)}.demo p{margin-top:.8em;font-size:clamp(17px,1.5vw,23px);line-height:1.4;font-weight:500}
 .show:not(.live) .st{position:static;height:auto;padding:90px clamp(20px,4vw,56px)}.show:not(.live) .demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:48px 32px;margin-top:60px}.show:not(.live) h3{font-size:26px}.show:not(.live) img{margin-top:20px;border:4px solid #1f1a14;border-radius:28px}
 
-.live .st{--pw:min(38.5svh,24vw,430px);min-height:0;touch-action:pan-y}
+.live .st{--pw:min(38.5svh,24vw,430px);min-height:0}
 .live h2{position:absolute;left:4vw;right:4vw;top:max(84px,15svh);z-index:1;pointer-events:none}
 .tone{position:absolute;inset:0;pointer-events:none}
 .live .demo li{position:absolute;z-index:1;left:clamp(20px,4vw,56px);top:50%;width:33vw;translate:0 -50%;opacity:0;pointer-events:none}
 .live .rig{position:absolute;left:56vw;top:53%;width:var(--pw);aspect-ratio:1/2.058;translate:-50% -50%;z-index:6;perspective:1700px;pointer-events:none;--a-bg:#fff5eb;--a-ink:#1f1a14;--c:#ff7a1f}
 .live .fr{background:var(--a-bg)}.live .fr>img{inset:5.6% 0 0;height:94.4%;max-width:none}.live .pale{--a-bg:#fff8f3}.live .sb{font-family:"Golos Text",sans-serif;font-weight:700}
 .live .rig:not(.solid) .gl{background:#ff7a1f}.live .bk svg{color:#1f1a14aa}
-.grab{position:absolute;left:0;top:0;z-index:7;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.grab:active{cursor:grabbing}[data-scene="0"] .grab{pointer-events:none}
+.grab{position:absolute;left:0;top:0;z-index:7;touch-action:pan-y pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none}.grab:active{cursor:grabbing}[data-scene="0"] .grab{pointer-events:none}
 .lumi{position:absolute;left:0;top:0;z-index:8;width:calc(var(--pw)*.46);aspect-ratio:1;transform-origin:50% 84%;pointer-events:none}.lumi i{position:absolute;inset:0;transform-origin:50% 84%}
 /* the new face comes in over the old one, which leaves once it is covered */
 .lumi img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 0s .2s}.lumi img.on{opacity:1;z-index:1;transition:opacity .2s}

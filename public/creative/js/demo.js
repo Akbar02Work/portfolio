@@ -1,5 +1,5 @@
 // "Take a look inside the app": six screens. A phone shows them all; on a computer a laptop shows the first three, closes, and the phone takes over. The words stand beside the device, it turns by hand.
-import { $, $$, calm, clamp, ease, lerp, scrub, span, enhance } from "./core.js";
+import { $, $$, calm, clamp, ease, lerp, scrub, span, enhance, rotateGesture } from "./core.js";
 import { lang } from "./lang.js";
 import { isDark, onTheme } from "./theme.js";
 import { phone } from "./body.js";
@@ -208,17 +208,17 @@ enhance(".show", (signal) => {
   st.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || hand.held) return; lean.tx = (e.clientX / W) * 2 - 1; lean.ty = (e.clientY / H) * 2 - 1; loop.kick(); });
   st.addEventListener("pointerleave", () => { lean.tx = lean.ty = 0; loop.kick(); });
   // Sideways it lags a little behind the finger and comes round to its face when let go; up and down it tips by no more than TIP degrees.
-  let id = null, fx = 0, fy = 0, when = 0, fast = 0;
-  grab.addEventListener("pointerdown", (e) => { if (calm || scene < 1 || e.button || id !== null) return; id = e.pointerId; fx = e.clientX; fy = e.clientY; when = e.timeStamp; fast = 0; hand.goal = hand.at; hand.held = true; lean.tx = lean.ty = 0; grab.setPointerCapture(id); loop.kick(); });
-  grab.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== id) return;
+  let fx = 0, fy = 0, when = 0, fast = 0;
+  rotateGesture(grab, signal, (e) => {
+    if (scene < 1) return false;
+    fx = e.clientX; fy = e.clientY; when = e.timeStamp; fast = 0;
+    hand.goal = hand.at; hand.held = true; lean.tx = lean.ty = 0; loop.kick();
+  }, (e) => {
     const d = ((e.clientX - fx) * (front.is === pw && pc ? 150 : 170)) / front.is; fast = lerp(fast, d / Math.max(1, e.timeStamp - when), 0.3); fx = e.clientX; when = e.timeStamp;
     hand.goal = clamp(hand.goal + d, hand.at - 110, hand.at + 110); // a fast swipe does not wind it up
     hand.tgoal = -TIP * Math.tanh(((e.clientY - fy) * 150) / front.h / TIP); loop.kick(); // the further, the heavier
-  });
-  const free = (e) => {
-    if (e.pointerId !== id) return; id = null; hand.held = false; hand.tgoal = 0;
+  }, (e) => {
+    hand.held = false; hand.tgoal = 0;
     const to = hand.goal + (e.type === "pointerup" && e.timeStamp - when < 80 ? clamp(fast * 160, -70, 70) : 0); hand.goal = Math.round(to / 360) * 360; loop.kick();
-  };
-  for (const n of ["pointerup", "pointercancel"]) grab.addEventListener(n, free);
+  });
 });

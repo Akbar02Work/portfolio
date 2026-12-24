@@ -138,3 +138,10 @@ a.btn[target="_blank"]::after{rotate:-45deg}
   .quick>span{position:absolute;right:0;top:100%;padding:8px;background:var(--navy);color:var(--navy-ink);border-radius:16px}
   .quick a{display:block;padding:14px 18px}
 }
+
+/* The icon stays small while the touch area is at least 44 px. */
+.auto{width:44px;height:44px;display:inline-grid;place-items:center;border-radius:50%;vertical-align:middle}
+.auto[hidden]{display:none}
+.auto::before{content:"";width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,currentColor 12%,transparent)}
+.auto::after{content:"";position:absolute;width:3px;height:10px;border-inline:3px solid currentColor}
+.auto.resume::after{width:0;height:0;margin-left:2px;border:6px solid transparent;border-left:9px solid currentColor;border-right:0}

@@ -129,6 +129,7 @@ test("Creative voice fades out on scroll instead of breaking off", async ({ page
     Object.assign(window, { stoppedAt: log });
   });
   await page.goto("/creative/voicenotes");
+  await page.locator(".hear").click();
   await expect(page.locator(".hear")).toHaveAttribute("data-s", "on");
   const stops = () => page.evaluate(() => (window as unknown as { stoppedAt: number[] }).stoppedAt);
   await page.evaluate(() => scrollTo({ top: innerHeight * 0.6, behavior: "instant" }));
@@ -374,12 +375,44 @@ test("Creative Voice Notes: the sound ring closes round the icon", async ({ page
   })).toBeLessThan(9);
 });
 
-test("Creative Voice Notes: the first press anywhere readies both recordings", async ({ page }) => {
-  await page.addInitScript(() => { const ready: string[] = [], load = HTMLMediaElement.prototype.load; HTMLMediaElement.prototype.load = function () { ready.push(this.src.split("/").pop()!); load.call(this); }; Object.assign(window, { ready }); });
-  await page.goto("/creative/voicenotes");
-  await page.evaluate(() => scrollTo({ top: innerHeight * 7.9, behavior: "instant" }));
+test("Creative Voice Notes keeps both players silent until explicitly started", async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: string[] = [], active = new Set<HTMLMediaElement>();
+    Object.assign(window, { calls });
+    const media = HTMLMediaElement.prototype;
+    Object.defineProperty(media, "paused", { get() { return !active.has(this); } });
+    media.play = function () {
+      calls.push("play " + this.src.split("/").pop());
+      active.add(this);
+      return Promise.resolve();
+    };
+    media.pause = function () {
+      if (active.delete(this)) calls.push("stop");
+    };
+  });
+  const calls = () => page.evaluate(() => (window as Window & { calls?: string[] }).calls);
+  const jump = (n: number) => page.evaluate((s) => scrollTo({ top: innerHeight * s, behavior: "instant" }), n);
+  const hear = page.locator(".hear"), title = page.locator(".disc");
+  await page.goto("/creative/voicenotes/en");
+  await jump(7.9);
   await page.locator('[data-tint="3"]').click();
-  expect(await page.evaluate(() => (window as unknown as { ready: string[] }).ready)).toContain("name.mp4");
+  await jump(0);
+  await expect(hear).toBeVisible();
+  expect(await calls()).toEqual([]);
+  await hear.click();
+  await expect(hear).toHaveAttribute("data-s", "on");
+  await hear.click();
+  await jump(9.1);
+  await expect(title).toBeVisible();
+  expect(await calls()).toEqual(["play speech-en.mp4", "stop"]);
+  await title.click();
+  await page.locator(".nav [data-contact]").click();
+  await expect(page.locator("dialog.ct")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog.ct")).toBeHidden();
+  await jump(0);
+  await expect(hear).toBeVisible();
+  expect(await calls()).toEqual(["play speech-en.mp4", "stop", "play name.mp4", "stop"]);
 });
 
 test("Business opens Creative, and its project pages are reachable", async ({ page }) => {
@@ -438,7 +471,7 @@ test("Creative Voice Notes: the phone turns by hand, sideways for good, up and d
   await expect(page.locator(".story")).toHaveAttribute("data-page", /./);
   await page.evaluate(() => scrollTo({ top: innerHeight * 8.1, behavior: "instant" }));
   await expect(page.locator(".rig")).toHaveClass(/free/);
-  await expect(page.locator(".grab")).toHaveCSS("touch-action", "pan-y");
+  await expect(page.locator(".grab")).toHaveCSS("touch-action", "pan-y pinch-zoom");
   await page.evaluate(() => {
     const phone = document.querySelector(".ph")!, log: number[][] = []; let last: number | null = null, sum = 0;
     const look = (t: number) => {

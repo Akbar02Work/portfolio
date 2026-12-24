@@ -313,8 +313,8 @@ export async function town(cv, signal = new AbortController().signal) {
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
 
       /* the shadows are drawn again only when the sun, the camera or something that casts one has moved */
-      // Breathing only changes the sprite silhouette slightly. Refresh ambient shadows at 4 Hz.
-      const key = [day, reach, c[0], cat.x, cat.y, cat.z, cat.pose, cat.tilt, turn, cup, ...planks, Math.floor(time * 4)].join();
+      // Breathing only changes the sprite silhouette slightly. Reuse ambient shadows for half a second at rest. Changes to the camera and actors still invalidate them.
+      const key = [day, reach, c[0], cat.x, cat.y, cat.z, cat.pose, cat.tilt, turn, cup, ...planks, Math.floor(time * (going ? 4 : 2))].join();
       let u;
       odd = !odd; const wait = going && cast && scale < 1 && odd && SUN.x === c[0] && SUN.catX === cat.x && SUN.catY === cat.y; // on a slow machine every other frame makes do with the shadows of the one before
       if (key !== cast && wait) SP = SUN.m;

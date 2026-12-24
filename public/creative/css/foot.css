@@ -1,4 +1,4 @@
-.nx{position:relative;overflow:clip;height:calc(46svh - 52px);min-height:330px;touch-action:pan-y}.nx>a:first-child{position:absolute;inset:0;color:inherit;text-decoration:none;display:block}.nx>a:first-child:focus-visible{outline-offset:-10px}
+.nx{position:relative;overflow:clip;height:calc(46svh - 52px);min-height:330px}.nx>a:first-child{position:absolute;inset:0;color:inherit;text-decoration:none;display:block}.nx>a:first-child:focus-visible{outline-offset:-10px}
 .nx .lb{position:absolute;left:clamp(20px,4vw,56px);top:clamp(16px,2.6svh,28px);font-size:clamp(20px,2vw,32px);font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}.wd2{position:absolute;left:0;right:0;display:flex;justify-content:center;white-space:pre}.wd2 span{display:block;flex:none;position:relative;will-change:transform}
 /* the footer of the whole site: one colour on every page, the next project above keeps its own */
 .ftr{background:var(--navy);color:var(--navy-ink)}html[data-end]{background-color:var(--navy)}.ftr .base{height:80px;align-items:center;gap:16px;font-size:17px;font-weight:600}

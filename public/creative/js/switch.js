@@ -17,8 +17,8 @@ const circle = (r, [x, y]) => `circle(${r}px at ${x}px ${y}px)`;
 export function makeSwitch(lang, apply) {
   const to = lang === "ru" ? "en" : "ru", b = document.createElement("button");
   b.className = "lng"; b.dataset.on = lang; b.lang = to;
-  b.setAttribute("aria-label", to === "en" ? "Switch to English" : "Переключить на русский");
-  b.innerHTML = `<i class="th"></i>${SIDES.map(([k, code, hey]) => `<span class="sd${k === lang ? " act" : ""}"><u>${code}</u><u>${hey}</u></span>`).join("")}`;
+  b.setAttribute("aria-label", to === "en" ? "RU EN · Switch to English" : "RU EN · Переключить на русский");
+  b.innerHTML = `<i class="th"></i>${SIDES.map(([k, code, hey]) => `<span class="sd${k === lang ? " act" : ""}"><u>${code}</u><u aria-hidden="true" data-hello-word="${hey}"></u></span>`).join(" ")}`;
   const font = () => document.fonts.load('900 100px "Sofia Sans Extra Condensed"', HELLO[to]).catch(() => {}); // the other alphabet is a separate file
   b.onpointerenter = b.onfocus = font;
   b.onclick = async () => {
