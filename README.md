@@ -96,6 +96,8 @@ npm run ci:full
 `npm run ci` checks lint, import cycles, TypeScript, unit tests, the production
 build, script tests and the 150 KiB gzip limit for initial Business JS/CSS.
 `npm run ci:full` also runs Chromium E2E.
+The [Creative lab](docs/audits/creative-lab.md) covers first-failure diagnostics,
+per-page startup budgets and reproducible browser measurements.
 
 `npm run test:e2e` builds the site and runs Playwright. The local server in
 `scripts/serve-static.mjs` reads `vercel.json` to test redirects, rewrites and

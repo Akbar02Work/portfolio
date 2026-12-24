@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 /** Puts the page at `s` screens of the walk through the town. */
 const at = (page: Page, s: number) => page.evaluate((v) => {

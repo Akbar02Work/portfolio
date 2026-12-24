@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 type Seen = { name: string; clips: string[]; parts: string[]; sheet: string | null; waited: boolean };
 /** Keeps what the transition was given: the outlines of the wave, the parts that travel and the colour the page dissolves into. */

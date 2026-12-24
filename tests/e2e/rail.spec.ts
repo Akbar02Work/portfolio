@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 /** The scrollbar of both versions: public/door/rail.js. */
 const PAGES = [["/", "hair"], ["/projects/voicenotes", "hair"], ["/projects/lumingo", "hair"], ["/creative/", "string"], ["/creative/voicenotes", "string"], ["/creative/lumingo", "string"]] as const;

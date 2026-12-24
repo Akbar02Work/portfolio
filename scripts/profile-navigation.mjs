@@ -1,10 +1,11 @@
 /** Cold and repeat visits through the actual version links, under the load lab's throttling. */
 import { chromium } from "playwright";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const output = path.resolve(process.env.PERF_OUTPUT_DIR ?? "logs/performance", process.argv[2] ?? "current");
+const sha = process.env.GITHUB_SHA || execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 await mkdir(output, { recursive: true });
 const origin = "http://127.0.0.1:4182";
 const server = spawn(process.execPath, ["scripts/serve-static.mjs"], {
@@ -16,9 +17,9 @@ const reportName = projectFlow ? "project-navigation" : "navigation";
 const rows = [];
 let browser;
 try {
-  browser = await chromium.launch();
+  browser = await chromium.launch({ channel: process.env.PERF_CHANNEL || undefined });
   for (let run = 1; run <= runs; run++) {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "en-US", colorScheme: "light" });
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);
     await cdp.send("Network.enable");
@@ -26,7 +27,13 @@ try {
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await page.addInitScript(() => {
       window.__usable = null;
-      const tick = () => (document.querySelector("h1") && !document.querySelector(".preloader") && !document.body.classList.contains("is-loading") ? (window.__usable = performance.now()) : requestAnimationFrame(tick));
+      const tick = () => {
+        const ready = location.pathname.startsWith("/creative/")
+          ? document.querySelector(".nav .vs a") && document.querySelector(".nav .burger")?.onclick
+          : document.querySelector("h1") && !document.querySelector(".preloader") && !document.body.classList.contains("is-loading");
+        if (ready) window.__usable = performance.now();
+        else requestAnimationFrame(tick);
+      };
       requestAnimationFrame(tick);
     });
     await page.goto(origin);
@@ -34,12 +41,9 @@ try {
     for (const stage of (projectFlow ? ["project-open", "project-return"] : ["creative-first", "business-return", "creative-return"])) {
       const started = projectFlow ? await page.evaluate(() => performance.now()) : 0;
       const linkName = stage === "project-open" ? "Open case study" : "Back to projects";
-      if (!projectFlow && stage.startsWith("creative")) {
-        const logo = page.locator("nav").getByRole("link").first();
-        for (let c = 0; c < 3; c++) await logo.click();
-        await page.getByRole("dialog").getByRole("link", { name: /^Creative/ }).click();
-      } else if (!projectFlow) {
-        await page.goto(origin); // Creative has no link back to Business.
+      if (!projectFlow) {
+        const link = stage === "business-return" ? ".nav .vs a:visible" : "[data-version-switch] a:visible";
+        await page.locator(link).click();
       } else {
         await page.getByRole("link", { name: linkName, exact: true }).click();
       }
@@ -56,7 +60,7 @@ try {
       const usable = await page.evaluate(({ projectFlow: pf, started: s }) => (pf ? performance.now() - s : window.__usable), { projectFlow, started });
       await page.waitForTimeout(2500);
       const row = {
-        run, stage, usable,
+        run, stage, usable, path: new URL(page.url()).pathname,
         resources: await page.evaluate((s) => performance.getEntriesByType("resource").filter((e) => !e.name.startsWith("data:") && e.startTime >= s).map((e) => ({ path: new URL(e.name).pathname, transfer: e.transferSize, encoded: e.encodedBodySize })), started),
       };
       rows.push(row);
@@ -66,7 +70,7 @@ try {
   }
   await writeFile(path.join(output, `${reportName}.json`), JSON.stringify(rows, null, 2));
   await writeFile(path.join(output, `${reportName}-environment.json`), JSON.stringify({
-    browser: browser.version(), node: process.version, runs, viewport: { width: 1440, height: 1000 },
+    sha, browser: browser.version(), node: process.version, runs, viewport: { width: 1440, height: 1000 },
     cpuSlowdown: 4, latencyMs: 150, downloadBytesPerSecond: 200000, compression: "gzip", cache: "enabled",
     dist: process.env.PORTFOLIO_DIST_DIR ?? "dist", config: process.env.PORTFOLIO_CONFIG ?? "vercel.json",
     flow: projectFlow ? "projects" : "versions",

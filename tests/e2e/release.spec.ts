@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { projectsCatalog } from "../../src/data/projectCatalog";
 import { SITE_URL } from "../../src/data/siteMetadata";
 import { messages } from "../../src/i18n/messages";

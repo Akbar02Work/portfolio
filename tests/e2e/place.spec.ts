@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 /** Puts `share` of the way through an element on the screen: a pinned scene by its moment, anything else by its height. */
 const go = async (page: Page, selector: string, share: number) => {
