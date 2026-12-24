@@ -343,3 +343,123 @@ test("Lumingo town: the sun crosses the sky and sets, then the moon rises", asyn
     expect(way[100][1]).toBeGreaterThan(0.6);
   }
 });
+
+test("Lumingo app keeps the phone in sync on direct and reverse entry without WebGL", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply: (f, self, args) => args[0] === "webgl2" ? null : Reflect.apply(f, self, args),
+    });
+  });
+  await open(page);
+  for (const n of [2, 0, 1, 0, 3, 0, 4, 0, 5, 0, 6, 5, 4, 3, 2, 1]) {
+    await scene(page, n);
+    if (!n) continue;
+    await expect(page.locator(".show")).not.toHaveClass(/\bpc\b/);
+    await expect(page.locator(".show .fr > img.on")).toHaveAttribute("src", new RegExp(`lumingo-${n}-m(-en)?\\.webp$`));
+  }
+});
+
+test("Lumingo app isolates a failed texture and offers the app if both images fail", async ({ page }) => {
+  await page.route(/lumingo-[12](-en)?\.webp$/, (route) => route.abort());
+  await page.route(/lumingo-1-m(-en)?\.webp$/, (route) => route.abort());
+  await open(page);
+  await scene(page, 2);
+  const spare = page.locator(".show .spare"), lap = page.locator(".lap");
+  await expect(spare).toBeInViewport();
+  await expect(spare).toHaveAttribute("src", /lumingo-2-m(-en)?\.webp$/);
+  await expect.poll(() => spare.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(lap).toBeHidden();
+  await expect(lap).not.toHaveAttribute("data-ready", "");
+  await scene(page, 1);
+  await expect(page.locator(".show .retry")).toBeInViewport();
+  await expect(page.locator(".show .retry")).toHaveAttribute("href", (await page.locator(".where .go").getAttribute("href"))!);
+  await scene(page, 3);
+  await expect(lap).toHaveAttribute("data-view", "3");
+  await expect(lap).toBeVisible();
+  await expect(spare).toBeHidden();
+  await expect(page.locator(".show .retry")).toBeHidden();
+});
+
+test("Lumingo app ignores a delayed screen and switches devices on the same step", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>((done) => { release = done; });
+  await page.route(/lumingo-2(-en)?\.webp$/, async (route) => { await gate; await route.continue(); });
+  await open(page);
+  await scene(page, 2);
+  await expect(page.locator(".show .spare")).toBeInViewport();
+  await scene(page, 3);
+  await expect(page.locator(".lap")).toHaveAttribute("data-view", "3");
+  release();
+  await resizeAndSettle(page, 390, 844);
+  await expect(page.locator(".show")).toHaveAttribute("data-scene", "3");
+  await expect(page.locator(".fr > img.on")).toHaveAttribute("src", /lumingo-3-m(-en)?\.webp$/);
+  await resizeAndSettle(page, 1280, 800);
+  await expect(page.locator(".lap")).toHaveAttribute("data-view", "3");
+  await scene(page, 2);
+  await expect(page.locator(".lap")).toHaveAttribute("data-view", "2");
+});
+
+test("Lumingo restores the town once and the laptop at the current step", async ({ page }) => {
+  await open(page);
+  const town = page.locator(".town"), lap = page.locator(".lap");
+  const lose = async (selector: string) => {
+    const ext = await page.locator(selector).evaluateHandle((cv: HTMLCanvasElement) =>
+      cv.getContext("webgl2")!.getExtension("WEBGL_lose_context")!);
+    await ext.evaluate((e) => e.loseContext());
+    return () => ext.evaluate((e) => e.restoreContext());
+  };
+  await expect(town).toHaveClass(/ready/);
+  await at(page, 1.65);
+  const resume = await lose(".town canvas");
+  await expect(town.locator(".still")).toHaveAttribute("data-scene", "hola");
+  await resume();
+  await expect(town).toHaveClass(/ready/);
+  await expect(town.locator(".still")).toHaveCount(0);
+  const again = await lose(".town canvas");
+  await expect(town).toHaveClass(/plain/);
+  await again();
+  await at(page, 2.9);
+  await expect(town.locator(".still")).toHaveAttribute("data-scene", "quisiera");
+  await scene(page, 2);
+  await expect(lap).toHaveAttribute("data-view", "2");
+  const restore = await lose(".lap");
+  await expect(page.locator(".show .spare")).toBeInViewport();
+  await scene(page, 3);
+  await expect(page.locator(".show .spare")).toHaveAttribute("src", /lumingo-3-m(-en)?\.webp$/);
+  await restore();
+  await expect(lap).toHaveAttribute("data-view", "3");
+  await expect(lap).toBeVisible();
+  await expect(page.locator(".show .spare")).toBeHidden();
+});
+
+test("Lumingo town remembers the preview deadline offscreen and retires a stalled worker", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = new Proxy(Worker, {
+      construct: (ctor, args) => String(args[0]).endsWith("/town-work.js")
+        ? { terminate: () => { document.documentElement.dataset.terminated = "yes"; } }
+        : Reflect.construct(ctor, args),
+    });
+  });
+  await page.goto("/creative/lumingo", { waitUntil: "domcontentloaded" });
+  await page.locator(".town[data-ready]").waitFor({ state: "attached" });
+  await at(page, 12);
+  await expect(page.locator(".town")).not.toBeInViewport();
+  await page.waitForTimeout(420); // the 350ms deadline elapses outside the town
+  await at(page, 1.65);
+  await expect(page.locator(".still")).toHaveAttribute("data-scene", "hola", { timeout: 3000 });
+  await expect(page.locator("html")).toHaveAttribute("data-terminated", "yes", { timeout: 10000 });
+  await expect(page.locator(".town")).toHaveClass(/plain/);
+  await at(page, 6.7);
+  const word = page.locator(".chip[data-w=favor]");
+  for (const id of ["hola", "cafe", "quisiera", "favor"]) {
+    const chip = page.locator(`.tray .chip[data-w=${id}]`);
+    await expect(chip).toBeEnabled();
+    await chip.press("Enter");
+    await expect(page.locator(`.line .chip[data-w=${id}]`)).toBeFocused();
+  }
+  await expect(page.locator(".line .chip")).toHaveCount(1);
+  await expect(word).toBeFocused();
+  for (const id of ["quisiera", "cafe", "favor"]) await page.locator(`.tray .chip[data-w=${id}]`).press("Enter");
+  await expect(page.locator(".order")).toHaveClass(/done/);
+  await expect(page.locator(".ask h2")).toBeFocused();
+});

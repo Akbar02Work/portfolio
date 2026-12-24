@@ -226,7 +226,7 @@ const keyboard = () => {
 };
 
 /** `screens`: addresses of the pictures for the display, 1600 by 1000. `bar`: the words of the menu bar over them, left and right of the notch. `pose({x, y, s, rx, ry, rz, open})` draws the laptop, x and y are those of its middle; `tip(u)` is where the upper edge of the lid is then. `wake()` tells if there is a graphics card. */
-export function laptop(st, { screens, mark, bar, paint, signal }) {
+export function laptop(st, { screens, mark, bar, paint, signal, onDisplay }) {
   const cv = document.createElement("canvas"), color = linear(paint); cv.className = "lap"; cv.setAttribute("aria-hidden", "true"); st.append(cv);
   let gl = null, G = null, dead = false, w = 1, bw = 1, bh = 1, now = null, was = "", shown = 0, asked = false, told = "";
   let position = "";
@@ -256,19 +256,19 @@ export function laptop(st, { screens, mark, bar, paint, signal }) {
     [[3, 0], [3, 12], [2, 24]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, o); });
     const clear = document.createElement("canvas"); clear.width = clear.height = 1; G.mark = texture(clear, 0); G.keys = texture(keyboard(), 1); G.view.blank = texture(clear, 2); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const mine = G; // a lost context starts over with a new one
-    load(mark).then((im) => { if (mine !== G) return; G.mark = texture(im, 0); render(); }).catch(() => {});
-    (async () => { // one picture at a time, the one on the screen first
-      await document.fonts.load('700 19px "Golos Text"', bar[0].join("")).catch(() => {});
-      const staging = document.createElement("canvas"); staging.width = 1600; staging.height = 1040;
-      for (const i of [...screens.keys()].sort((a, b) => Math.abs(a - shown) - Math.abs(b - shown))) {
-        try {
-          const im = await load(screens[i]); if (mine !== G) return;
-          G.view[i] = texture(desktop(staging, im), 2);
-          if (i === shown) render();
-        } catch { /* the display stays dark */ }
-      }
-      cv.dataset.ready = "";
-    })();
+    load(mark).then((im) => { if (mine !== G || signal.aborted || gl.isContextLost()) return; G.mark = texture(im, 0); render(); }).catch(() => {});
+    // A slow screen must not block the other two. Only the synchronous upload uses the shared canvas.
+    const staging = document.createElement("canvas");
+    staging.width = 1600; staging.height = 1040;
+    const fonts = document.fonts.load('700 19px "Golos Text"', bar[0].join("")).catch(() => {});
+    screens.forEach(async (src, i) => {
+      try {
+        const [im] = await Promise.all([load(src), fonts]);
+        if (mine !== G || signal.aborted || gl.isContextLost()) return;
+        G.view[i] = texture(desktop(staging, im), 2);
+        if (i === shown) render();
+      } catch { /* The matching phone screenshot remains visible. */ }
+    });
   };
   const open = () => {
     try { gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" }); if (!gl) { dead = true; return; } build(); render(); } catch (e) { console.warn(e); gl = null; dead = true; }
@@ -279,14 +279,22 @@ export function laptop(st, { screens, mark, bar, paint, signal }) {
     return { Q: [...turn(1, 0, 0), ...turn(0, 1, 0), ...turn(0, 0, 1)], A: [ca, sa, s, lift], put: (x, y, z) => { const p = turn(x - ORIGIN[0], y - ORIGIN[1], z - ORIGIN[2]).map((v) => v * s), q = 1 - p[2] / EYE; return [(p[0] / q) * w, (-p[1] / q) * w]; }, lid: (u, v, d) => [u, v * sa - d * ca + PIVOT[0] + lift, v * ca + d * sa + PIVOT[1]] };
   };
   const render = (time) => {
-    if (!gl || !now || gl.isContextLost()) return;
+    if (!gl || !G || !now || signal.aborted || gl.isContextLost()) return;
     const [vw, vh] = viewport.draw(gl, position, time);
     const same = ({ p, u }) => { gl.useProgram(p); gl.uniformMatrix3fv(u.Q, false, now.Q); gl.uniform3fv(u.O, ORIGIN); gl.uniform4fv(u.A, now.A); gl.uniform2f(u.S, bw / 2 / w, bh / 2 / w); return u; };
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
     const u = same(G.body); gl.uniform3fv(u.tint, color); gl.uniform1f(u.lit, G.view[shown] ? 1 : 0); gl.uniform3fv(u.eve, isDark() ? [0.965, 0.92, 0.865] : [1, 1, 1]); // the evening tone of the display, the same as on the phone (css/demo.css)
     [["mark", G.mark], ["keys", G.keys], ["view", G.view[shown] ?? G.view.blank]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[n], i); });
-    const state = `${G.view[shown] ? shown + 1 : 0} ${now.Q[8] < 0 ? "back" : "front"}`; if (state !== told) { told = state; [cv.dataset.view, cv.dataset.side] = state.split(" "); } // which picture is on the display and which side is seen
     gl.bindVertexArray(G.vao); gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);
+    const view = G.view[shown] ? shown + 1 : 0, side = now.Q[8] < 0 ? "back" : "front";
+    const state = `${view} ${side}`;
+    if (state !== told) {
+      told = state;
+      cv.dataset.view = view;
+      cv.dataset.side = side;
+      cv.toggleAttribute("data-ready", !!view);
+      onDisplay(view);
+    }
     // Draw the shadow last, behind the model. Depth rejection skips covered pixels.
     gl.disable(gl.CULL_FACE);
     if (now.Q[5] > 0) {
@@ -296,9 +304,17 @@ export function laptop(st, { screens, mark, bar, paint, signal }) {
     }
   };
   const viewport = adaptiveViewport(cv, render);
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); viewport.reset(); G = null; });
+  cv.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    viewport.reset();
+    G = null; was = told = "";
+    delete cv.dataset.view; delete cv.dataset.side; delete cv.dataset.ready;
+    onDisplay(0);
+  }, { signal });
   onTheme(() => render(), signal);
-  cv.addEventListener("webglcontextrestored", () => { build(); render(); });
+  cv.addEventListener("webglcontextrestored", () => {
+    try { build(); render(); } catch (e) { G = null; console.warn(e); }
+  }, { signal });
   return {
     wake() { if (!asked) { asked = true; open(); } return !dead; },
     size(width) {

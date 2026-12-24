@@ -92,7 +92,25 @@ const outlines = (a, w, h) => {
 const plain = (p, e) => { const keep = new Uint8Array(p.length), go = (a, b) => { const [x, y] = p[a], [u, v] = p[b % p.length], l = Math.hypot(u - x, v - y) || 1; let m = 0, k = 0; for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i][0] - x) * (v - y) - (p[i][1] - y) * (u - x)) / l; if (d > m) { m = d; k = i; } } if (m > e) { go(a, k); keep[k] = 1; go(k, b); } }, h = p.length >> 1; keep[0] = keep[h] = 1; go(0, h); go(h, p.length); return p.filter((_, i) => keep[i]); };
 
 /** The town is built beside the page, in a worker; where that cannot be had, here. */
-const built = () => new Promise((ok, no) => { const w = new Worker(new URL("./town-work.js", import.meta.url), { type: "module" }); w.onmessage = (e) => { ok(e.data); w.terminate(); }; w.onerror = (e) => { e.preventDefault(); no(e); }; }).catch(async () => (await import("./town-build.js")).build());
+const built = async (signal) => {
+  let worker;
+  try {
+    worker = new Worker(new URL("./town-work.js", import.meta.url), { type: "module" });
+    return await new Promise((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      signal.addEventListener("abort", abort, { once: true });
+      worker.onmessage = (e) => { signal.removeEventListener("abort", abort); resolve(e.data); };
+      worker.onerror = (e) => { signal.removeEventListener("abort", abort); e.preventDefault(); reject(e); };
+    });
+  } catch {
+    signal.throwIfAborted();
+    const { build } = await import("./town-build.js");
+    signal.throwIfAborted();
+    return build();
+  } finally {
+    worker?.terminate();
+  }
+};
 
 export const poses = () => ["main", "wink", "cool", "support"].map((n) => {
   const m = new Image();
@@ -111,7 +129,7 @@ export function artwork(world, pets, scale) {
 }
 
 /** Opens the town on a canvas. Resolves to null without WebGL 2, and where the processor would have to draw instead of a graphics card. */
-export async function town(cv) {
+export async function town(cv, signal = new AbortController().signal) {
   const gl = cv.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
   const name = String(gl.getParameter(gl.RENDERER)), more = name.includes("WebGL") && gl.getExtension("WEBGL_debug_renderer_info"), weak = /intel|swiftshader|llvmpipe|basic render|mali-[4t]|mali-g[35]|adreno\D*[3-6][01]\d/i.test(more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : name);
@@ -120,7 +138,9 @@ export async function town(cv) {
   const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) }; };
   const P = { solid: make(SOLID), edge: make(EDGE), line: make(LINES), print: make(PRINT), cast: make(CAST), castp: make(CASTP), sky: make(SKY) };
   const POSES = poses();
-  const [world] = await Promise.all([built(), document.fonts.load(font, "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
+  const [world] = await Promise.all([built(signal), document.fonts.load(font, "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
+  signal.throwIfAborted();
+  if (gl.isContextLost()) return null;
   const top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const { cv: art, cells, read } = artwork(world, POSES, small || top < 4096 ? 0.5 : 1);
   for (const { p } of Object.values(P)) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));

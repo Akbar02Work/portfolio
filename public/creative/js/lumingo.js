@@ -95,7 +95,16 @@ enhance(".town", (signal) => {
     had = n;
   };
   /* Moves an element to a new parent and lets it travel there instead of jumping. */
-  const carry = (el, to) => { const a = el.getBoundingClientRect(); to.append(el); const b = el.getBoundingClientRect(); if (!calm) el.animate({ transform: [`translate(${a.left - b.left}px,${a.top - b.top}px)`, "none"] }, { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); };
+  const carry = (el, to) => {
+    const focused = document.activeElement === el, a = el.getBoundingClientRect();
+    for (const move of el.getAnimations()) if (move.id === "carry") move.cancel();
+    to.append(el);
+    if (focused && !el.disabled) el.focus({ preventScroll: true });
+    if (calm) return;
+    const b = el.getBoundingClientRect();
+    el.animate({ transform: [`translate(${a.left - b.left}px,${a.top - b.top}px)`, "none"] },
+      { id: "carry", duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" });
+  };
   const slot = new Map(chips.map((c) => [c, c.parentNode])), home = (c) => carry(c, slot.get(c));
 
   /* ---------- The order ---------- */
@@ -106,13 +115,21 @@ enhance(".town", (signal) => {
   $("b", gloss).lang = shout.lang = target;
   shout.dataset.text = reply;
   let back = 0;
+  signal.addEventListener("abort", () => clearTimeout(back));
   const check = () => {
     const said = $$(".chip", line).map((c) => c.dataset.w);
     if (said.length < 4) { tell.textContent = tr("Нажимайте на слова по порядку."); return; }
     if (orders[said.join(" ")]) {
-      done = true; cheer = performance.now(); order.classList.add("done"); for (const c of chips) c.disabled = true;
+      done = true; cheer = performance.now(); order.classList.add("done");
+      const heading = $("h2", tell.parentNode);
+      heading.textContent = tr("Заказ принят");
+      if (chips.includes(document.activeElement)) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+      for (const c of chips) c.disabled = true;
       keep({ coffee: [...new Set([...past.coffee, target])] });
-      tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); $("h2", tell.parentNode).textContent = tr("Заказ принят"); loop.kick(); return;
+      tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); loop.kick(); return;
     }
     const [right, id] = progress(said), word = WORDS.find((w) => w.id === id).label.replace(/ /g, "\u00a0");
     tell.textContent = !right ? tr("Почти. Начните с приветствия.") : lang === "en" ? `Good start. “${word}” comes next.` : `Начало верное. Дальше «${word}».`;
@@ -157,16 +174,19 @@ enhance(".town", (signal) => {
 
   /* ---------- Without a graphics card the same walk is a row of pictures, taken in the same town: [picture, hour, what a narrow screen shows of it] ---------- */
   const STILLS = [["start", 0, 12], ["hola", 0.12, 89], ["quisiera", 0.27, 98], ["cafe", 0.36, 89], ["favor", 0.47, 89], ["luz", 0.6, 75], ["sea", 0.77, 72], ["served", 0.6, 75], ["island", 1, 72]];
-  let plain = false, preview = false, still = -1;
+  let plain = false, preview = false, still = -1, pending = null;
   const paint = (n) => {
     if (n === still) return; still = n; const [name, , focus] = STILLS[n], m = new Image();
     const folder = name === "sea" || name === "island" ? "" : `${target}/`;
     m.className = "still"; m.alt = ""; m.src = `img/town/${folder}${name}.webp`; m.style.setProperty("--focus", `${focus}%`);
     m.dataset.scene = name;
+    pending = m;
+    for (const old of $$(".still", st)) old.remove();
     m.decode().then(() => {
-      if (still !== n || world) return; const rest = $$(".still", st), alone = () => { if (still === n) for (const o of rest) o.remove(); };
-      cv.before(m); if (calm || preview) alone(); else m.animate({ opacity: [0, 1] }, 400).finished.then(alone, alone);
-    }, () => {});
+      if (signal.aborted || pending !== m || world) return;
+      cv.before(m);
+      if (!calm && !preview) m.animate({ opacity: [0, 1] }, 400);
+    }, () => { if (pending === m) pending = null; });
   };
 
   /* ---------- One frame ---------- */
@@ -200,9 +220,12 @@ enhance(".town", (signal) => {
       if (atSea && !past.minutes) keep({ minutes }); // seen once, it is built
     }
     st.classList.toggle("left", s > 0.45); // the picture of the first frame belongs to the start only
-    if ((plain || (preview && stage > 0)) && stage >= 0) {
+    if (!world && (plain || (preview && stage > 0)) && stage >= 0) {
       const scene = stage === 5 && done ? 7 : stage === 6 && laid === PLANKS ? 8 : stage;
       paint(scene);
+    }
+    if (!world && !plain && stage === 0 && still > 0) {
+      pending?.remove(); pending = null; still = -1;
     }
     const day = plain ? STILLS[Math.max(0, still)][1] : lerp(daylight(s), lerp(0.95, 1, daylight(s)), mild(dusk));
     const lighting = hour(day), dark = lighting.night[0] > 0.4;
@@ -232,7 +255,21 @@ enhance(".town", (signal) => {
     lean = calm ? [0, 0] : lean.map((v, i) => Math.abs(aim[i] - v) < 0.004 ? aim[i] : lerp(v, aim[i], follow));
     busy = !calm && (dusk !== +isDark() || moving || (joy > 0 && joy < 1) || lean.some((v, i) => Math.abs(aim[i] - v) > 0.004) || planks.some((q) => Math.abs(q.v) > 0.02));
     const c = along(s, x), away = Math.hypot(c[0] - c[3], c[2] - c[5]) * 0.035;
-    world.draw({ cam: { eye: [c[0] + lean[0] * away, c[1] - lean[1] * away * 0.5, c[2]], at: c.slice(3, 6), fov: c[6], shift: c.slice(7) }, day, lighting, time: calm ? 0 : time, going, rest: calm || (world.lazy && !calls && !busy), planks: planks.map((q) => q.k), cup, cat: { x, y, z: lerp(w.z, 4.4, onSea), size: wide ? 2.1 : 2.3, squash: breath, tilt: run * Math.sin(x * 1.05) * 0.1, pose } });
+    try {
+      world.draw({ cam: { eye: [c[0] + lean[0] * away, c[1] - lean[1] * away * 0.5, c[2]], at: c.slice(3, 6), fov: c[6], shift: c.slice(7) }, day, lighting, time: calm ? 0 : time, going, rest: calm || (world.lazy && !calls && !busy), planks: planks.map((q) => q.k), cup, cat: { x, y, z: lerp(w.z, 4.4, onSea), size: wide ? 2.1 : 2.3, squash: breath, tilt: run * Math.sin(x * 1.05) * 0.1, pose } });
+    } catch (error) {
+      console.warn(error);
+      flat();
+      return false;
+    }
+    if (!root.classList.contains("ready")) {
+      root.classList.add("ready");
+      pending = null; still = -1; preview = false;
+      const pictures = $$(".still", st);
+      Promise.allSettled(cv.getAnimations().map((a) => a.finished)).then(() => {
+        for (const picture of pictures) picture.remove();
+      });
+    }
     if (shout.classList.contains("on")) {
       // Anchor the reply below the café sign, leaving room for the translated text.
       const [a, b] = world.project([53, 3.68, 0.32]);
@@ -256,36 +293,56 @@ enhance(".town", (signal) => {
   contacts.addEventListener("close", resume, { signal });
   document.addEventListener("visibilitychange", resume, { signal });
   onTheme(() => loop.kick(), signal);
-  // Use the existing stills if starting WebGL takes longer than the first paint.
+  // The deadline keeps running even when the visitor scrolls past the town.
   const loading = setTimeout(() => {
-    if (here && !world && !plain) { preview = true; loop.kick(); }
+    if (!world && !plain) { preview = true; resume(); }
   }, 350);
-  const flat = () => {
+  let attempt, timeout, restored = false;
+  const stop = () => {
     clearTimeout(loading);
+    clearTimeout(timeout);
+    attempt?.abort();
+  };
+  signal.addEventListener("abort", stop);
+  const flat = () => {
+    stop();
     world = null; plain = true; preview = false;
     root.classList.remove("ready");
     root.classList.add("plain");
     loop.redraw();
   };
-  signal.addEventListener("abort", () => clearTimeout(loading));
-  import("./town.js").then((m) => !signal.aborted && m.town(cv)).then((t) => {
-    if (signal.aborted) return;
-    clearTimeout(loading);
-    if (!t || plain) return flat();
-    world = t;
-    settle();
-    root.classList.add("ready");
-    loop.redraw();
-    if (preview) {
-      preview = false;
-      still = -1;
-      const pictures = $$(".still", st);
-      Promise.allSettled(cv.getAnimations().map((a) => a.finished)).then(() => {
-        for (const picture of pictures) picture.remove();
-      });
+  const start = async () => {
+    attempt = new AbortController();
+    const current = attempt.signal;
+    timeout = setTimeout(flat, 8000);
+    try {
+      const { town } = await import("./town.js");
+      if (current.aborted) return;
+      const next = await town(cv, current);
+      if (current.aborted) return;
+      if (!next) return flat();
+      clearTimeout(timeout); clearTimeout(loading);
+      world = next;
+      settle();
+      plain = false;
+      root.classList.remove("plain");
+      loop.redraw();
+    } catch (error) {
+      if (current.aborted) return;
+      console.warn(error);
+      flat();
     }
-  }).catch((e) => { console.warn(e); if (!signal.aborted) flat(); });
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); flat(); });
+  };
+  cv.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    flat();
+  }, { signal });
+  cv.addEventListener("webglcontextrestored", () => {
+    if (restored || !plain) return;
+    restored = true;
+    start();
+  }, { signal });
+  start();
 
   /* Every sign of the street explains itself. */
   let lastSign = null;

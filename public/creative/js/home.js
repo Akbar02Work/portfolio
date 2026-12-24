@@ -401,6 +401,13 @@ enhance("footer", (signal) => {
     h2.style.transform = `translate(${lerp(0, pad - ((W - wordW) / 2) * s, t)}px,${lerp(0, 54 + gap / 2 - (H / 2) * s, t)}px) scale(${lerp(1, s, t)})`;
     rows.forEach((r, i) => { const q = 1 - (1 - span(p, 0.26 + i * 0.07, 0.7 + i * 0.07)) ** 3; r.style.translate = `${(i % 2 ? 101 : -101) * (1 - q)}% 0`; });
   }, { measure, soft: 60, signal });
+  $(".rows", f).addEventListener("focusin", (e) => {
+    if (!e.target.matches(":focus-visible")) return;
+    const remaining = f.getBoundingClientRect().bottom - innerHeight;
+    // After Back a previous focus can still be scrolling away from this exact position.
+    scrollTo({ top: scrollY + remaining, behavior: "instant" });
+    redraw();
+  }, { signal });
   document.fonts.ready.then(redraw);
   scrub(f, (p) => L.forEach((l, i) => { const t = out(span(p, 0.35 + i * 0.05, 0.7 + i * 0.05)); l.style.transform = `translateY(${(1 - t) * 60}%) scaleY(${lerp(0.15, 1, t)})`; l.style.transformOrigin = "50% 100%"; }), { enter: true, soft: 60, signal });
   $(".up", f).hidden = false;

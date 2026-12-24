@@ -26,7 +26,9 @@ enhance(".show", (signal) => {
   const glass = $(".fr", rig), pictures = texts.map((li) => $("img", li));
   glass.prepend(...pictures);
   const shell = phone(rig, { lazy: true, maxDpr: 3, paint: "#ff7a1f", mark: "img/lumi-face.webp" });
-  const lap = laptop(st, { signal, screens: pictures.slice(0, SWAP).map((img) => screenURL(img.dataset.screen, lang, isDark(), "laptop")), mark: "img/lumi-face.webp", bar: [L("Lumingo Файл Правка Вид Окно", "Lumingo File Edit View Window").split(" "), "9:41"], paint: "#ff7a1f" });
+  let displayed = 0;
+  const onDisplay = (view) => { displayed = view; syncScreen(); };
+  const lap = laptop(st, { signal, onDisplay, screens: pictures.slice(0, SWAP).map((img) => screenURL(img.dataset.screen, lang, isDark(), "laptop")), mark: "img/lumi-face.webp", bar: [L("Lumingo Файл Правка Вид Окно", "Lumingo File Edit View Window").split(" "), "9:41"], paint: "#ff7a1f" });
   const grab = add("grab"), lumi = add("lumi", `<i>${["rest", "main", "wink", "cool"].map((n) => `<img data-mood="${n}" src="img/lumi-${n}.webp" alt="" width="300" height="300">`).join("")}</i>`), body = $("i", lumi);
   lumi.setAttribute("aria-hidden", "true");
 
@@ -116,12 +118,45 @@ enhance(".show", (signal) => {
     at(p) { const z = p * (N + REST + extra); return z < SWAP ? z : z < SWAP + 1 + extra ? SWAP + (z - SWAP) / (1 + extra) : z - extra; },
     to(u) { return (u < SWAP ? u : u < SWAP + 1 ? SWAP + (u - SWAP) * (1 + extra) : u + extra) / (N + REST + extra); },
   };
+  // Keep the fallback independent of the animated rig and its measurements.
+  const spare = add("spare", "", "img"), link = add("retry", "", "a"), go = $(".where .go");
+  spare.alt = ""; spare.hidden = link.hidden = true;
+  link.href = go.href; link.target = go.target; link.rel = go.rel; link.textContent = go.textContent;
+  function syncScreen() {
+    const picture = pictures[scene - 1];
+    const missing = pc && scene > 0 && scene <= SWAP && displayed !== scene;
+    const failed = (picture && picture.complete && !picture.naturalWidth)
+      || (missing && spare.src === picture.src && spare.complete && !spare.naturalWidth);
+    const useLink = failed && (missing || !pc || scene > SWAP);
+    show.toggleAttribute("data-spare", missing || !!useLink);
+    spare.hidden = !missing || !!failed;
+    if (!spare.hidden && spare.src !== picture.src) spare.src = picture.src;
+    link.hidden = !useLink;
+  }
+  spare.addEventListener("error", syncScreen, { signal });
+  for (const picture of pictures) {
+    picture.addEventListener("error", syncScreen, { signal });
+    picture.addEventListener("load", syncScreen, { signal });
+  }
+  const stepAt = (p) => {
+    const u = Math.min(show.scene.at(p), N), k = Math.min(Math.floor(u), N - 1);
+    const swap = pc && k === SWAP, late = pc && k > SWAP;
+    const progress = span(u - k, swap ? 0.18 : 0.3, 0.95);
+    const t = calm ? Math.round(progress) : progress, n = t < 0.5 ? k : k + 1;
+    return { k, swap, late, t, n, phoneIndex: Math.max(pc ? SWAP : 0, n - 1), laptopIndex: clamp(n - 1, 0, SWAP - 1) };
+  };
+  let wasPC;
   const draw = (p, now) => {
-    const u = Math.min(show.scene.at(p), N);
-    const busy = springs(now), k = Math.min(Math.floor(u), N - 1), swap = pc && k === SWAP, late = pc && k > SWAP;
-    let t = span(u - k, swap ? 0.18 : 0.3, 0.95); if (calm) t = Math.round(t);
-    const e = ease(t), a = POSE[k], b = POSE[k + 1], up = k ? 0 : Math.sin(t * Math.PI), mix = (n) => lerp(a[n], b[n], e), n = t < 0.5 ? k : k + 1;
-    if (n !== scene) { scene = n; face(MOODS[n]); lap.show(clamp(n - 1, 0, SWAP - 1)); pictures.forEach((m, i) => m.classList.toggle("on", i === Math.max(pc ? SWAP : 0, n - 1))); glass.classList.toggle("pale", n === 5); show.dataset.scene = n; }
+    const { k, swap, late, t, n, phoneIndex, laptopIndex } = stepAt(p);
+    const busy = springs(now), e = ease(t), a = POSE[k], b = POSE[k + 1], up = k ? 0 : Math.sin(t * Math.PI), mix = (n) => lerp(a[n], b[n], e);
+    if (n !== scene || pc !== wasPC) {
+      scene = n; wasPC = pc;
+      face(MOODS[n]); lap.show(laptopIndex);
+      pictures.forEach((m, i) => m.classList.toggle("on", i === phoneIndex));
+      glass.classList.toggle("pale", n === 5);
+      show.dataset.scene = n;
+      syncScreen();
+    }
     base.style.background = TONES[k]; wave.style.background = TONES[k + 1];
     wave.style.opacity = ease(span(t, 0.12, 0.86));
     const tone = TONES[n];

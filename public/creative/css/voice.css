@@ -130,3 +130,6 @@ h2{font-weight:600;letter-spacing:-.045em;line-height:1;font-size:clamp(40px,6.2
 .story:not([data-ready]) :is(.steps,.tint) p{margin:12px auto 0}
 .story:not([data-ready]) .go{margin-inline:auto}
 .story:not([data-ready]) .wo{opacity:1;translate:none}
+
+/* A keyboard jump should not wait for the staggered entrance. */
+.story .on:focus-within .wo{transition:none}

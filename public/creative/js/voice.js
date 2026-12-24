@@ -139,7 +139,7 @@ enhance(".story", (signal) => {
       { x: home[0], y: home[1], s: 0.02, ry: 0, rx: 0, rz: 0, img: 0 }, // folds into the icon
     ];
   };
-  let poses, spin = 0, whirl = 0, text = -1, lean = [0, 0], stage = -1;
+  let poses, spin = 0, whirl = 0, text = null, lean = [0, 0], stage = -1;
   const cream = $(".cream"), paint = $(".paint"), place = $(".place"), steps = $$(".steps li"), tintBox = $(".tint"), pick = $(".pick"), grab = $(".grab"), fin = $(".fin"), logo = $(".logo"), disc = $(".disc");
   poses = POSE();
   /* One way to appear and to leave for every text: word by word up into place, then on up and away (css: .wo). */
@@ -423,6 +423,28 @@ enhance(".story", (signal) => {
   swatches($(".sws"));
   /* Every new colour gives the phone one more turn. A spring carries it, so quick presses add up instead of starting over. */
   const { redraw, kick } = scrub(story, draw, { measure, signal });
+  // Keep native Tab within groups and out of the story. Crossing a boundary
+  // reveals the next chapter before its controls receive keyboard focus.
+  const groups = [
+    { at: 0, actions: [hear] },
+    { at: (TALK + FIRST) / 2, actions: [$(".gh", story)] },
+    { at: PLACE + (PAINT - PLACE) * 0.75, actions: $$(".pl", story) },
+    { at: PAINT + (FIN - PAINT) * 0.75, actions: $$(".sws button", story) },
+    { at: LENGTH, actions: [disc] },
+  ];
+  story.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    const i = groups.findIndex(({ actions }) => actions.includes(e.target));
+    if (i < 0 || groups[i].actions.at(e.shiftKey ? 0 : -1) !== e.target) return;
+    const next = groups[i + (e.shiftKey ? -1 : 1)];
+    if (!next) return;
+    const top = scrollY + story.getBoundingClientRect().top + (story.offsetHeight - innerHeight) * next.at / LENGTH;
+    scrollTo({ top, behavior: "instant" });
+    redraw();
+    const target = next.actions.at(e.shiftKey ? -1 : 0);
+    target.focus({ preventScroll: true });
+    if (document.activeElement === target) e.preventDefault();
+  }, { signal });
   document.fonts.ready.then(redraw); onTheme(fly.size, signal);
   onTint((i) => {
     if (!calm && stage === 5) { held = false; face(); goalTurn += i < tone ? -360 : 360; }

@@ -239,11 +239,32 @@ dlg.innerHTML = `<header><h2 id="ct-h">${tr("На связи")}</h2><button clas
 document.body.append(dlg);
 const lines = board($("ul", dlg));
 /* The sheet rises from the bottom edge like a curtain and pushes the page up; closing plays the same move back. */
-let curtain = [], reveal = [];
+export function syncOverlay() {
+  const root = document.documentElement;
+  const active = !!$("dialog.ct[open],dialog.menu[open]");
+  root.style.overflow = active ? "hidden" : "";
+  if (root.hasAttribute("data-overlay") === active) return;
+  root.toggleAttribute("data-overlay", active);
+  document.dispatchEvent(new Event("overlaychange"));
+}
+
+let curtain = [], reveal = [], closing = false;
+const finishContacts = () => {
+  closing = false;
+  if (dlg.open) dlg.close();
+  for (const a of [...curtain, ...reveal]) {
+    a.onfinish = a.oncancel = null;
+    a.cancel();
+  }
+  curtain = []; reveal = [];
+  syncOverlay();
+};
 const shut = () => {
-  if (calm || !curtain.length) { dlg.close(); return; }
+  if (closing || !dlg.open) return;
+  if (calm || !curtain.length) return finishContacts();
+  closing = true;
   for (const a of curtain) { a.updatePlaybackRate(-5 / 3); a.play(); }
-  curtain[0].onfinish = () => dlg.close();
+  curtain[0].onfinish = curtain[0].oncancel = finishContacts;
 };
 $(".x", dlg).onclick = shut;
 dlg.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
@@ -251,14 +272,20 @@ $(".nav").dataset.contacts = "";
 for (const b of $$("[data-contact]")) {
   b.setAttribute("role", "button");
   b.setAttribute("aria-haspopup", "dialog");
+  if (b.matches("a")) b.addEventListener("keydown", (e) => {
+    if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.repeat) b.click();
+  });
 }
 for (const b of $$("[data-contact]")) b.addEventListener("click", (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
+  if (dlg.open) return;
   for (const l of lines) l.classList.remove("copied");
   lines.rest();
   dlg.showModal();
-  document.documentElement.style.overflow = "hidden";
+  syncOverlay();
   if (calm) return;
   const move = { duration: 500, easing: "cubic-bezier(.65,0,.12,1)", fill: "both" };
   curtain = [
@@ -269,11 +296,7 @@ for (const b of $$("[data-contact]")) b.addEventListener("click", (e) => {
     w.animate({ translate: ["0 110%", "0 0"] }, { duration: 460, delay: 140 + i * 40, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" })
   ));
 });
-dlg.addEventListener("close", () => {
-  document.documentElement.style.overflow = "";
-  for (const a of [...curtain, ...reveal]) a.cancel();
-  curtain = []; reveal = [];
-});
+dlg.addEventListener("close", () => { if (!dlg.open) finishContacts(); });
 
 /** Carries the page to a place in one soft move. Any gesture of the visitor takes over at once. */
 export function travel(top, ms) {
