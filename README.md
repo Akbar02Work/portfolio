@@ -106,10 +106,10 @@ For the additional CI checks, install `npx playwright install firefox webkit`, t
 run `npx playwright test --browser=firefox --browser=webkit --grep @compat`
 after a build. Some of the full Chromium suite uses CDP.
 
-The `portfolio-ci` job requires the build, all six Chromium shards and both
-smoke suites. It runs on pull requests and again on pushes to main. See the
-[release procedure](docs/audits/creative-lab.md#release) for the separate
-Vercel candidate check and the limits of the GitHub status.
+Direct pushes to `main` deploy automatically through Vercel. PRs are optional.
+The advisory `portfolio-ci` job reports the build, six Chromium shards and
+both smoke suites on PRs and pushes to main. See the
+[release procedure](docs/audits/creative-lab.md#release) for optional Preview checks.
 
 ## Configuration and release
 
