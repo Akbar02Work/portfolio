@@ -13,25 +13,19 @@
 
 https://github.com/user-attachments/assets/e02d29a1-7798-4bcb-b27d-bea5fb51a902
 
-One portfolio, two interfaces: [Business](https://www.akbar02work.com) presents
-projects and engineering decisions; [Creative](https://www.akbar02work.com/creative/)
-presents motion, atmosphere and personality. Both ship from one repository.
-Both support English and Russian: Business has separate [`/ru`](https://www.akbar02work.com/ru)
-URLs, Creative switches in place, and the choice is shared between them. The previous
-Creative, Signal Lab, stays at [`/signal-lab/`](https://www.akbar02work.com/signal-lab/).
+[Business](https://www.akbar02work.com) presents projects and engineering
+decisions. [Creative](https://www.akbar02work.com/creative/) presents motion,
+atmosphere and personality. Both ship from one repository and support English
+and Russian. Business has separate [`/ru`](https://www.akbar02work.com/ru)
+URLs, Creative switches in place, and the choice is shared between them.
 
-The public case is **AI Voice Notes** (`voicenotes`). **Lumingo is in development
-and unpublished** (`published: false`); its DEV-only preview uses `?preview=1`.
-With `comingSoon: true` the home page shows it after the published cases as a
-non-clickable "Coming soon" card; it still has no route, menu entry or sitemap URL.
-A case header shows GitHub (or Website) as a button; AI Voice Notes'
-`links.googlePlay: null` adds a grey, inactive Google Play button beside it. Set the
-listing URL to turn it into a link.
-The catalog controls public routes, cards, navigation, sitemap and Signal Lab
-cards. Creative is not driven by the catalog: its unlisted (`noindex`) pages present
-both AI Voice Notes and Lumingo. The production build includes only public cards and published case
-data. Draft media under `public/projects/<slug>/` stays out of `dist/`.
-Both EN/RU CV files retain links to the hidden Lumingo case at the owner's request.
+Business has two case studies. **AI Voice Notes** is an Android app that records
+notes, transcribes Russian and English and writes summaries on the phone, with
+cloud processing as a Google Play subscription. **Lumingo** is a language-learning
+product: a web app in open beta and an Android client on its way to release. Its
+gallery switches between computer and phone screens. The catalog supplies the EN/RU
+routes, navigation and sitemap. The Google Play button stays inactive until
+a listing URL is set. Creative has its own unlisted pages for both projects.
 
 ## Repository map
 
@@ -40,68 +34,52 @@ Both EN/RU CV files retain links to the hidden Lumingo case at the owner's reque
 | `src/` | Business: React 18, TypeScript, Tailwind, React Router |
 | `src/data/`, `src/i18n/` | Project content, publication, EN/RU copy and locale routes |
 | `public/creative/` | Creative: hand-written HTML, CSS and ES modules, no build step |
-| `signal-lab/` | Signal Lab, the previous Creative: independent React 19 app with GSAP, Lenis and WebGL |
-| `public/signal-lab/` | Generated Signal Lab embed included in the root build |
 | `public/old/` | Intentional public archive, excluded from indexing |
 | `scripts/`, `tests/e2e/` | Build integration, static release checks and profiling |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Owner decisions on content and interaction |
-| [Lumingo contract](docs/specs/2026-08-07-lumingo-portfolio-design.md) | Platform behavior and future publication |
 | [Performance audit](docs/audits/audit-and-optimization-plan.md) | Current measurements, completed changes and remaining work |
 
 ## Local development
 
-Use Node.js 24 and npm, matching [CI](.github/workflows/ci.yml). Install each app
-from its lockfile:
+Use Node.js 24 and npm, matching [CI](.github/workflows/ci.yml).
 
 ```bash
 npm ci
-npm --prefix signal-lab ci
 npm run dev
 ```
 
-The pair supervisor runs Business at `http://127.0.0.1:1618/`, with Creative at
-`http://127.0.0.1:1618/creative/`, and Signal Lab at `https://127.0.0.1:2618/`
-(local HTTPS). It uses POSIX process groups and is intended
-for Linux/macOS. Occupied ports cause startup to fail without stopping their owner.
-`npm run dev:pair:stop` stops only this checkout's supervisor and children.
-
-Both servers listen on 127.0.0.1 by default. To test from another device on a
-trusted network, run `VITE_DEV_HOST=0.0.0.0 npm run dev:pair`.
-
-For Business and Creative without Signal Lab use `npm run dev:business`. For
-Signal Lab alone use `npm --prefix signal-lab run dev`. Three quick logo clicks on
-the Business home page open a chooser for Creative, Signal Lab and Old.
+Vite serves Business at `http://127.0.0.1:1618/` and Creative at
+`http://127.0.0.1:1618/creative/`. Three quick logo clicks on the Business
+home page open a chooser for Creative and Old. To test from another device on a
+trusted network, run `VITE_DEV_HOST=0.0.0.0 npm run dev`.
 
 The header and mobile menu keep the text wordmark. The favicon and home-screen
 icons use a static A2W mark.
 
-## Build and embed
+## Build
 
-| Command | Behavior |
-| --- | --- |
-| `npm run build` | Builds Business and copies Creative and the saved Signal Lab embed into `dist/` |
-| `npm run build:signal-lab` | Builds Signal Lab with `/signal-lab/` base and replaces `public/signal-lab/` |
-| `npm run build:all` | Refreshes Signal Lab, then builds Business |
-| `npm run check:signal-lab-drift` | Rebuilds Signal Lab and compares the embed byte for byte without updating it |
-| `npm run preview` | Standard Vite preview; does not validate production 404/header behavior |
+`npm run build` builds Business and copies Creative and the archive into `dist/`.
+`npm run preview` serves the result with Vite. Release checks use
+`scripts/serve-static.mjs` to test production 404 responses and headers.
 
 Edit Creative directly in `public/creative/`. Its markup is Russian; `js/lang.js`
 holds the English text, so every new Russian string needs an entry there. Site-wide
-CSP forbids inline scripts.
+CSP forbids inline scripts. A link may name the language: `?lang=en` or `?lang=ru`.
+The build writes English copies of the three page heads (`data-en` attributes) for
+link previews, and `vercel.json` serves them for `?lang=en`.
 
-After Signal Lab source or catalog publication changes, refresh the embed on
-Linux/macOS and include its output with the change. Windows output hashes may
-differ: use the ordinary Business build with the saved embed there. The embed
-script can install Signal Lab dependencies if they are missing; install them
-explicitly first when preparing a reproducible build.
+`public/door/` is shared by both versions: `door.js` draws the transition between
+them, `place.js` keeps the reader’s place when the window changes its width and on
+the way back from a project, `rail.js` is the scrollbar. The version switch opens the
+same page of the other version from its start.
 
 Business builds route-specific EN/RU metadata and `dist/sitemap.xml` from the
 public catalog. The EN/RU home pages also ship their markup, rendered at build
 time from `src/entry-server.tsx`, and the client hydrates it. Project pages carry
 metadata only. State that depends on storage or media queries starts from the
-server value during hydration (`src/lib/hydration.ts`). Unknown and
-hidden routes return static 404s; the error page selects EN/RU from its URL and
-uses the saved theme. Localization of the static fallback requires JavaScript.
+server value during hydration (`src/lib/hydration.ts`). Unknown routes return
+static 404s. The error page selects EN/RU from its URL and uses the saved
+theme. Localization of the static fallback requires JavaScript.
 
 ## Checks
 
@@ -115,14 +93,13 @@ npx playwright install chromium
 npm run ci:full
 ```
 
-`npm run ci` checks both apps: Signal Lab lint/build/drift/budget, Business lint,
-cycles, TypeScript, unit tests, script tests, build and budget. `ci:full` adds
-Chromium E2E. Gzip limits are 150 KiB for Business initial JS/CSS and 150 KiB for
-all Signal Lab JS/CSS. Test counts and current sizes come from command output.
+`npm run ci` checks lint, import cycles, TypeScript, unit tests, the production
+build, script tests and the 150 KiB gzip limit for initial Business JS/CSS.
+`npm run ci:full` also runs Chromium E2E.
 
-`npm run test:e2e` builds **Business with Creative and the saved Signal Lab embed**, then runs
-Playwright. Its server reads `vercel.json` through `scripts/serve-static.mjs` and
-checks real 404 responses locally. It is a bounded server, not a Vercel emulator.
+`npm run test:e2e` builds the site and runs Playwright. The local server in
+`scripts/serve-static.mjs` reads `vercel.json` to test redirects, rewrites and
+404 responses. It emulates a subset of Vercel’s routing rules.
 For other engines, install them with `npx playwright install firefox webkit`, then
 run `npx playwright test --browser=firefox` or `--browser=webkit` after a build.
 
@@ -132,14 +109,13 @@ run `npx playwright test --browser=firefox` or `--browser=webkit` after a build.
 | --- | --- |
 | `VITE_SENTRY_DSN` | Optional Business error monitoring, enabled only in production |
 | `VITE_SOURCEMAP=true` | Enables production source maps; CI sets it for verification |
-| `VITE_BASE_URL` | Vite base path; root defaults to `/`, embedded Signal Lab uses `/signal-lab/` |
-| `VITE_SIGNAL_LAB_URL` / `VITE_BUSINESS_URL` | Overrides cross-app destinations in Business / Signal Lab |
+| `VITE_BASE_URL` | Vite base path, defaults to `/` |
 | `VITE_DEV_HOST` / `VITE_DEV_PORT` | Business dev host/port; default port is 1618 |
 | `ANALYZE=true` | Bundle visualization via `npm run analyze` |
 
 `VITE_*` values are build-time client configuration, not a place for private keys.
 Business includes Vercel Speed Insights; actual telemetry configuration is checked
-on the deployment. Production cross-app links default to the current origin.
+on the deployment.
 
 Hosting is configured for Vercel with `dist/` output and `vercel.json` routing,
 CSP and cache rules. Fonts, portraits, project media and bootstrap scripts cache for one day;
@@ -148,7 +124,7 @@ Rename unversioned assets when an immediate refresh is needed.
 
 Before publishing, run release checks and verify the candidate deployment:
 EN/RU direct routes and reload, 404, CV, contacts, gallery, language/theme,
-transitions to Creative and Signal Lab, metadata and asset loading. Confirm the deployment
+transitions to Creative and Old, metadata and asset loading. Confirm the deployment
 branch and previous-deployment rollback in Vercel rather than relying on an old
 handoff. Publishing is a separate owner-authorized action.
 

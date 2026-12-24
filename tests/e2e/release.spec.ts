@@ -1,6 +1,5 @@
-import { glob, readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { projectsCatalog, publicProjectsCatalog } from "../../src/data/projectCatalog";
+import { projectsCatalog } from "../../src/data/projectCatalog";
 import { SITE_URL } from "../../src/data/siteMetadata";
 import { messages } from "../../src/i18n/messages";
 
@@ -25,7 +24,7 @@ test("serves localized static 404 pages with noindex and working home links", as
 });
 
 test("serves prerendered EN/RU metadata, marks hidden versions noindex, and rejects missing resources", async ({ request }) => {
-  for (const project of publicProjectsCatalog) {
+  for (const project of projectsCatalog) {
     const response = await request.get(`/projects/${project.slug}`);
     expect(response.status()).toBe(200);
     const html = await response.text();
@@ -54,7 +53,7 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   expect(await (await request.get("/ru")).text()).toContain(`og:image" content="${SITE_URL}/og-image-ru.png"`);
   expect((await request.get("/og-image-ru.png")).status()).toBe(200);
 
-  for (const route of ["/creative/", "/creative/voicenotes", "/creative/lumingo", "/signal-lab/", "/old/", "/old/projects/voicenotes"]) {
+  for (const route of ["/creative/", "/creative/voicenotes", "/creative/lumingo", "/old/", "/old/projects/voicenotes"]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(200);
     expect(await response.text()).toContain('name="robots" content="noindex, nofollow"');
@@ -63,15 +62,13 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   for (const route of [
     "/missing",
     "/ru/missing",
-    "/projects/lumingo",
     "/projects/lumingo/android-01.svg",
-    "/ru/projects/lumingo",
     "/projects/nonexistent-project-xyz",
     "/old/easter",
     "/old/projects",
     "/assets/missing.js",
     "/creative/js/missing.js",
-    "/signal-lab/assets/missing.js",
+    "/signal-lab/",
   ]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(404);
@@ -83,8 +80,33 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   expect(sitemap).not.toContain(`${SITE_URL}/creative/`);
   expect(sitemap).not.toContain(`${SITE_URL}/signal-lab/`);
   expect(sitemap).not.toContain(`${SITE_URL}/old/`);
-  expect(sitemap).not.toContain("/projects/lumingo");
-  for (const project of publicProjectsCatalog) expect(sitemap).toContain(`/projects/${project.slug}`);
+  for (const project of projectsCatalog) expect(sitemap).toContain(`/projects/${project.slug}`);
+});
+
+test("the project addresses open their cases in Business with their own link previews", async ({ request }) => {
+  for (const [path, picture] of [
+    ["/projects/lumingo", "og-lumingo.png"], ["/ru/projects/lumingo", "og-lumingo-ru.png"],
+    ["/projects/voicenotes", "og-voicenotes.png"], ["/ru/projects/voicenotes", "og-voicenotes-ru.png"],
+  ]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    expect(await response.text()).toContain(`og:image" content="${SITE_URL}/${picture}"`);
+    expect((await request.get(`/${picture}`)).status()).toBe(200);
+  }
+});
+
+test("a link to Creative carries the picture and the title of its page and language", async ({ request }) => {
+  for (const [path, picture, title] of [
+    ["/creative/", "og-image-ru.png", "Android-разработчик"], ["/creative/?lang=en", "og-image.png", "Android engineer"],
+    ["/creative/voicenotes", "og-voicenotes-ru.png", "AI Voice Notes"], ["/creative/voicenotes?lang=en", "og-voicenotes.png", "AI Voice Notes"],
+    ["/creative/lumingo", "og-lumingo-ru.png", "Lumingo"], ["/creative/lumingo?lang=en", "og-lumingo.png", "Lumingo"],
+  ]) {
+    const html = await (await request.get(path)).text(), tag = (name: string) => new RegExp(`property="${name}" content="([^"]+)"`).exec(html)?.[1] ?? "";
+    expect(tag("og:image"), path).toBe(`${SITE_URL}/creative/${picture}`);
+    expect(tag("og:title"), path).toContain(title);
+    expect(/[а-яё]/i.test(tag("og:description")), path).toBe(!path.includes("lang=en"));
+    expect((await request.get(`/creative/${picture}`)).status()).toBe(200);
+  }
 });
 
 test("redirects old Creative HTML addresses to clean URLs", async ({ request }) => {
@@ -105,16 +127,5 @@ test("serves the CV in the language of each home page", async ({ page, request }
     const response = await request.get(href!);
     expect(response.status(), href!).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/pdf");
-  }
-});
-
-test("built scripts omit unpublished case links and content", async () => {
-  const drafts = projectsCatalog.filter(({ published }) => !published);
-  for await (const file of glob("dist/{assets,signal-lab/assets}/*.js")) {
-    const source = await readFile(file, "utf8");
-    for (const draft of drafts) {
-      expect(source.includes(`projects/${draft.slug}`), file).toBe(false);
-      expect(source.includes(draft.overview), file).toBe(false);
-    }
   }
 });

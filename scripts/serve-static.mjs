@@ -23,6 +23,9 @@ export const compileRoute = (source) => {
   return new RegExp(`^${pattern}$`);
 };
 
+/** The `has` conditions of a rule; only query parameters are used here. */
+export const meets = (rule, params) => (rule.has ?? []).every(({ type, key, value }) => type === "query" && params.has(key) && (value === undefined || params.get(key) === value));
+
 export const isSafePathname = (pathname) =>
   pathname.startsWith("/") && !pathname.includes("\0") && !pathname.split("/").some((s) => s === "." || s === "..");
 
@@ -78,13 +81,13 @@ export async function createStaticServer({
         return;
       }
 
-      const redirect = redirectRules.find((r) => r.re.test(pathname));
+      const redirect = redirectRules.find((r) => r.re.test(pathname) && meets(r, url.searchParams));
       if (redirect) { res.writeHead(redirect.permanent ? 308 : 307, { Location: redirect.destination + url.search }); res.end(); return; }
 
       let found = await findFile(pathname);
       if (!found) {
         for (const rw of rewriteRules) {
-          const match = rw.re.exec(pathname);
+          const match = meets(rw, url.searchParams) && rw.re.exec(pathname);
           if (match) { let i = 1; found = await findFile(rw.destination.replace(/:[a-zA-Z]+\*?/g, () => match[i++])); break; }
         }
       }

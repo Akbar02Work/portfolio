@@ -1,10 +1,10 @@
 /**
- * Historical Bug Property Tests & Machine-Checked Formal Proofs — Scripts, Build, Server, Assets, WebGL.
- * Covers bug families: B03, B04, B05, B06, B07, B08, B09, B18, B19, B22, B30, B38, B39, B40, B41 + INV-4.2.
+ * Historical Bug Property Tests & Machine-Checked Formal Proofs — Scripts, Build, Server, Assets.
+ * Covers bug families: B03, B04, B05, B06, B07, B08, B09, B18, B19, B22, B30, B39, B40 + INV-4.2.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -15,10 +15,8 @@ import { canonicalizeCycle, checkProjectCycles, extractRuntimeSpecifiers, findCy
 import { extractInitialAssets } from "../check-bundle.js";
 import { compileRoute, createStaticServer, isSafePathname, parseRange } from "../serve-static.mjs";
 import { enforceArchiveHtml } from "../archive-old.mjs";
-import { diffDirectories, isGeneratedAsset } from "../embed-signal-lab.mjs";
 import { escapeHtml, renderRouteHtml, stripRouteSeo, validateRoutes } from "../prerender.ts";
-import { createFbo, createProgram } from "../../signal-lab/src/components/shaderPrograms.ts";
-import { publicProjectsCatalog } from "../../src/data/projectCatalog.ts";
+import { projectsCatalog, projectsCatalogByLocale } from "../../src/data/projectCatalog.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const distDir = path.join(root, "dist");
@@ -119,92 +117,6 @@ test("cycle check follows the configured files and aliases from source text", ()
   }
 });
 
-test("B38 FORMAL PROOF: WebGL createProgram (all 2^6=64 failure masks) & createFbo (all 2^3=8 masks) leak ZERO GPU handles", () => {
-  const makeMockGl = (failBits) => {
-    let nextId = 1;
-    const live = { shaders: new Set(), programs: new Set(), textures: new Set(), fbos: new Set() };
-    let shaderCall = 0;
-    const gl = {
-      VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4,
-      TEXTURE_2D: 5, TEXTURE_MIN_FILTER: 6, TEXTURE_MAG_FILTER: 7, LINEAR: 8,
-      TEXTURE_WRAP_S: 9, TEXTURE_WRAP_T: 10, CLAMP_TO_EDGE: 11, RGBA: 12, UNSIGNED_BYTE: 13,
-      FRAMEBUFFER: 14, COLOR_ATTACHMENT0: 15, FRAMEBUFFER_COMPLETE: 16,
-      createShader() {
-        const idx = shaderCall++;
-        if (failBits & (1 << (idx * 2))) return null;
-        const id = { kind: "shader", idx, id: nextId++ };
-        live.shaders.add(id);
-        return id;
-      },
-      shaderSource() {},
-      compileShader() {},
-      getShaderParameter(s) { return !(failBits & (1 << (s.idx * 2 + 1))); },
-      getShaderInfoLog() { return "mock-err"; },
-      deleteShader(s) { if (s) live.shaders.delete(s); },
-      createProgram() {
-        if (failBits & (1 << 4)) return null;
-        const id = { kind: "program", id: nextId++ };
-        live.programs.add(id);
-        return id;
-      },
-      attachShader() {},
-      linkProgram() {},
-      getProgramParameter() { return !(failBits & (1 << 5)); },
-      getProgramInfoLog() { return "mock-link-err"; },
-      deleteProgram(p) { if (p) live.programs.delete(p); },
-      createTexture() {
-        if (failBits & 1) return null;
-        const id = { kind: "tex", id: nextId++ };
-        live.textures.add(id);
-        return id;
-      },
-      deleteTexture(t) { if (t) live.textures.delete(t); },
-      createFramebuffer() {
-        if (failBits & 2) return null;
-        const id = { kind: "fbo", id: nextId++ };
-        live.fbos.add(id);
-        return id;
-      },
-      deleteFramebuffer(f) { if (f) live.fbos.delete(f); },
-      bindTexture() {}, texParameteri() {}, texImage2D() {}, bindFramebuffer() {}, framebufferTexture2D() {},
-      checkFramebufferStatus() { return (failBits & 4) ? 0 : 16; },
-    };
-    return { gl, live };
-  };
-
-  const origErr = console.error;
-  console.error = () => {};
-  try {
-    // Exhaustive 64 failure combinations for createProgram
-    for (let mask = 0; mask < 64; mask++) {
-      const { gl, live } = makeMockGl(mask);
-      const res = createProgram(gl, "vs", "fs");
-      if (mask === 0) {
-        assert.ok(res && live.programs.size === 1 && live.shaders.size === 2);
-      } else {
-        assert.equal(res, null, `createProgram mask=${mask} should fail`);
-        assert.equal(live.shaders.size, 0, `leaked shader on mask=${mask}`);
-        assert.equal(live.programs.size, 0, `leaked program on mask=${mask}`);
-      }
-    }
-
-    // Exhaustive 8 failure combinations for createFbo
-    for (let mask = 0; mask < 8; mask++) {
-      const { gl, live } = makeMockGl(mask);
-      const res = createFbo(gl, 64, 64);
-      if (mask === 0) {
-        assert.ok(res && live.textures.size === 1 && live.fbos.size === 1);
-      } else {
-        assert.equal(res, null, `createFbo mask=${mask} should fail`);
-        assert.equal(live.textures.size, 0, `leaked texture on mask=${mask}`);
-        assert.equal(live.fbos.size, 0, `leaked fbo on mask=${mask}`);
-      }
-    }
-  } finally {
-    console.error = origErr;
-  }
-});
-
 test("B08: parseRange obeys RFC 9110 across 500 random sizes & headers, and static server enforces security & streaming Range invariants", async () => {
   const rng = makeRng(0xbeef1234);
   for (let i = 0; i < 500; i++) {
@@ -267,7 +179,7 @@ test("B08: parseRange obeys RFC 9110 across 500 random sizes & headers, and stat
   }
 });
 
-test("B06 & B18 & B40 & B41: archive-old, prerender ($& immunity), check-bundle (--all/comments), and embed-signal-lab drift invariants", () => {
+test("B06 & B18 & B40: archive-old, prerender ($& immunity), and check-bundle comments", () => {
   // B06 / INV-5.2: enforceArchiveHtml replaces existing index,follow robots meta with noindex,nofollow
   const existingRobots = '<html><head><meta name="robots" content="index, follow" /></head><body></body></html>';
   const archived = enforceArchiveHtml(existingRobots);
@@ -304,24 +216,6 @@ test("B06 & B18 & B40 & B41: archive-old, prerender ($& immunity), check-bundle 
     <link rel="modulepreload" href="/assets/chunk.js" />
   `;
   assert.deepEqual(extractInitialAssets(fakeHtml).sort(), ["chunk.js", "entry.js", "main.css"]);
-
-  // B41: embed-signal-lab ignores .DS_Store, includes ARCHIVE.txt & assets, and detects byte drift
-  assert.equal(isGeneratedAsset(".DS_Store"), false);
-  assert.equal(isGeneratedAsset("ARCHIVE.txt"), true);
-  assert.equal(isGeneratedAsset("assets/index.js"), true);
-  assert.deepEqual(diffDirectories(path.join(root, "signal-lab/dist"), path.join(publicDir, "signal-lab")), []);
-
-  const tmp = mkdtempSync(path.join(os.tmpdir(), "drift-"));
-  try {
-    const a = path.join(tmp, "a"), b = path.join(tmp, "b");
-    mkdirSync(a); mkdirSync(b);
-    writeFileSync(path.join(a, "app.js"), "same");
-    writeFileSync(path.join(b, "app.js"), "diff");
-    writeFileSync(path.join(a, ".DS_Store"), "noise");
-    assert.deepEqual(diffDirectories(a, b), ["app.js"]);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
 });
 
 test("B22 FORMAL PROOF: public/scripts/theme-init.js applies dark class BEFORE /ru redirect (INV-1.3) and matches parseThemeMode/resolveTheme exhaustively", () => {
@@ -364,7 +258,7 @@ test("B22 FORMAL PROOF: public/scripts/theme-init.js applies dark class BEFORE /
 
 test("B03, B04, B05, B09, B19, B30, INV-4.2: Production dist/ & public/ release invariants", () => {
   // B03: Strict CSP — zero inline <script> blocks in any prerendered dist HTML
-  for (const rel of ["index.html", "404.html", "ru/index.html", "projects/voicenotes/index.html", "ru/projects/voicenotes/index.html"]) {
+  for (const rel of ["index.html", "404.html", "ru/index.html", "projects/voicenotes/index.html", "ru/projects/voicenotes/index.html", "projects/lumingo/index.html", "ru/projects/lumingo/index.html"]) {
     const html = readFileSync(path.join(distDir, rel), "utf8");
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
     for (const [, attrs, body] of scripts) {
@@ -374,17 +268,10 @@ test("B03, B04, B05, B09, B19, B30, INV-4.2: Production dist/ & public/ release 
     assert.doesNotMatch(html, /\+998\s?90/);
   }
 
-  // B05 / INV-4.3: Built JS bundles & sitemap must not leak lumingo.me or unpublished draft routes
-  const assetsDir = path.join(distDir, "assets");
-  for (const file of readdirSync(assetsDir)) {
-    if (!file.endsWith(".js")) continue;
-    const js = readFileSync(path.join(assetsDir, file), "utf8");
-    assert.doesNotMatch(js, /lumingo\.me/i, `lumingo.me leaked into ${file}`);
-  }
+  // B05 / INV-4.3: The sitemap lists the home page and every case in both languages
   const sitemap = readFileSync(path.join(distDir, "sitemap.xml"), "utf8");
-  assert.doesNotMatch(sitemap, /lumingo/i);
   const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(locs.length, 4);
+  assert.equal(locs.length, 2 * (1 + projectsCatalog.length));
 
   // B19: robots.txt single wildcard group
   const robots = readFileSync(path.join(publicDir, "robots.txt"), "utf8");
@@ -401,7 +288,9 @@ test("B03, B04, B05, B09, B19, B30, INV-4.2: Production dist/ & public/ release 
     "/fonts/Geist-latin.woff2", "/fonts/Geist-cyrillic.woff2",
     "/fonts/GeistMono-latin.woff2", "/fonts/GeistMono-cyrillic.woff2",
   ]);
-  for (const project of publicProjectsCatalog) {
+  for (const project of [...projectsCatalogByLocale.en, ...projectsCatalogByLocale.ru]) {
+    if (project.icon) requiredAssets.add(project.icon);
+    if (project.cover) requiredAssets.add(project.cover);
     if (project.coverImage) requiredAssets.add(project.coverImage);
     if (project.socialImage) requiredAssets.add(project.socialImage);
     if (project.promo) {
@@ -423,7 +312,7 @@ test("B03, B04, B05, B09, B19, B30, INV-4.2: Production dist/ & public/ release 
   }
 });
 
-test("Regression (verification pass): CSS longhands, fullscreen rule split, shader curl sign, grain blend, loader bevel", () => {
+test("Regression (verification pass): CSS longhands, fullscreen rule split, loader bevel", () => {
   const css = readFileSync(path.join(root, "src/index.css"), "utf8");
   // Shorthand `padding` would clobber Tailwind py-4 / pt-6 on the mobile menu.
   for (const sel of [".mobile-menu-header", ".mobile-menu-controls"]) {
@@ -433,13 +322,6 @@ test("Regression (verification pass): CSS longhands, fullscreen rule split, shad
   // A comma list containing an unknown pseudo-class is dropped whole by older engines.
   assert.doesNotMatch(css, /:fullscreen[^{]*,[^{]*:-webkit-full-screen/);
   assert.doesNotMatch(css, /:-webkit-full-screen[^{]*,[^{]*:fullscreen/);
-
-  // curl() must stay divergence-free: (dn/dy, -dn/dx).
-  const shader = readFileSync(path.join(root, "signal-lab/src/components/shaderPrograms.ts"), "utf8");
-  assert.ok(shader.includes("noise(p-vec2(e,0.0))-noise(p+vec2(e,0.0))"), "curl y-component sign flipped");
-
-  const cc = readFileSync(path.join(root, "signal-lab/src/index.css"), "utf8");
-  assert.match(cc.match(/\.grain\s*\{[^}]*\}/)[0], /mix-blend-mode:\s*overlay/);
 
   const loader = readFileSync(path.join(root, "src/components/ui/ServerLoader.tsx"), "utf8");
   assert.ok(loader.includes('id="path-26-inside-1_204_217"') && loader.includes('id="path-28-inside-2_204_217"'), "panel inner-bevel masks missing");

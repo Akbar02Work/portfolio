@@ -1,0 +1,87 @@
+// Keeps the reader's place, the same way in Business and in Creative: when a phone is turned or a window changes its width,
+// and when a link leads from a project to the list of projects. The switch between the versions opens the same page there from its start (door.js).
+// Back and reload are the browser's own work. Loaded by both versions before the first paint, ahead of door.js.
+{
+  const LINE = 0.3, GO = "place-go", PROJECT = { voicenotes: ".pin.vn", lumingo: ".pin.lu" };
+  const kindOf = (path) => (/\/creative(\/|$)/.test(path) ? "creative" : "business");
+  const isHome = (path) => /^\/(ru\/?)?$|\/creative\/(index\.html|en)?$/.test(path);
+  const store = {
+    get(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } },
+    set(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* opens at the top then */ } },
+    take(key) { const value = this.get(key); try { sessionStorage.removeItem(key); } catch { /* nothing was kept */ } return value; },
+  };
+  const key = () => `place:${kindOf(location.pathname)}`;
+  const jump = (top) => scrollTo({ top, behavior: "instant" });
+
+  /* A place is an element and how far the page has gone through it. In a scene that is pinned to the screen that is the moment of the scene, elsewhere the text a third down the window. */
+  const pinned = (s, r) => r.height > innerHeight * 1.5 && s.firstElementChild && getComputedStyle(s.firstElementChild).position === "sticky";
+  const find = () => {
+    if (scrollY < 4) return null;
+    for (const s of document.querySelectorAll("section")) {
+      const r = s.getBoundingClientRect(); if (r.top > 1 || r.bottom < innerHeight - 1 || !pinned(s, r)) continue;
+      const p = -r.top / (r.height - innerHeight); return { el: s, pin: true, p: s.scene ? s.scene.at(p) : p };
+    }
+    const line = innerHeight * LINE; let best = null, least = Infinity;
+    for (const el of document.querySelectorAll("main :is(h1,h2,h3,p,li,img,video,figure,section)")) {
+      const r = el.getBoundingClientRect(); if (!r.height || r.bottom < 0 || r.top > innerHeight) continue;
+      const gap = line < r.top ? line - r.top : line > r.bottom ? line - r.bottom : 0, score = Math.abs(gap) * 4 + r.height;
+      if (score < least) { least = score; best = { el, gap, p: Math.min(1, Math.max(0, (line - r.top) / r.height)) }; }
+    }
+    return best;
+  };
+  const put = ({ el, pin, p, gap = 0 }) => {
+    const r = el.getBoundingClientRect(), top = scrollY + r.top;
+    jump(pin ? top + (el.scene ? el.scene.to(p) : p) * (r.height - innerHeight) : top + p * r.height + gap - innerHeight * LINE);
+  };
+
+  /* ---------- The window gets another width ---------- */
+  let spot = null, width = innerWidth, timer = 0, held = 0, noted = 0;
+  const note = () => { if (innerWidth !== width || held) return false; spot = find(); noted = performance.now(); return true; };
+  addEventListener("scroll", () => {
+    if (performance.now() - noted > 250) note(); // a phone may be turned while the page still glides
+    clearTimeout(timer); timer = setTimeout(() => { if (note()) save(); }, 120);
+  }, { passive: true });
+  addEventListener("resize", () => {
+    if (innerWidth === width) return; // only the toolbar of a phone came or went
+    clearTimeout(timer); width = innerWidth; if (!spot?.el.isConnected) return;
+    const turn = held = performance.now(), again = () => { if (held === turn) put(spot); };
+    // The scenes measure themselves first, a phone settles a little later. A slow phone may take longer than all of this, so the last word is a frame, not a clock.
+    requestAnimationFrame(again); setTimeout(again, 100);
+    setTimeout(() => requestAnimationFrame(() => { again(); setTimeout(() => { if (held === turn) held = 0; }, 130); }), 320);
+  });
+  let touched = false;
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(type, () => { held = 0; touched = true; }, { passive: true, capture: true });
+
+  /* ---------- The first page of each version is left and opened again ---------- */
+  const sections = () => [...document.querySelectorAll("section")];
+  const save = () => {
+    if (!isHome(location.pathname)) return;
+    const all = sections(), i = all.findIndex((s) => { const r = s.getBoundingClientRect(); return r.top <= innerHeight / 2 && r.bottom > innerHeight / 2; }), r = all[i]?.getBoundingClientRect();
+    store.set(key(), { y: scrollY, w: innerWidth, h: innerHeight, i, p: r ? (innerHeight / 2 - r.top) / r.height : 0 });
+  };
+  addEventListener("pagehide", save);
+  /** Opens the first page where it was left; with `section` only if that was inside it. Tells whether it did. */
+  const back = (section) => {
+    const kept = store.get(key()), s = kept && sections()[kept.i]; if (!s || (section && s !== section)) return false;
+    if (kept.w === innerWidth && kept.h === innerHeight) jump(kept.y); else { const r = s.getBoundingClientRect(); jump(kept.y && scrollY + r.top + kept.p * r.height - innerHeight / 2); }
+    return true;
+  };
+  window.portfolioPlace = { back: (id) => back(document.getElementById(id)) };
+
+  addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]"); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== "_self")) return;
+    const to = new URL(a.href), here = kindOf(location.pathname); if (to.origin !== location.origin || !isHome(to.pathname)) return;
+    if (here === "creative" && kindOf(to.pathname) === here && to.hash === "#work" && !isHome(location.pathname)) store.set(GO, { project: location.pathname.replace(/\.html$/, "").split("/").pop() });
+  });
+
+  const go = store.take(GO), type = performance.getEntriesByType("navigation")[0]?.type;
+  if (go && type === "navigate" && isHome(location.pathname)) {
+    if (go.project && location.hash === "#work") history.replaceState(history.state, "", location.pathname + location.search); // the browser would scroll to the start of the section
+    const land = () => {
+      if (touched) return;
+      const scene = go.project && document.querySelector(PROJECT[go.project] ?? "#work");
+      if (!back(scene) && scene) jump(scrollY + scene.getBoundingClientRect().top);
+    };
+    addEventListener("pagereveal", land, { once: true }); addEventListener("DOMContentLoaded", land, { once: true }); addEventListener("load", land, { once: true });
+  }
+}

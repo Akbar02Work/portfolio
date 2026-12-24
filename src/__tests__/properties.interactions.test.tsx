@@ -1,6 +1,6 @@
 /**
  * Historical Bug Property Tests — Stateful UI, Interactions, Concurrency, Media, A11y.
- * Covers bug families: B13, B17, B20, B23–B29, B31–B37.
+ * Covers bug families: B13, B17, B20, B23–B29, B31–B34, B36–B37.
  */
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -20,12 +20,10 @@ import { useActiveSection } from "@/hooks/useActiveSection";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { copyText } from "@/lib/clipboard";
 import { ContactDialog } from "@/components/contact/ContactDialog";
-import { ProjectPlatformTabs } from "@/components/project/ProjectPlatformTabs";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import PromoPlayer, { clampSeekTime, formatTime } from "@/components/project/PromoPlayer";
 import { toMiddleIndex, useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { eagerPictureRef } from "@/lib/picture";
-import { fallbackProjectStyle } from "@/constants/projectStyles";
 
 const Providers = ({ initial = "/", children }: { initial?: string; children: ReactNode }) => (
   <MemoryRouter initialEntries={[initial]}>
@@ -335,7 +333,7 @@ describe("B31: Clipboard 4x4 matrix, useCopyFeedback async race, and ContactDial
   });
 });
 
-describe("B33–B37: Carousel, LanguageSwitch, PlatformTabs, MediaFrame, and PromoPlayer", () => {
+describe("B33–B34, B36–B37: Carousel, LanguageSwitch, MediaFrame, and PromoPlayer", () => {
   it("B33: starts on the first slide in the middle copy", () => {
     const { result } = renderHook(() => useLoopCarousel(4));
     expect(result.current.loopCopies).toBe(3);
@@ -409,25 +407,6 @@ describe("B33–B37: Carousel, LanguageSwitch, PlatformTabs, MediaFrame, and Pro
     );
   });
 
-  it("B35: ProjectPlatformTabs implements full roving keyboard navigation across all keys", () => {
-    const platforms = [
-      { id: "web" as const, label: "Web", status: "live", mediaType: "browser" as const },
-      { id: "android" as const, label: "Android", status: "beta", mediaType: "phone" as const },
-      { id: "ios" as const, label: "iOS", status: "soon", mediaType: "phone" as const },
-    ];
-    const onSelect = vi.fn();
-    render(<Providers><ProjectPlatformTabs platforms={platforms} activePlatform="web" onSelect={onSelect} label="Choose platform" /></Providers>);
-    const webTab = screen.getByRole("tab", { name: /^web/i });
-    fireEvent.keyDown(webTab, { key: "ArrowRight" });
-    expect(onSelect).toHaveBeenLastCalledWith("android");
-    fireEvent.keyDown(webTab, { key: "ArrowLeft" });
-    expect(onSelect).toHaveBeenLastCalledWith("ios");
-    fireEvent.keyDown(webTab, { key: "End" });
-    expect(onSelect).toHaveBeenLastCalledWith("ios");
-    fireEvent.keyDown(webTab, { key: "Home" });
-    expect(onSelect).toHaveBeenLastCalledWith("web");
-  });
-
   it("B32 & B36: ProjectMediaFrame prevents native drag, resets error fallback on image change, and eagerPictureRef switches loading", () => {
     const img = document.createElement("img");
     img.loading = "lazy";
@@ -436,7 +415,7 @@ describe("B33–B37: Carousel, LanguageSwitch, PlatformTabs, MediaFrame, and Pro
 
     const { container, rerender } = render(
       <Providers>
-        <ProjectMediaFrame image="/projects/voicenotes/01-home.png" alt="Screen 1" style={fallbackProjectStyle} />
+        <ProjectMediaFrame image="/projects/voicenotes/01-home.png" alt="Screen 1" />
       </Providers>,
     );
     const imgEl = container.querySelector("img")!;
@@ -448,7 +427,7 @@ describe("B33–B37: Carousel, LanguageSwitch, PlatformTabs, MediaFrame, and Pro
     // Changing image prop resets error fallback state via key={image}
     rerender(
       <Providers>
-        <ProjectMediaFrame image="/projects/voicenotes/02-record.png" alt="Screen 2" style={fallbackProjectStyle} />
+        <ProjectMediaFrame image="/projects/voicenotes/02-record.png" alt="Screen 2" />
       </Providers>,
     );
     expect(container.querySelectorAll("source")).toHaveLength(2);

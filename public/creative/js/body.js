@@ -14,8 +14,8 @@ const LOGO = { y: 0.17, size: 0.56 };
 const METAL = 0, BACK = 1, FRONT = 2, SEAM = 3, RING = 4, LENS = 5;
 
 /* ---------- The mesh: outlines (angle u) swept along profiles (rows v). Every row knows its direction, so the normals are exact. ---------- */
-let geometry; // All shells share the same immutable vertices and indices.
-const mesh = () => {
+let geometry, frontGeometry; // Reuse each mesh across WebGL contexts.
+const mesh = (frontOnly) => {
   const V = [], I = [], Q = Math.PI / 2;
   // Match winding to the outward normal. The projection flips the page's downward Y axis.
   const triangle = (a, b, c, sign) => { if (sign > 0) I.push(a, c, b); else I.push(a, b, c); };
@@ -58,7 +58,12 @@ const mesh = () => {
     for (const [c, a] of frame) V.push(SX[c] * (0.5 - R - x) + R * Math.cos(a), SY[c] * (H / 2 - R - y) + R * Math.sin(a), z, 0, 0, sign, mat, 0, 0, 0);
     for (let i = 0; i < frame.length; i++) triangle(from, from + 1 + i, from + 1 + ((i + 1) % frame.length), sign);
   };
-  flat(0.013, 0.013, 0, 1, FRONT);
+  if (frontOnly) {
+    // The opaque HTML display starts 0.024 in from the edge. Leave some
+    // overlap for perspective and low-resolution frames, shade only the rim.
+    const rim = [[0.05, 0, -1, 0], [0.013, 0, -1, 0]];
+    wrap(rim, rim, FRONT);
+  } else flat(0.013, 0.013, 0, 1, FRONT);
   wrap(lip, lip, FRONT);
   const gap = (x, a, b) => path([[x, a], [x + 0.0025, (a + b) / 2, 0.0005], [x, b]], 2);
   wrap(gap(0.004, -0.075 * T, -0.1 * T), gap(0.004, -0.075 * T, -0.1 * T), SEAM);
@@ -67,11 +72,11 @@ const mesh = () => {
   wrap(gap(0.006, -0.592 * T, -0.612 * T), gap(0.004, -0.915 * T, -0.935 * T), SEAM);
   const fall = (x0, x1, z0) => curve((t) => { const a = t * Q; return [x0 + (x1 - x0) * (1 - Math.cos(a)), (z0 - (1 + z0) * Math.sin(a)) * T]; }, 20);
   wrap(fall(0.006, 0.062, -0.605), fall(0.004, 0.013, -0.93), BACK);
-  flat(0.062, 0.013, -T, -1, BACK);
+  if (!frontOnly) flat(0.062, 0.013, -T, -1, BACK);
 
   /* Lenses: a turned metal ring and the glass inside it. What is under the glass is worked out in the shader. */
   const circle = (n) => Array.from({ length: n }, (_, i) => (i / n) * Q * 4);
-  for (const [x, y, r, h, kind] of LENSES) {
+  if (!frontOnly) for (const [x, y, r, h, kind] of LENSES) {
     const w = kind === 3 ? 0.002 : r * 0.08 + 0.004, deep = kind > 1 ? 0.0012 : 0.006, glass = r - w - deep * 0.7;
     const turn = (rows, mat) => skin(circle(96), rows.length, (a, v) => { const [q, up, dq, du] = rows[v], c = Math.cos(a), s = Math.sin(a); return [[x + q * c, y + q * s, -T - up], [-s, c, 0], [dq * c, dq * s, -du]]; }, mat, -1, [x, y, mat === LENS ? glass + kind * 10 : r]);
     turn(path([[r, -0.004], [r, h, Math.min(0.0055, h * 0.6)], [r - w, h, Math.min(0.0034, w * 0.45)], [glass, h - deep]], 9), RING);
@@ -101,7 +106,8 @@ vec3 studio(vec3 d, float s){
   return c + vec3(.93, .95, 1.) * (lamp(d, vec3(1., .05, .12), vec2(.2, 2.4), s) * 2.2 + lamp(d, vec3(-.62, 0., -.8), vec2(.3, 2.4), s) * 1.1);
 }
 `;
-const FRAG = `#version 300 es
+const fragment = (frontOnly) => `#version 300 es
+${frontOnly ? "#define FRONT_ONLY" : ""}
 precision highp float;
 in vec3 P, W; centroid in vec3 E, N; flat in vec4 K; out vec4 O; // E is P kept inside the triangle: on faces thinner than a pixel the plain value overshoots and the edges break into dashes
 uniform mat3 Q; uniform float D; uniform vec3 tint; uniform vec4 L[6]; uniform sampler2D logo; uniform vec2 at; uniform float rim, art;
@@ -187,7 +193,9 @@ void main(){
     float ao = 1.;
     for (int i = 0; i < 6; i++) { vec2 q = P.xy - L[i].xy; ao *= 1. - .62 * exp(-max(length(q) - L[i].z, 0.) / (.25 * L[i].w + .001)); ao *= 1. - .5 * (1. - smoothstep(-.02, L[i].w * 1.5, length(q - vec2(.0, L[i].w * .85)) - L[i].z)); }
     c = hull * (studio(e, 1.2) * .6 + .1) + mix(hull, tint, .75) * (studio(r, .55) * .5 + lamp(r, vec3(.22, .3, 1.), vec2(.3, .34), .42) * 1.1); // satin glass: colour in the depth, a soft sheen above it
+#ifndef FRONT_ONLY
     vec4 k = texture(logo, vec2(-P.x, P.y - at.x) / at.y + .5); c = mix(c, mix(vec3(.97, .91, .8), pow(k.rgb, vec3(2.2)), art) * (studio(e, 1.) * .35 + studio(r, .4) * .2 + .56 + .2 * art), k.a * step(n.z, 0.));
+#endif
     c = c * ao + studio(r, .2) * fres(ca, .02) * mix(vec3(1), tint, .35) * mix(1., ao, .7);
   } else if (m == ${FRONT}) {
     n = normalize(n + vec3(P.xy * .05, 0.)); vec3 r = view(reflect(-vp, n)); c = vec3(.004) + studio(r, .05) * fres(max(dot(n, vp), 0.), .04);
@@ -196,12 +204,14 @@ void main(){
       vec2 e = l > 0. ? g / l : q.x > q.y ? vec2(1, 0) : vec2(0, 1); vec3 b = normalize(vec3(e * sign(P.xy) * (1. - t * 1.6) * .9, 1.)), k = view(reflect(-vp, b));
       c = mix(c, tint * (.8 + .22 * studio(b * vec3(1, -1, 1), .9)) + metal * studio(k, .3) * .32, 1. - smoothstep(rim - w, rim, d));
     }
+#ifndef FRONT_ONLY
   } else if (m == ${LENS}) {
     float kind = floor(K.w / 10.), rad = K.w - kind * 10.; vec2 p = (P.xy - K.yz) / rad; float ca = max(dot(n, vp), 0.); vec3 r = view(reflect(-vp, n));
     if (kind < 2.) c = barrel(p, refract(-vp, n, .67), kind) * (1. - fres(ca, .04));
     else if (kind < 3.) { vec2 q = p + refract(-vp, n, .67).xy * .25; float d = length(q - vec2(0, -.3)), g = length(q - vec2(0, .32)); c = vec3(.0022) + vec3(.2, .012, .014) * (1. - smoothstep(.15, .2, d)) + vec3(.35, .05, .05) * (1. - smoothstep(.0, .13, d)) + vec3(.012, .012, .02) * (1. - smoothstep(.24, .28, g)); }
     else { float l = length(p), g = sin(l * 34.); vec3 k = mix(vec3(1., .72, .28), vec3(1., .95, .8), smoothstep(.75, .2, l)); c = k * (.8 + .12 * g) * (.72 + .4 * studio(view(normalize(n + vec3(p * g * .3, 0.))), .6)); }
     c += max(optic(r, .04) - .25, 0.) * fres(ca, .007) * vec3(.8, .86, 1.);
+#endif
   } else c = vec3(.006);
   c = mix(c, .72 + .28 * (1. - exp(-(c - .72) / .28)), step(.72, c)); // bright spots roll off instead of clipping
   c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c));
@@ -210,8 +220,8 @@ void main(){
 
 /* The shadow on the page behind: the outline of the turned phone, blurred. */
 const SVERT = `#version 300 es
-uniform vec4 C; uniform vec2 S; uniform vec4 B; uniform vec3 A; out vec2 p; const float X = 1.75;
-void main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; p = q * (B.zw + X * A.z); vec2 w = B.xy + mat2(A.x, A.y, -A.y, A.x) * p; gl_Position = vec4((w.x - C.x) / S.x, -(w.y - C.y) / S.y, 0., 1.); }`;
+uniform vec4 C; uniform vec2 S; uniform vec4 B; uniform vec3 A; out vec2 p; const float X = 1.3; // the blur ends at 2.6 / 2
+void main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; p = q * (B.zw + X * A.z); vec2 w = B.xy + mat2(A.x, A.y, -A.y, A.x) * p; gl_Position = vec4((w.x - C.x) / S.x, -(w.y - C.y) / S.y, .99, 1.); }`;
 const SFRAG = `#version 300 es
 precision highp float; in vec2 p; out vec4 O; uniform vec4 B; uniform vec3 A;
 void main(){ float r = min(A.z * .7, min(B.z, B.w)); vec2 q = abs(p) - B.zw + r; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r, t = clamp(.5 - d / (A.z * 2.6), 0., 1.), a = t * t * (3. - 2. * t) * .5 * min(1., B.z / A.z + .25);
@@ -219,11 +229,78 @@ void main(){ float r = min(A.z * .7, min(B.z, B.w)); vec2 q = abs(p) - B.zw + r;
 
 export const linear = (h) => [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 
-// Three small bodies move at once on the home page: a phone draws them at 2x, which is less than half the pixels of its 3x screen.
-const coarse = matchMedia("(pointer:coarse)").matches;
+/** One measurement per moving scene, even when several canvases draw the frame. */
+export function frameBudget() {
+  // Measure the next available frame, not the interval between pointer events.
+  // Six samples tolerate a single hitch. Recover more slowly to avoid flicker.
+  const scales = [1, .84, .7, .58, .48, .4, .33];
+  let level = 0, samples = 0, elapsed = 0, fast = 0, last = 0, pending = 0;
+  const reset = () => {
+    cancelAnimationFrame(pending);
+    pending = level = samples = elapsed = fast = last = 0;
+  };
+  const sample = (time, floor) => {
+    if (calm || document.hidden) { reset(); return 1; }
+    if (time - last > 2500) reset();
+    last = time;
+    if (!pending) pending = requestAnimationFrame((end) => {
+      pending = 0;
+      const dt = end - time;
+      if (dt < 4 || dt > 2500 || document.hidden) return;
+      elapsed += Math.min(dt, 50);
+      if (++samples < 6) return;
+      const average = elapsed / samples;
+      elapsed = samples = 0;
+      fast = average < 18.5 ? fast + 1 : 0;
+      if (average > 24 && level < scales.length - 1 && scales[level] > floor) level++;
+      if (fast >= 8 && level > 0) { level--; fast = 0; }
+    });
+    return Math.max(floor, scales[level]);
+  };
+  return { sample, reset };
+}
+
+/** The phone and laptop keep their own buffers and restore sharpness as each stops. */
+export function adaptiveViewport(cv, render, budget = frameBudget()) {
+  cv.style.transformOrigin = "0 100%";
+  let quality = 1, floor = 1, settle = 0;
+  const reset = () => {
+    budget.reset(); clearTimeout(settle); settle = 0; quality = 1;
+  };
+  const sharpen = () => { settle = 0; quality = 1; render(); };
+  const adapt = (time) => {
+    // Keep the learned moving resolution between short gestures, but always
+    // render a sharp still when movement stops. No idle animation loop.
+    quality = budget.sample(time, floor);
+    clearTimeout(settle);
+    if (quality < 1) settle = setTimeout(sharpen, 200);
+  };
+  return {
+    reset,
+    size(width, height, density) {
+      const widthPx = Math.max(1, Math.round(width * density)), heightPx = Math.max(1, Math.round(height * density));
+      if (cv.width !== widthPx || cv.height !== heightPx) reset();
+      if (cv.width !== widthPx) cv.width = widthPx;
+      if (cv.height !== heightPx) cv.height = heightPx;
+      floor = Math.min(1, .65 * width / widthPx);
+      cv.style.width = `${width}px`; cv.style.height = `${height}px`;
+    },
+    draw(gl, position, time) {
+      // Only moving frames supply a timestamp. Texture uploads and the final
+      // sharp still must not start another sampling or restoration cycle.
+      if (time !== undefined) adapt(time);
+      // Zoom from WebGL's bottom-left origin, keeping the projected corners in
+      // CSS pixels and reusing the same depth and colour buffers at every tier.
+      const vw = Math.max(1, Math.round(cv.width * quality)), vh = Math.max(1, Math.round(cv.height * quality));
+      cv.style.transform = quality === 1 ? position : `${position} scale(${cv.width / vw},${cv.height / vh})`;
+      gl.viewport(0, 0, vw, vh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      return [vw, vh];
+    },
+  };
+}
 
 /** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. A `lazy` phone keeps its CSS body until `wake()`. `paint`: a colour of its own instead of the picked one. `mark`: a picture for the back instead of the drawn logo. */
-export function phone(rig, { lazy = false, paint = null, mark = "" } = {}) {
+export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, maxPixels = 6.5e6, frontOnly = false, budget } = {}) {
   const st = rig.parentNode, ph = $(".ph", rig), cv = document.createElement("canvas"), G = {};
   let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(paint ?? COLORS[current()][1]), fade = null;
   const link = (gl, vs, fs) => {
@@ -238,77 +315,62 @@ export function phone(rig, { lazy = false, paint = null, mark = "" } = {}) {
       return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
     };
     G.body = make(programs[0]); G.shade = make(programs[1]); G.none = gl.createVertexArray(); G.vao = gl.createVertexArray();
-    const m = geometry ??= mesh(); G.count = m.i.length; gl.bindVertexArray(G.vao);
+    const m = frontOnly ? (frontGeometry ??= mesh(true)) : (geometry ??= mesh(false));
+    G.count = m.i.length; gl.bindVertexArray(G.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);
     [[3, 0], [3, 12], [4, 24]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); });
+    gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(G.body.p); gl.uniform4fv(G.body.u.L, LENSES.flatMap((l) => l.slice(0, 4)));
+    if (frontOnly) return;
     // the logo of the app, printed on the back
-    const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 512; g.scale(512 / 72, 512 / 72); g.lineCap = "round";
-    for (const p of document.querySelectorAll("#logo path")) { const d = new Path2D(p.getAttribute("d")), line = p.getAttribute("stroke-width"); if (line) { g.lineWidth = line; g.stroke(d); } else g.fill(d); }
+    const c = document.createElement("canvas"); c.width = c.height = mark ? 1 : 512;
     if (mark) { // the picture comes a moment later, the back is plain until then
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 512, 512); const im = new Image(), t = G.body; im.src = mark;
+      const im = new Image(), t = G.body; im.src = mark;
       im.decode().then(() => { if (t !== G.body || gl.isContextLost()) return; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); render(); }).catch(() => {});
+    } else {
+      const g = c.getContext("2d"); g.scale(512 / 72, 512 / 72); g.lineCap = "round";
+      for (const p of document.querySelectorAll("#logo path")) { const d = new Path2D(p.getAttribute("d")), line = p.getAttribute("stroke-width"); if (line) { g.lineWidth = line; g.stroke(d); } else g.fill(d); }
     }
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    gl.useProgram(G.body.p); gl.uniform4fv(G.body.u.L, LENSES.flatMap((l) => l.slice(0, 4))); gl.uniform2f(G.body.u.at, mark ? 0.1 : LOGO.y, mark ? 0.66 : LOGO.size); gl.uniform1f(G.body.u.art, mark ? 1 : 0);
-    gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform2f(G.body.u.at, mark ? 0.1 : LOGO.y, mark ? 0.66 : LOGO.size); gl.uniform1f(G.body.u.art, mark ? 1 : 0);
   };
-  const render = () => {
+  const render = (time) => {
     if (!gl || !now || gl.isContextLost()) return;
     const { m, s, rx, ry, rz } = now, k = devicePixelRatio || 1, at = m.transformPoint(new DOMPoint(0, 0, (-T / 2) * w)), q = 1 - at.z / D;
     // the canvas travels with the phone in whole pixels, the rest goes into the projection
     const snap = (v) => Math.round(v * k) / k, left = snap(st0[0] + at.x / q - box[0] / 2), top = snap(st0[1] + at.y / q - box[1] / 2), c = [left + box[0] / 2 - st0[0], top + box[1] / 2 - st0[1]];
-    cv.style.transform = `translate(${left}px,${top}px)`;
     const seen = top < st0[1] * 2 && top + box[1] > 0; cv.style.visibility = seen ? "" : "hidden"; if (!seen && G.warm) return; G.warm = true; // the first frame is drawn while the phone is still below the page: the graphics card gets ready in advance
-    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const a = (ry * Math.PI) / 180, z = (rz * Math.PI) / 180, wide = (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)) * T) / 2, e = (rx * Math.PI) / 180, tall = (H * Math.cos(e) + T * Math.abs(Math.sin(e))) / 2;
-    gl.useProgram(G.shade.p); gl.bindVertexArray(G.none); gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.DEPTH_TEST);
-    gl.uniform4f(G.shade.u.C, ...c, 0, 0); gl.uniform2f(G.shade.u.S, box[0] / 2, box[1] / 2); gl.uniform4f(G.shade.u.B, at.x / q, at.y / q + 0.13 * w * s, wide * w * s * 0.95, (tall - 0.03) * w * s); gl.uniform3f(G.shade.u.A, Math.cos(z), Math.sin(z), 0.13 * w * s);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    viewport.draw(gl, `translate(${left}px,${top}px)`, time);
     const u = G.body.u, M = m.scale(w, w, w).toFloat32Array(), f = 1 / (s * w), rot = [0, 1, 2, 4, 5, 6, 8, 9, 10].map((i) => M[i] * f);
     gl.useProgram(G.body.p); gl.bindVertexArray(G.vao); gl.uniformMatrix4fv(u.M, false, M); gl.uniformMatrix3fv(u.Q, false, rot); gl.uniform4f(u.C, ...c, 0, 0); gl.uniform2f(u.S, box[0] / 2, box[1] / 2); gl.uniform1f(u.D, D); gl.uniform3fv(u.tint, color); gl.uniform1f(u.rim, paint ? 0.0165 : 0);
     gl.enable(gl.CULL_FACE);
     gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.CULL_FACE);
+    // As on the laptop, depth testing skips the shadow behind opaque geometry.
+    const a = (ry * Math.PI) / 180, z = (rz * Math.PI) / 180, wide = (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)) * T) / 2, e = (rx * Math.PI) / 180, tall = (H * Math.cos(e) + T * Math.abs(Math.sin(e))) / 2;
+    gl.useProgram(G.shade.p); gl.bindVertexArray(G.none); gl.enable(gl.BLEND);
+    gl.uniform4f(G.shade.u.C, ...c, 0, 0); gl.uniform2f(G.shade.u.S, box[0] / 2, box[1] / 2); gl.uniform4f(G.shade.u.B, at.x / q, at.y / q + 0.13 * w * s, wide * w * s * 0.95, (tall - 0.03) * w * s); gl.uniform3f(G.shade.u.A, Math.cos(z), Math.sin(z), 0.13 * w * s);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND);
   };
-  // Only the shell changes resolution. Its projection, CSS size and HTML screen stay pixel-aligned.
-  let full = 2, lastFrame = 0, slow = 0, restore = 0;
-  const resolution = (ratio) => {
-    const cw = Math.round(box[0] * ratio), ch = Math.round(box[1] * ratio);
-    if (cv.width !== cw) cv.width = cw;
-    if (cv.height !== ch) cv.height = ch;
-  };
-  const settle = () => {
-    clearTimeout(restore);
-    restore = lastFrame = slow = 0;
-    if (gl) resolution(full);
-  };
-  const adapt = (time) => {
-    if (!gl || document.hidden || gl.isContextLost()) return;
-    if (calm) { if (restore) settle(); return; }
-    const dt = time - lastFrame;
-    lastFrame = time;
-    // Ignore pauses between gestures. A single dropped frame must never resize a canvas.
-    if (!restore) {
-      slow = dt > 200 ? 0 : dt > 25 ? slow + 1 : Math.max(0, slow - 1);
-      if (slow < 5) return;
-      resolution(Math.max(1.25, full * 0.6));
-    }
-    clearTimeout(restore);
-    restore = setTimeout(() => { settle(); render(); }, 220);
+  // The live HTML display keeps its native resolution while the 3D shell adapts.
+  const viewport = adaptiveViewport(cv, render, budget);
+  const sizeShell = () => {
+    // Limit the full-size buffer on large, high-density tablets.
+    const density = Math.min(clamp(devicePixelRatio || 1, lazy ? 1.5 : 2, maxDpr), Math.sqrt(maxPixels / (box[0] * box[1])));
+    viewport.size(box[0], box[1], density);
   };
   /* A lazy phone is lit while the page is being scrolled: its shaders compile in the background and the CSS body stays until they are ready. */
   let opening = 0;
   const open = () => {
     clearTimeout(opening); opening = 0;
-    const done = (c) => { gl = c; rig.classList.toggle("solid", Boolean(c)); if (c) { settle(); render(); } }; // no WebGL: the plain back from phone.css
+    const done = (c) => { gl = c; rig.classList.toggle("solid", Boolean(c)); if (c) { sizeShell(); render(); } }; // no WebGL: the plain back from phone.css
     const fail = (e) => { console.warn(e); done(null); };
     try {
       const c = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
       if (!c) { done(null); return; }
-      const programs = [link(c, VERT, FRAG), link(c, SVERT, SFRAG)], later = lazy && c.getExtension("KHR_parallel_shader_compile");
+      const programs = [link(c, VERT, fragment(frontOnly)), link(c, SVERT, SFRAG)], later = lazy && c.getExtension("KHR_parallel_shader_compile");
       const finish = () => { opening = 0; try { build(c, programs); done(c); } catch (e) { fail(e); } };
       const poll = () => {
         if (c.isContextLost()) { opening = 0; return; }
@@ -318,7 +380,7 @@ export function phone(rig, { lazy = false, paint = null, mark = "" } = {}) {
     } catch (e) { fail(e); }
   };
   cv.className = "shell"; cv.setAttribute("aria-hidden", "true"); rig.after(cv); if (!lazy) open();
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); rig.classList.remove("solid"); settle(); });
+  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); rig.classList.remove("solid"); viewport.reset(); });
   cv.addEventListener("webglcontextrestored", open);
   if (!paint) onTint((i) => {
     fade = { from: color, to: linear(COLORS[i][1]), start: performance.now() };
@@ -330,10 +392,10 @@ export function phone(rig, { lazy = false, paint = null, mark = "" } = {}) {
       w = rig.offsetWidth; st0 = [st.clientWidth / 2, st.clientHeight / 2]; mid = [rig.offsetLeft - st0[0], rig.offsetTop - st0[1]]; D = parseFloat(getComputedStyle(rig).perspective) || 1700;
       // Project one flat screen to avoid tile seams in Gecko. Keep its vanishing point at the WebGL stage centre.
       rig.style.perspectiveOrigin = `calc(50% - ${mid[0]}px) calc(50% - ${mid[1]}px)`;
-      full = clamp(devicePixelRatio || 1, lazy ? 1.5 : 2, lazy && coarse ? 2 : 3);
-      const h = w * H; box = [Math.ceil(w * 1.95), Math.ceil(h * 1.16 + w * 0.62)];
-      settle();
-      ph.style.setProperty("--w", `${w}px`); cv.style.width = `${box[0]}px`; cv.style.height = `${box[1]}px`;
+      // The home previews roll at most 8 degrees, so their shadows need less room.
+      const h = w * H; box = [Math.ceil(w * (frontOnly ? 1.7 : 1.95)), Math.ceil(h * 1.16 + w * 0.62)];
+      if (gl) sizeShell();
+      ph.style.setProperty("--w", `${w}px`);
     },
     pose(p, time) {
       // The HTML screen keeps playing while the 3D shell stands still.
@@ -344,13 +406,14 @@ export function phone(rig, { lazy = false, paint = null, mark = "" } = {}) {
       } else if (now && p.x === now.x && p.y === now.y && p.s === now.s && p.rx === now.rx && p.ry === now.ry && p.rz === now.rz) {
         return false;
       }
-      const t = (T / 2) * w, turn = (x, y) => new DOMMatrix().translate(x, y, -t).scale(p.s, p.s, p.s).rotateAxisAngle(0, 0, 1, p.rz).rotateAxisAngle(1, 0, 0, p.rx).rotateAxisAngle(0, 1, 0, p.ry).translate(0, 0, t);
-      ph.style.transform = turn(p.x, p.y).toString(); now = { ...p, m: turn(p.x + mid[0], p.y + mid[1]) };
+      const t = (T / 2) * w, m = new DOMMatrix().translateSelf(p.x, p.y, -t).scaleSelf(p.s, p.s, p.s).rotateAxisAngleSelf(0, 0, 1, p.rz).rotateAxisAngleSelf(1, 0, 0, p.rx).rotateAxisAngleSelf(0, 1, 0, p.ry).translateSelf(0, 0, t);
+      ph.style.transform = m.toString();
+      // Reuse the display matrix in stage coordinates for the WebGL shell.
+      m.m41 += mid[0]; m.m42 += mid[1]; now = { ...p, m };
       // Which side faces the eye is worked out here: browsers do not agree on backface-visibility and may show the screen through the back.
       const { m31, m32, m33, m41, m42, m43 } = now.m;
       ph.classList.toggle("turned", m31 * -m41 + m32 * -m42 + m33 * (D - m43) <= 0);
-      adapt(time);
-      render();
+      render(time);
       return Boolean(fade);
     },
   };

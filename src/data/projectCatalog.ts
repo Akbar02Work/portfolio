@@ -1,44 +1,40 @@
 import type { Locale } from "../i18n/locales.ts";
 import { projectTranslationsRu } from "./i18n/projects.ru.ts";
 
-export type ProjectMediaType = "phone" | "browser";
-export type ProjectPlatformId = "android" | "web" | "ios";
 export interface ProjectPromo { alt: string; captions: string; light: { video: string; poster: string }; dark: { video: string; poster: string } }
-export interface ProjectPlatform { id: ProjectPlatformId; label: string; status: string; mediaType: ProjectMediaType }
 export interface ProjectFeatureCopy { title: string; description?: string }
-export interface ProjectPlatformContent extends ProjectPlatform {
-  summary: string; overview: string; challenge: string; stack: string[]; keyFeatures: ProjectFeatureCopy[]; engineeringNote: string;
-}
-export interface ProjectData {
-  published: boolean;
-  comingSoon?: boolean;
-  webPreview?: string;
+export type ScreenDevice = "desktop" | "phone";
+export interface PlatformStack { platform: string; status: "beta" | "preparing" | "soon"; stack: string[] }
+interface ProjectData {
   slug: string;
   title: string;
   description: string;
   year: number;
-  media: { type: ProjectMediaType; alt: string };
+  icon?: string;
+  media: { alt: string };
+  /** Wide 1280×800 picture for the card on the home page. */
+  cover?: string;
   promo?: ProjectPromo;
   socialImage?: string;
-  platforms?: ProjectPlatformContent[];
-  links: { github?: string; website?: string; googlePlay?: string | null };
-  gallery: Array<{ imageUrl: string; darkImageUrl?: string; caption: string; platform?: ProjectPlatformId; mediaType?: ProjectMediaType }>;
+  links: { website?: string; github?: string; googlePlay?: string | null };
+  /** Screens of several devices get a switch above the gallery. */
+  gallery: Array<{ imageUrl: string; darkImageUrl?: string; caption: string; device?: ScreenDevice }>;
   overview: string;
   challenge: string;
-  stackAndArchitecture: { stack: string[] };
-  stackRoles?: Record<string, string>;
+  /** One list for a single app, or a separate one for every platform. */
+  stackAndArchitecture: { stack: string[] } | { platforms: PlatformStack[] };
   keyFeatures: ProjectFeatureCopy[];
   engineeringNote: string;
 }
 export type ProjectTranslation = Partial<
-  Pick<ProjectData, "description" | "overview" | "challenge" | "keyFeatures" | "engineeringNote" | "stackRoles">
+  Pick<ProjectData, "description" | "socialImage" | "overview" | "challenge" | "keyFeatures" | "engineeringNote">
 > & {
   mediaAlt?: string;
+  website?: string;
   promoAlt?: string;
   galleryCaptions?: string[];
-  platforms?: Partial<Record<ProjectPlatformId, Partial<Pick<ProjectPlatformContent, "status" | "summary" | "overview" | "challenge" | "stack" | "keyFeatures" | "engineeringNote">>>>;
 };
-type CatalogProject = ProjectData & { id: number; coverImage: string };
+type CatalogProject = ProjectData & { coverImage: string };
 
 const vnCaptions = [
   "Browse notes by date and read the highlights without opening each recording.",
@@ -60,163 +56,118 @@ const voiceNotesGallery = (captions: string[], locale: Locale) => {
   }));
 };
 
-// Draft directories are omitted from production. Only the teaser is public.
-const lumingoPreview = "/projects/previews/lumingo.webp";
+const lumingoCaptions = [
+  "A test that finds your level — Tasks get harder or easier depending on your answers.",
+  "Your level, explained — Lumi shows why with examples from your answers and suggests where to start.",
+  "A pace that fits your week — Pick the days and how many minutes you have.",
+  "A plan for every day — Weeks are made of short tasks, and today’s one is always in sight.",
+  "Chat with Lumi — Ask how to say it, then try it yourself.",
+  "A profile that shows progress — Days in a row, hours of study and goals in one place.",
+];
+
+/** The same six screens on a computer and on a phone, shared with the Lumingo page of Creative. */
+const lumingoGallery = (captions: string[], locale: Locale) => (["desktop", "phone"] as const).flatMap((device) => (
+  captions.map((caption, i) => ({
+    imageUrl: `/creative/img/lumingo-${i + 1}${device === "phone" ? "-m" : ""}${locale === "en" ? "-en" : ""}.webp`,
+    caption,
+    device,
+  }))
+));
+
+const galleryBySlug: Record<string, (captions: string[], locale: Locale) => ProjectData["gallery"]> = {
+  voicenotes: voiceNotesGallery,
+  lumingo: lumingoGallery,
+};
 
 const projectDefinitions: ProjectData[] = [
   {
-    published: true,
     slug: "voicenotes",
     title: "AI Voice Notes",
     description: "Native Android voice notes that turn short recordings into searchable notes — cloud AI when useful, private on-device transcription when it matters.",
     year: 2026,
     // TODO(Akbar): add measured numbers when ready (3 items: ~X s for 30 s offline speech,
     // X MB offline Russian ASR model, X MB release APK). Mirror Russian labels in projects.ru.ts.
-    media: { type: "phone", alt: "AI Voice Notes notes list with generated titles, summaries, and one-tap recording" },
+    icon: "/projects/voicenotes/icon.svg",
+    media: { alt: "AI Voice Notes notes list with generated titles, summaries, and one-tap recording" },
     promo: {
       alt: "AI cleans it up — a spoken grocery list above a tangled voice waveform",
       captions: "/projects/voicenotes/promo-v3-en.vtt?v=10b",
       light: { video: "/projects/voicenotes/promo-v3-light-9x19.mp4?v=10b", poster: "/projects/voicenotes/promo-v3-light-9x19-poster.webp?v=10b-2" },
       dark: { video: "/projects/voicenotes/promo-v3-dark-9x19.mp4?v=10b", poster: "/projects/voicenotes/promo-v3-dark-9x19-poster.webp?v=10b-2" },
     },
-    socialImage: "/projects/voicenotes/promo-v3-social.png",
+    socialImage: "/og-voicenotes.png",
     links: { github: "https://github.com/Akbar02Work/AI-Voice-Notes", googlePlay: null },
     gallery: voiceNotesGallery(vnCaptions, "en"),
-    overview: "AI Voice Notes turns a short recording into a durable note: playable audio, transcription, generated title, and summary, all kept in a searchable Room-backed library. Cloud processing uses the provider selected by the user; the on-device path keeps Russian transcription on the phone after its model is installed.",
-    challenge: "The product challenge was not simply calling an AI API. It was designing one reliable flow across recording, processing, failure, retry, provider and model selection, and offline inference—without making privacy or network availability an afterthought.",
-    stackAndArchitecture: { stack: ["Kotlin", "Jetpack Compose", "sherpa-onnx", "Gemini API", "OpenAI API", "Groq API", "Room", "WorkManager", "Hilt"] },
+    overview: "AI Voice Notes turns a short recording into a durable note: playable audio, transcription, generated title, and summary, all kept in a searchable Room-backed library. On-device processing transcribes Russian and English and writes the summary on the phone once the models are installed. Cloud processing comes with a Google Play subscription and starts only with the user’s consent.",
+    challenge: "The product challenge was not simply calling an AI API. It was designing one reliable flow across recording, processing, failure, retry, offline inference and a paid cloud option, without making privacy or network availability an afterthought.",
+    stackAndArchitecture: { stack: ["Kotlin", "Jetpack Compose", "sherpa-onnx", "llama.cpp", "Room", "WorkManager", "Google Play Billing", "Hilt"] },
     keyFeatures: [
-      { title: "Nothing is lost without a network", description: "Every recording is saved before processing starts. A network failure leaves a draft that reprocesses itself when the connection returns; any other error keeps the audio with a one-tap retry." },
-      { title: "Fully on-device mode", description: "Russian speech is transcribed on the phone by an INT8 Zipformer model through sherpa-onnx, and the title and summary are extracted locally. Once the model is installed, no network is needed." },
+      { title: "A recording is never lost", description: "Audio is saved before processing starts, even when no model is installed yet. If the network drops or a model fails, the recording stays in the list with a one-tap retry." },
+      { title: "Russian and English without a network", description: "Each language has a fast Zipformer model and a recommended one: GigaAM-v3 for Russian, Parakeet for English. A Qwen2.5 model writes the title and the summary on the phone." },
       { title: "Model downloads that cannot break the app", description: "Downloads resume with HTTP Range requests, every file is checked against its SHA-256, and a new model replaces the old one only after it fully verifies." },
-      { title: "Bring your own provider", description: "Gemini, OpenAI or Groq: the app validates the key, finds compatible models and keeps transcription and summary models separate. Keys are encrypted and excluded from backup." },
+      { title: "Cloud AI by subscription", description: "Cloud AI Premium is billed through Google Play: 400 minutes a month, notes up to 30 minutes. Audio is sent only after explicit consent, and minutes come back if processing fails." },
+      { title: "A library that stays in order", description: "Search covers titles and transcripts. Notes can be pinned, renamed, selected in groups, shared, copied or saved as .txt, and the trash gives them back." },
+      { title: "Looks the way you like", description: "Light, dark and black themes, system colors, a ready palette or your own HEX. The interface speaks English and Russian." },
     ],
-    engineeringNote: "Recording, processing and storage are separate stages. The processing router picks a strategy for each note — a cloud provider or local sherpa-onnx inference — and every strategy returns the same structured result: title, summary and transcript. Room stores that result while the original audio stays in app-private storage, so a failed note can always be reprocessed from its source file.",
+    engineeringNote: "Recording, processing and storage are separate stages. The processing router picks a strategy for each note — the cloud service or local inference — and every strategy returns the same structured result: title, summary and transcript. Room stores that result while the original audio stays in app-private storage, so a failed note can always be reprocessed from its source file.",
   },
   {
-    published: false,
-    comingSoon: true,
-    webPreview: lumingoPreview,
     slug: "lumingo",
     title: "Lumingo",
-    description: "Language learning built around your goal, level, and available time — with a personal learning path and guidance from Lumi.",
+    description: "Lumingo turns the wish to learn a language into a personal plan with a task for every day. It runs in the browser on a computer or a phone, and a native Android app is on its way.",
     year: 2026,
-    media: { type: "phone", alt: "Lumingo adaptive learning roadmap shown across Android, Web, and iOS" },
-    stackRoles: {
-      TypeScript: "language", Swift: "language", SwiftUI: "ui", "Next.js": "web framework",
-      React: "ui", Convex: "backend & data", Clerk: "authentication", Ktor: "networking",
-      OpenAI: "cloud ai", Upstash: "rate limits", PostHog: "analytics",
+    icon: "/projects/lumingo/icon.webp",
+    media: { alt: "Lumingo landing page with Lumi, a white fluffy cat" },
+    cover: "/projects/previews/lumingo.webp",
+    socialImage: "/og-lumingo.png",
+    links: { website: "https://www.lumingo.me/en", googlePlay: null },
+    gallery: lumingoGallery(lumingoCaptions, "en"),
+    overview: "You say why you need the language and take a short test. Lumingo works out how many hours the goal takes and builds a plan: phases, weeks and a task for today. When something is unclear, you ask Lumi, the AI assistant. The web version is in open beta and works on a computer and on a phone. A native Android app is being prepared for release and shares the account, the plan and the progress with the web.",
+    challenge: "AI can easily suggest a plan that looks good and doesn’t fit into your week. So the level, the hours to the goal and the steps between phases follow rules in code, while the models write tasks, plans and explanations. The other half of the challenge is two clients, web and Android, that have to behave the same way even when the connection drops or a model doesn’t answer.",
+    // The rows of the platforms line up: language, UI, the platform's own part, data, sign-in.
+    stackAndArchitecture: {
+      platforms: [
+        { platform: "Web", status: "beta", stack: ["TypeScript", "React", "Next.js", "Convex", "Clerk", "OpenAI"] },
+        { platform: "Android", status: "preparing", stack: ["Kotlin", "Jetpack Compose", "Ktor", "Convex", "Clerk", "Hilt"] },
+        { platform: "iOS", status: "soon", stack: ["Swift", "SwiftUI"] },
+      ],
     },
-    platforms: [
-      {
-        id: "android", label: "Android", status: "Release candidate", mediaType: "phone",
-        summary: "A language-learning app for Android with a personal learning path, daily activities, and guidance from Lumi.",
-        overview: "Learners follow a plan built around their goal, level, and available time. The native Android client brings together daily activities, reviews, and Lumi guidance, using the same account and learning progress as the web product. The interface is available in English and Russian.",
-        challenge: "Bring the web product's learning flow to Android while handling the app lifecycle, loading failures, and repeated actions. Account access, progress, and AI operations need to stay consistent across both clients.",
-        stack: ["Kotlin", "Jetpack Compose", "Convex", "Clerk", "Ktor", "Hilt"],
-        keyFeatures: [
-          { title: "A clear daily plan", description: "Goals, weekly roadmaps, daily activities, and reviews form one learning flow in the native Compose interface." },
-          { title: "Lumi in context", description: "Lumi's guidance stays connected to the learner's active goal and learning progress." },
-          { title: "One account across clients", description: "Android and Web share the same account and learning state through Clerk and Convex." },
-          { title: "Recovery when something fails", description: "Loading, retries, and recovery respect the Android lifecycle, with guards against duplicate actions." },
-        ],
-        engineeringNote: "Compose owns native navigation and screen state. The client uses Convex directly for learning data, Clerk for identity, and Ktor routes for LLM operations. Explicit mobile API contracts keep shared product behavior separate from the web implementation.",
-      },
-      {
-        id: "web", label: "Web", status: "Public beta", mediaType: "browser",
-        summary: "Can I reach my goal in nine months with 40 minutes a day? I built Lumingo to help learners answer that question and know what to practise today.",
-        overview: "I wanted people to try the idea before signing up. On the landing page you can choose a reason to learn Spanish, answer a level question and adjust your daily minutes. The estimate changes as you drag the slider. In the web beta, Lumi uses your goal and schedule to guide your daily practice.",
-        challenge: "Turn onboarding, an adaptive roadmap, and AI guidance into one clear learning flow. The interface needs to stay responsive while backend operations are validated, rate-limited, and observable during the public beta.",
-        stack: ["TypeScript", "Next.js", "React", "Convex", "Clerk", "OpenAI", "Upstash", "PostHog"],
-        keyFeatures: [
-          { title: "A plan around your goal", description: "Onboarding uses the learner's goal, current level, pace, and available time to shape the learning path." },
-          { title: "A clear daily plan", description: "The adaptive roadmap organizes weeks, daily activities, and reviews, with visible progress between phases." },
-          { title: "Lumi in context", description: "Lumi's guidance stays connected to the learner's active goal and learning progress." },
-          { title: "One account across clients", description: "Clerk and Convex keep identity and learning state shared with Android, while reactive updates keep the web interface current." },
-        ],
-        engineeringNote: "I used AI to help write and review the code. I designed the learning flow and chose where to draw the boundaries between services. Next.js and React handle the interface, Clerk manages identity and Convex keeps progress in sync. The server validates AI requests and limits their rate with Upstash.",
-      },
-      {
-        id: "ios", label: "iOS", status: "In development", mediaType: "phone",
-        summary: "A native iOS client in development, planned to bring Lumingo's learning paths and Lumi guidance to Apple devices.",
-        overview: "The planned iOS client will bring goals, roadmaps, daily activities, and Lumi to Apple devices. It will use the same account and learning state as Web and Android, with navigation and interactions designed for iOS.",
-        challenge: "Reuse shared product and API contracts while designing navigation, state ownership, and interactions for SwiftUI. Implementation and release validation are still ahead.",
-        stack: ["Swift · Planned", "SwiftUI · Planned"],
-        keyFeatures: [
-          { title: "Daily learning", description: "Goals, roadmaps, daily activities, and Lumi guidance are planned for the native SwiftUI client." },
-          { title: "A shared account", description: "The client is planned to use the existing identity, learning state, and mobile API contracts." },
-          { title: "Native iOS interactions", description: "Navigation and screen state will be designed around Apple platform conventions and SwiftUI." },
-          { title: "Release readiness", description: "Implementation will begin after the Android release candidate is stabilized. Product parity will need to be verified before an iOS release." },
-        ],
-        engineeringNote: "Swift and SwiftUI are the planned stack. Existing identity, learning state, design tokens, and mobile API contracts provide the foundation. Native implementation is scheduled after Android stabilization; the iOS client has not been released.",
-      },
-    ],
-    links: { website: "https://lumingo.me" },
-    gallery: [
-      { imageUrl: "/projects/lumingo/android-01.svg", caption: "Android — active goals and the next learning activity.", platform: "android", mediaType: "phone" },
-      { imageUrl: "/projects/lumingo/android-02.svg", caption: "Android — the weekly roadmap and daily activities.", platform: "android", mediaType: "phone" },
-      { imageUrl: "/projects/lumingo/android-03.svg", caption: "Android — Lumi guidance connected to the learner's goal.", platform: "android", mediaType: "phone" },
-      { imageUrl: lumingoPreview, caption: "Web — the public-beta landing page.", platform: "web", mediaType: "browser" },
-      { imageUrl: "/projects/lumingo/web-02.webp", caption: "Web — Lumi asks why you want to learn Spanish.", platform: "web", mediaType: "browser" },
-      { imageUrl: "/projects/lumingo/web-03.webp", caption: "Web — see how daily practice time changes your chances of meeting a deadline.", platform: "web", mediaType: "browser" },
-      { imageUrl: "/projects/lumingo/ios-in-development.svg", caption: "iOS — native client in development; final screens are still ahead.", platform: "ios", mediaType: "phone" },
-    ],
-    overview: "Lumingo turns a learner's goal, level, and weekly availability into an adaptive plan with daily activities, reviews, and Lumi guidance. Web and Android share the same account and learning progress. The web product is in public beta, Android is a release candidate, and iOS is in development.",
-    challenge: "Keep learning rules, account access, progress, and AI workflows consistent across clients while giving each platform its own navigation, state handling, and recovery behavior.",
-    stackAndArchitecture: { stack: ["Kotlin", "Jetpack Compose", "Next.js", "Convex", "Clerk", "Ktor", "Hilt"] },
     keyFeatures: [
-      { title: "A plan around your goal", description: "The learner's goal, level, pace, and available time shape a roadmap with weekly activities and reviews." },
-      { title: "Lumi in context", description: "Lumi's guidance stays connected to the learner's active goal and learning progress." },
-      { title: "One account across clients", description: "Web and Android share identity and learning state, with interfaces available in English and Russian." },
-      { title: "Native learning on Android", description: "Compose brings goals, daily activities, and Lumi into a native client with retry, recovery, and duplicate-action guards." },
+      { title: "A test that adapts", description: "Right answers make the next tasks harder, mistakes make them easier. The test stops once the level is found and explains the result with examples from your answers." },
+      { title: "An honest deadline", description: "Lumingo compares the hours a level takes with your schedule. If there isn’t enough time, it says so before the plan is built and suggests another pace." },
+      { title: "A plan that shows today", description: "A goal splits into phases, weeks and short tasks. Every week and phase ends with a check, and readiness grows as you handle the situations of your goal." },
+      { title: "Lumi remembers the conversation", description: "Lumi answers questions, reads attached files and keeps what matters from a long chat. The answer gets finished even if you close the tab." },
+      { title: "One account on every screen", description: "Goals, lessons and chats are the same in the browser on a computer, on a phone and in the Android app. The interface speaks English and Russian." },
+      { title: "Ready for a lost connection", description: "The Android app keeps an open lesson on the screen. A finished lesson is saved on the phone first and sent once the connection is back." },
     ],
-    engineeringNote: "Web and Android share Clerk identity and Convex learning data. Android uses Ktor routes for LLM operations and owns its Compose navigation and screen state. AI assisted implementation and review; I own product direction, architecture, validation, and release decisions. iOS is the next planned native client.",
+    engineeringNote: "I decided what Lumingo is made of and what happens when one of its parts fails, and I wrote and reviewed the code together with AI. The web runs on Next.js, Android on Kotlin and Compose. Clerk handles sign-in, Convex stores goals, lessons and chats. Model requests go through the server: it checks the account and the rate limit, picks a model for the task and validates tests and plans against a schema. If the main model doesn’t answer, the request goes to a backup one.",
   },
 ];
 
-const PROJECT_ORDER = ["lumingo", "voicenotes"] as const;
-const orderOf = (slug: string) => {
-  const idx = PROJECT_ORDER.indexOf(slug as (typeof PROJECT_ORDER)[number]);
-  return idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
-};
-
-export const projectsCatalog: CatalogProject[] = projectDefinitions
-  .map((project) => ({ ...project, id: 0, coverImage: project.gallery[0]?.imageUrl ?? "" }))
-  .sort((a, b) => orderOf(a.slug) - orderOf(b.slug))
-  .map((project, index) => ({ ...project, id: index + 1 }));
-
-export const publicProjectsCatalog = projectsCatalog.filter((p) => p.published);
-
-export const comingSoonCards = projectsCatalog
-  .filter((p) => !p.published && p.comingSoon)
-  .map(({ id, slug, title, year, webPreview }) => ({
-    id, slug, title, year, webPreview,
-  }));
+export const projectsCatalog: CatalogProject[] = projectDefinitions.map((project) => ({
+  ...project,
+  coverImage: project.gallery[0]?.imageUrl ?? "",
+}));
 
 const localizeProject = (project: CatalogProject, locale: Locale): CatalogProject => {
   const tr = locale === "ru" ? projectTranslationsRu[project.slug] : undefined;
   if (!tr) return project;
-  const { mediaAlt, promoAlt, galleryCaptions, platforms, ...fields } = tr;
-  const gallery = project.slug === "voicenotes" && galleryCaptions
-    ? voiceNotesGallery(galleryCaptions, locale)
-    : project.gallery.map((item, i) => ({ ...item, caption: galleryCaptions?.[i] ?? item.caption }));
+  const { mediaAlt, promoAlt, website, galleryCaptions, ...fields } = tr;
+  const gallery = galleryCaptions
+    ? galleryBySlug[project.slug]?.(galleryCaptions, locale) ?? project.gallery
+    : project.gallery;
   return {
     ...project,
     ...fields,
     media: { ...project.media, alt: mediaAlt ?? project.media.alt },
+    links: website ? { ...project.links, website } : project.links,
     promo: project.promo ? { ...project.promo, alt: promoAlt ?? project.promo.alt } : undefined,
     gallery,
     coverImage: gallery[0]?.imageUrl ?? project.coverImage,
-    platforms: project.platforms?.map((p) => ({ ...p, ...(platforms?.[p.id] ?? {}) })),
   };
 };
 
 export const projectsCatalogByLocale: Record<Locale, CatalogProject[]> = {
   en: projectsCatalog,
   ru: projectsCatalog.map((p) => localizeProject(p, "ru")),
-};
-
-export const publicProjectsCatalogByLocale: Record<Locale, CatalogProject[]> = {
-  en: publicProjectsCatalog,
-  ru: projectsCatalogByLocale.ru.filter((p) => p.published),
 };

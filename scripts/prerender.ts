@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin, PluginOption, ResolvedConfig } from "vite";
 
-export interface PrerenderAlternate { hrefLang: string; path: string }
+interface PrerenderAlternate { hrefLang: string; path: string }
 export interface PrerenderRoute {
   path: string; title: string; description: string; image: string;
   lang?: string; ogLocale?: string; siteName?: string; preloadFonts?: string[];
@@ -12,7 +12,7 @@ export interface PrerenderRoute {
   preloadModules?: string[]; themeImage?: { light: string; dark: string }; renderApp?: boolean;
 }
 interface PrerenderOptions {
-  siteUrl: string; routes: PrerenderRoute[]; draftSlugs?: string[];
+  siteUrl: string; routes: PrerenderRoute[];
   app?: { entry: string; plugins: PluginOption[] };
 }
 
@@ -101,7 +101,7 @@ const loadAppRenderer = async (config: ResolvedConfig, app: NonNullable<Prerende
   return { render: mod.render, cleanup: () => rm(outDir, { recursive: true, force: true }) };
 };
 
-export const prerenderRoutes = ({ siteUrl, routes, app, draftSlugs = [] }: PrerenderOptions): Plugin => {
+export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plugin => {
   validateRoutes(routes);
   const base = normalizeSiteUrl(siteUrl);
   let resolvedConfig: ResolvedConfig;
@@ -115,12 +115,9 @@ export const prerenderRoutes = ({ siteUrl, routes, app, draftSlugs = [] }: Prere
     },
     async closeBundle() {
       const outDir = path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
-      const dsStores: string[] = [];
-      for await (const name of glob("**/.DS_Store", { cwd: outDir })) dsStores.push(name);
-      await Promise.all([
-        ...dsStores.map((n) => rm(path.join(outDir, n), { force: true })),
-        ...draftSlugs.map((slug) => rm(path.join(outDir, "projects", slug), { recursive: true, force: true })),
-      ]);
+      for await (const name of glob("**/.DS_Store", { cwd: outDir })) {
+        await rm(path.join(outDir, name), { force: true });
+      }
 
       const stripped = stripRouteSeo(await readFile(path.join(outDir, "index.html"), "utf8"));
       const appRoutes = routes.filter((r) => r.renderApp);

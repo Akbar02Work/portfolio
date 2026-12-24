@@ -9,7 +9,7 @@ export const OG_IMAGE: Record<Locale, string> = { en: "/og-image.png", ru: "/og-
 const CIS_LANGUAGES = new Set(["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"]);
 const RU_PREFIX = /^\/ru(?=\/|\?|#|$)/i;
 
-export const isLocale = (value: unknown): value is Locale =>
+const isLocale = (value: unknown): value is Locale =>
   typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 
 export const preferredLocale = (stored: unknown, browserLanguages: readonly string[]): Locale => {

@@ -29,7 +29,7 @@ test("follows the editorial project detail flow with consistent route metadata",
   await expect(ogTitle).toHaveCount(1);
   await expect(ogTitle).toHaveAttribute("content", "AI Voice Notes | Akbar Azizov");
   await expect(ogImage).toHaveCount(1);
-  await expect(ogImage).toHaveAttribute("content", `${SITE_URL}/projects/voicenotes/promo-v3-social.png`);
+  await expect(ogImage).toHaveAttribute("content", `${SITE_URL}/og-voicenotes.png`);
 
   await page.getByRole("link", { name: "Back to projects", exact: true }).click();
   await expect(page).toHaveTitle(HOME_TITLE);
@@ -124,7 +124,7 @@ test("leaving the language switch before dragging does not block the next gestur
 
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + box.width, y, { steps: 5 });
+  await page.mouse.move(x - box.width, y, { steps: 5 });
   await page.mouse.up();
   await expect(page).toHaveURL(/\/ru$/);
 });
@@ -161,6 +161,26 @@ test("the promo stays centered and mounted across gallery breakpoints", async ({
   }
 });
 
+test("the Lumingo gallery keeps the screen and its centre when the device changes", async ({ page }) => {
+  for (const [width, first, second] of [[1280, "Computer", "Phone"], [390, "Phone", "Computer"]] as const) {
+    await page.setViewportSize({ width, height: 830 });
+    await page.goto("/projects/lumingo");
+    const active = page.locator('figure[aria-pressed="true"]');
+    const off = () => active.evaluate((el) => { const r = el.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - document.documentElement.clientWidth / 2); });
+    await expect(page.getByRole("tab", { name: first })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "iOS, Soon" })).toBeDisabled();
+    await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
+    await expect.poll(off).toBeLessThan(1);
+    for (const device of [second, first]) {
+      await page.getByRole("tab", { name: device }).click();
+      await expect(active.locator("img")).toHaveAttribute("src", `/creative/img/lumingo-2${device === "Phone" ? "-m" : ""}-en.webp`);
+      await expect.poll(off).toBeLessThan(1);
+      await expect.poll(() => active.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
 test("touch drag from the language link switches the mobile menu to Russian", async ({ browser, browserName }) => {
   test.skip(browserName !== "chromium", "Touch drag uses Chromium input events.");
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } });
@@ -169,7 +189,7 @@ test("touch drag from the language link switches the mobile menu to Russian", as
     await page.locator("[data-mobile-menu-trigger]").tap();
     const box = (await page.getByRole("dialog").getByRole("link", { name: "English" }).boundingBox())!;
     const session = await page.context().newCDPSession(page);
-    for (const dx of [0, 8, 16, 24, 32, 38]) {
+    for (const dx of [0, -8, -16, -24, -32, -38]) {
       await session.send("Input.dispatchTouchEvent", {
         type: dx === 0 ? "touchStart" : "touchMove",
         touchPoints: [{ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }],

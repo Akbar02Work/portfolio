@@ -3,7 +3,7 @@ const ALLOWED_DOMAINS = [
   "linkedin.com",
   "t.me",
   "play.google.com",
-  ...(import.meta.env.PROD ? [] : ["lumingo.me"]),
+  "lumingo.me",
 ];
 
 export const isAllowedExternalUrl = (url: string): boolean => {

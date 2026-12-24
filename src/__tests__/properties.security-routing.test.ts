@@ -4,7 +4,7 @@ import { sanitizeUrl } from "@/lib/urlSanitizer";
 import { isAllowedExternalUrl } from "@/lib/externalLinks";
 import { withBase } from "@/lib/urls";
 import { storage } from "@/lib/storage";
-import { getCreativeUrl, getOldUrl, getSignalLabUrl } from "@/constants/siteVersions";
+import { getCreativeUrl, getOldUrl } from "@/constants/siteVersions";
 import { buildProjectUrl } from "@/constants/routes";
 import {
   LOCALES,
@@ -16,9 +16,9 @@ import {
 } from "@/i18n/locales";
 import { messages } from "@/i18n/messages";
 import { revealPhone, contactLinks, CONTACT_EMAIL } from "@/data/contacts";
-import { projectsCatalog, publicProjectsCatalog, type ProjectPlatformId } from "@/data/projectCatalog";
-import { allProjectsByLocale, getLocalizedProject, resolveProjectPlatform } from "@/data/projects";
-import { comingSoon, projectsSummaryByLocale } from "@/data/projectsSummary";
+import { projectsCatalog } from "@/data/projectCatalog";
+import { projectsByLocale, getLocalizedProject } from "@/data/projects";
+import { projectsSummaryByLocale } from "@/data/projectsSummary";
 import { syncHeadTags } from "@/components/PageSeo";
 import { parseThemeMode, resolveTheme, type ThemeMode } from "@/hooks/useTheme";
 import { initMonitoring } from "@/lib/monitoring";
@@ -47,7 +47,7 @@ describe("B01–B02: URL sanitization & external allowlist properties", () => {
 
     // Userinfo phishing (INV-1.5a)
     assertProperty(
-      arb.tuple(safeSegmentArb, safeSegmentArb, arb.constantFrom("github.com", "lumingo.me", "t.me", "play.google.com")),
+      arb.tuple(safeSegmentArb, safeSegmentArb, arb.constantFrom("github.com", "t.me", "play.google.com")),
       ([user, pass, host]) => {
         expect(sanitizeUrl(`https://${user}@${host}/x`)).toBeNull();
         expect(sanitizeUrl(`https://${user}:${pass}@${host}/x`)).toBeNull();
@@ -77,7 +77,7 @@ describe("B01–B02: URL sanitization & external allowlist properties", () => {
       expect(isAllowedExternalUrl(invalid)).toBe(false);
     }
     expect(isAllowedExternalUrl("https://subdomain.t.me/channel")).toBe(true);
-    const allowedDomains = arb.constantFrom("github.com", "linkedin.com", "t.me", "lumingo.me", "play.google.com");
+    const allowedDomains = arb.constantFrom("github.com", "linkedin.com", "t.me", "play.google.com", "lumingo.me");
     assertProperty(arb.tuple(allowedDomains, safeSegmentArb), ([host, seg]) => {
       expect(isAllowedExternalUrl(`https://${host}/${seg}`)).toBe(true);
       expect(isAllowedExternalUrl(`https://www.${host}/${seg}`)).toBe(true);
@@ -94,7 +94,7 @@ describe("B01–B02: URL sanitization & external allowlist properties", () => {
   });
 });
 
-describe("B04–B05: Privacy & Draft Isolation catalog invariants", () => {
+describe("B04–B05: Privacy and project catalog invariants", () => {
   it("B04: revealPhone returns a valid international display+tel pair without exposing raw phone in contactLinks", () => {
     const phone = revealPhone();
     expect(phone.value).toMatch(/^\+\d{9,15}$/);
@@ -103,24 +103,19 @@ describe("B04–B05: Privacy & Draft Isolation catalog invariants", () => {
     expect(CONTACT_EMAIL).toContain("@");
   });
 
-  it("B05: unpublished drafts stay out of publicProjectsCatalog & production summaries, while coming-soon card omits links", () => {
-    const draftSlugs = projectsCatalog.filter((p) => !p.published).map((p) => p.slug);
-    const publicSlugs = publicProjectsCatalog.map((p) => p.slug);
-    expect(draftSlugs.length).toBeGreaterThan(0);
-    for (const slug of draftSlugs) {
-      expect(publicSlugs).not.toContain(slug);
-      for (const locale of LOCALES) {
-        expect(projectsSummaryByLocale[locale].some((p) => p.slug === slug)).toBe(false);
-      }
+  it("B05: cards, navigation and cases list the same projects in both languages", () => {
+    const slugs = projectsCatalog.map((p) => p.slug);
+    for (const locale of LOCALES) {
+      expect(projectsSummaryByLocale[locale].map((p) => p.slug)).toEqual(slugs);
+      expect(projectsByLocale[locale].map((p) => p.slug)).toEqual(slugs);
     }
-    expect(comingSoon.length).toBe(draftSlugs.length);
-    for (const card of comingSoon) {
-      expect("links" in card).toBe(false);
-      expect(card.descriptions.en.length).toBeGreaterThan(0);
-      expect(card.descriptions.ru.length).toBeGreaterThan(0);
+    // Every device shows the same screens: the switch keeps the step.
+    for (const locale of LOCALES) for (const project of projectsByLocale[locale]) {
+      const titles = (device?: string) => project.screens.filter((s) => s.device === device).map((s) => s.title);
+      if (project.screens.some((s) => s.device)) expect(titles("phone")).toEqual(titles("desktop"));
     }
     // Every project catalog entry has localized counterpart in both languages
-    for (const p of allProjectsByLocale.en) {
+    for (const p of projectsByLocale.en) {
       for (const loc of LOCALES) {
         const localized = getLocalizedProject(p, loc);
         expect(localized.title.length).toBeGreaterThan(0);
@@ -131,12 +126,14 @@ describe("B04–B05: Privacy & Draft Isolation catalog invariants", () => {
 });
 
 describe("B10–B12: Trailing slashes, withBase, and project route builders", () => {
-  it("B10: version URLs always keep the trailing slash; only Signal Lab asks for its intro", () => {
-    const signalLab = new URL(getSignalLabUrl(), window.location.origin);
-    expect(signalLab.pathname.endsWith("/")).toBe(true);
-    expect(signalLab.searchParams.get("intro")).toBe("1");
+  it("B10: version URLs keep the trailing slash", () => {
     expect(getCreativeUrl().endsWith("/creative/")).toBe(true);
     expect(getOldUrl().endsWith("/old/")).toBe(true);
+  });
+
+  it("the version switch leads from a project to the same project, from anywhere else to the first page", () => {
+    for (const slug of ["voicenotes", "lumingo"]) for (const path of [`/projects/${slug}`, `/ru/projects/${slug}`, `/projects/${slug}/`]) expect(getCreativeUrl(path)).toMatch(new RegExp(`/creative/${slug}$`));
+    for (const path of ["/", "/ru", "/projects/unknown", "/nowhere", "/ru/projects/"]) expect(getCreativeUrl(path)).toMatch(/\/creative\/$/);
   });
 
   it("B11: withBase never double-prefixes schemes or emits protocol-relative URLs", () => {
@@ -150,34 +147,12 @@ describe("B10–B12: Trailing slashes, withBase, and project route builders", ()
     });
   });
 
-  it("B12: buildProjectUrl encodes slugs and resolveProjectPlatform always lands on a valid platform", () => {
-    assertProperty(
-      arb.tuple(
-        arb.string({ minLength: 1, maxLength: 16, alphabet: "abc123 /?#%-" }),
-        arb.constantFrom<readonly (ProjectPlatformId | undefined)[]>(undefined, "android", "web", "ios"),
-      ),
-      ([slug, platform]) => {
-        const url = buildProjectUrl(slug, platform);
-        expect(url.startsWith("/projects/")).toBe(true);
-        const [pathname, query] = url.split("?");
-        expect(decodeURIComponent(pathname!.slice("/projects/".length))).toBe(slug);
-        if (platform) expect(query).toBe(`platform=${platform}`);
-        else expect(query).toBeUndefined();
-      },
-    );
-
-    const lumingo = allProjectsByLocale.en.find((p) => p.platforms.length > 0)!;
-    assertProperty(arb.oneOf(arb.constantFrom("web", "android", "ios", "", "unknown"), arb.string({ maxLength: 10 })), (requested) => {
-      const resolved = resolveProjectPlatform(lumingo, requested);
-      expect(lumingo.platforms.some((p) => p.id === resolved.activePlatform)).toBe(true);
-      if (lumingo.platforms.some((p) => p.id === requested)) {
-        expect(resolved.activePlatform).toBe(requested);
-      } else {
-        expect(resolved.activePlatform).toBe(lumingo.platforms[0]!.id);
-      }
+  it("B12: buildProjectUrl encodes each slug as a single path segment", () => {
+    assertProperty(arb.string({ minLength: 1, maxLength: 16, alphabet: "abc123 /?#%-" }), (slug) => {
+      const url = buildProjectUrl(slug);
+      expect(url).toMatch(/^\/projects\/[^/?#]+$/);
+      expect(decodeURIComponent(url.slice("/projects/".length))).toBe(slug);
     });
-    const noPlatforms = allProjectsByLocale.en.find((p) => p.platforms.length === 0)!;
-    expect(resolveProjectPlatform(noPlatforms, "web")).toBe(noPlatforms);
   });
 });
 

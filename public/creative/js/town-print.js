@@ -21,7 +21,7 @@ const tools = (g, lettering) => {
 /** Shelves across the whole drawing; `fn(i, y)` puts things on each. */
 const shelves = (p, w, rows, fn, c = C.wood) => rows.forEach((y, i) => { fn(i, y); p.box(6, y, w - 12, 9, c, 2, 3); });
 
-export const DRAW = {
+const DRAW = {
   glass(g, w, h) { g.fillStyle = "rgba(190,214,255,.2)"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(255,255,255,.34)"; for (const [a, b] of [[0.16, 0.13], [0.33, 0.045], [0.74, 0.09]]) { g.beginPath(); g.moveTo(w * a + h * 0.5, 0); g.lineTo(w * (a + b) + h * 0.5, 0); g.lineTo(w * (a + b) - h * 0.5, h); g.lineTo(w * a - h * 0.5, h); g.fill(); } },
   open(g, w, h, p) { p.line([[w * 0.2, 26], [w / 2, 5], [w * 0.8, 26]], 4); p.box(5, 24, w - 10, h - 30, C.cream, 12, 5); p.text("ABIERTO", w / 2, 73, 38, C.orange, w - 34); },
   number(g, w, h, p) { p.dot(w / 2, h / 2, w / 2 - 5, C.navy, 5, h / 2 - 5); p.dot(w / 2, h / 2, w / 2 - 14, null, 0); p.text("15", w / 2, h / 2 + 18, 48, C.cream); },

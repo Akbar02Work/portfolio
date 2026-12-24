@@ -12,8 +12,8 @@ export const architectureBySlug: Record<string, Record<Locale, ArchitectureDiagr
         { step: "02 · Route", title: "Processing router", detail: "Picks a strategy per note" },
       ],
       branches: [
-        { step: "Cloud", title: "Gemini · OpenAI · Groq", detail: "User's own key, encrypted on device" },
-        { step: "On-device", title: "sherpa-onnx Zipformer", detail: "Russian ASR, checksum-verified model" },
+        { step: "Cloud", title: "Cloud AI Premium", detail: "Google Play subscription, sent only with consent" },
+        { step: "On-device", title: "sherpa-onnx · llama.cpp", detail: "Russian and English speech, summaries, checksum-verified models" },
       ],
       branchJoiner: "or",
       after: [
@@ -28,13 +28,47 @@ export const architectureBySlug: Record<string, Record<Locale, ArchitectureDiagr
         { step: "02 · Маршрут", title: "Роутер обработки", detail: "Выбирает стратегию для заметки" },
       ],
       branches: [
-        { step: "Облако", title: "Gemini · OpenAI · Groq", detail: "Ключ пользователя, зашифрован на устройстве" },
-        { step: "На устройстве", title: "sherpa-onnx Zipformer", detail: "Русская речь, модель с проверкой контрольной суммы" },
+        { step: "Облако", title: "Cloud AI Premium", detail: "Подписка Google Play, отправка только с согласия" },
+        { step: "На устройстве", title: "sherpa-onnx · llama.cpp", detail: "Русская и английская речь, краткое содержание, модели с проверкой контрольной суммы" },
       ],
       branchJoiner: "или",
       after: [
-        { step: "03 · Структура", title: "Заметка", detail: "Заголовок, саммари, полная расшифровка" },
+        { step: "03 · Структура", title: "Заметка", detail: "Заголовок, краткое содержание, полная расшифровка" },
         { step: "04 · Хранение", title: "Библиотека Room", detail: "Поиск, закрепление, исходное аудио" },
+      ],
+    },
+  },
+  lumingo: {
+    en: {
+      label: "Lumingo request architecture",
+      before: [
+        { step: "01 · Screens", title: "Web and Android", detail: "Next.js and Compose, one Clerk account" },
+        { step: "02 · Server", title: "Request check", detail: "Account, rate limit, a model for the task" },
+      ],
+      branches: [
+        { step: "Main", title: "Model for the task", detail: "The test, the plan and the chat use different ones" },
+        { step: "Backup", title: "Second model", detail: "Takes over when the main one doesn’t answer" },
+      ],
+      branchJoiner: "or",
+      after: [
+        { step: "03 · Check", title: "Answer by schema", detail: "Tests and plans are validated before saving" },
+        { step: "04 · Store", title: "Convex", detail: "Goals, lessons and chats for every device" },
+      ],
+    },
+    ru: {
+      label: "Архитектура запросов Lumingo",
+      before: [
+        { step: "01 · Экраны", title: "Веб и Android", detail: "Next.js и Compose, один аккаунт Clerk" },
+        { step: "02 · Сервер", title: "Проверка запроса", detail: "Аккаунт, лимит, модель под задачу" },
+      ],
+      branches: [
+        { step: "Основная", title: "Модель под задачу", detail: "Для теста, плана и чата они разные" },
+        { step: "Запасная", title: "Вторая модель", detail: "Отвечает, если основная не справилась" },
+      ],
+      branchJoiner: "или",
+      after: [
+        { step: "03 · Проверка", title: "Ответ по схеме", detail: "Тесты и планы сверяются до сохранения" },
+        { step: "04 · Хранение", title: "Convex", detail: "Цели, уроки и чаты для всех устройств" },
       ],
     },
   },

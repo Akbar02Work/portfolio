@@ -4,7 +4,7 @@
     {
       "name": "portfolio",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/dev-portfolios.mjs"],
+      "runtimeArgs": ["node_modules/vite/bin/vite.js"],
       "port": 1618
     }
   ]

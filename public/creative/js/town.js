@@ -212,10 +212,9 @@ export async function town(cv) {
   // Birds never stand still: they fly only where there is power to spare, and leave for good at the first sign of strain.
   let birds = !weak && innerWidth > 1000 && (navigator.hardwareConcurrency ?? 0) >= 8 && matchMedia("(hover:hover) and (pointer:fine)").matches;
   const range = (list, r) => { if (!r[1]) return; const l = list[list.length - 1]; if (l && l[0] + l[1] === r[0]) l[1] += r[1]; else list.push([...r]); };
-  const stats = { calls: 0, tris: 0 };
 
   return {
-    size, stats,
+    size,
     get reduced() { return scale < 1; },
     /** Too slow for a picture that never stops: it should only be drawn again when something happens. */
     get lazy() { return lazy; },
@@ -232,7 +231,7 @@ export async function town(cv) {
         resting = true;
         size(weak ? 0.75 : 1);
       } else judge(going);
-      const o = lighting, [ex, ey, ez] = cam.eye, aspect = W / H, px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H / dots, detailPx = px * dots / detailDots; VP = mul(lens(cam.fov, aspect, ...cam.shift), look(cam.eye, cam.at)); stats.calls = stats.tris = 0;
+      const o = lighting, [ex, ey, ez] = cam.eye, aspect = W / H, px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H / dots, detailPx = px * dots / detailDots; VP = mul(lens(cam.fov, aspect, ...cam.shift), look(cam.eye, cam.at));
       const reach = clamp(Math.hypot(ex - cam.at[0], ey - cam.at[1], ez - cam.at[2]) * 0.86, 15, 56);
       const c = [cam.at[0], 0, 0]; let SP = mul(new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -1 / 90, 0, 0, 0, -1, 1]), look([c[0] + o.L[0] * 90, o.L[1] * 90, o.L[2] * 90], c));
 
@@ -251,7 +250,9 @@ export async function town(cv) {
       if (scale < 1 || lazy) birds = false;
       stir({ move, place, time, day, birds: birds && !rest });
 
-      const drawn = (list) => { for (const [a, n] of list) { gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); stats.calls++; stats.tris += n / 3; } };
+      const drawn = (list) => {
+        for (const [offset, count] of list) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset * 4);
+      };
       /** Draws the kinds of shapes asked for, only from the parts that a matrix can see. */
       const solids = (u, kinds, m, shadow) => {
         for (const b of bodies) {

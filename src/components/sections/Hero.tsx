@@ -2,9 +2,10 @@ import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowUpRight, Download, User } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { withBase } from "@/lib/urls";
-import { useI18n } from "@/i18n/useI18n";
+import { rememberLocale, useI18n } from "@/i18n/useI18n";
 import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "@/data/heroPortrait";
 import { eagerPictureRef } from "@/lib/picture";
+import { getCreativeUrl } from "@/constants/siteVersions";
 
 const loadContactDialog = () => import("@/components/contact/ContactDialog").then((m) => ({ default: m.ContactDialog }));
 const LazyContactDialog = lazy(loadContactDialog);
@@ -19,7 +20,7 @@ export const Hero = () => {
   const contactBtnRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <section id="home" className="hero-section relative overflow-hidden dark:bg-background">
+    <section id="home" data-chapter={t.nav.home} className="hero-section relative overflow-hidden dark:bg-background">
       <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background pointer-events-none" />
       <div className="hero-content w-full max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12 relative z-10 py-20 md:py-0">
         <div className="flex flex-col md:flex-row items-center justify-between gap-8 md:gap-12">
@@ -67,16 +68,20 @@ export const Hero = () => {
 
           <div className="flex-1 flex justify-center md:justify-end relative">
             <div className="hero-portrait relative">
-              <div aria-hidden="true" className="absolute inset-x-0 top-16 bottom-0 rounded-t-full bg-gradient-to-b from-volt/25 via-volt/10 to-transparent dark:from-white/[0.07] dark:via-white/[0.03] pointer-events-none" />
+              <div data-door-arch aria-hidden="true" className="absolute inset-x-0 top-16 bottom-0 rounded-t-full bg-gradient-to-b from-volt/25 via-volt/10 to-transparent dark:from-white/[0.07] dark:via-white/[0.03] pointer-events-none" />
+              {/* public/door: the arch turns yellow and opens Creative */}
+              <div aria-hidden="true" className="door-glow" />
               {imageError ? (
                 <div className="relative w-full aspect-[586/934] rounded-t-full flex items-center justify-center pointer-events-none select-none"><User className="w-16 h-16 text-neutral-400 dark:text-neutral-600" strokeWidth={1} /></div>
               ) : (
-                <picture>
+                <picture data-door-man>
                   <source srcSet={heroPortraitSrcSet("webp", import.meta.env.BASE_URL)} sizes={HERO_PORTRAIT_SIZES} type="image/webp" />
                   <img loading="lazy" ref={eagerPictureRef} sizes={HERO_PORTRAIT_SIZES} srcSet={heroPortraitSrcSet("png", import.meta.env.BASE_URL)} src={withBase("/avatar.png")} alt={t.hero.portraitAlt} width={586} height={934} {...{ fetchpriority: "high" }} decoding="async" draggable={false} onError={() => setImageError(true)} className="relative z-10 w-full h-auto object-contain pointer-events-none select-none" />
                 </picture>
               )}
-              <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-background to-transparent pointer-events-none z-20" />
+              <a href={getCreativeUrl()} onClick={() => rememberLocale(locale)} aria-label={`${t.version.label}: ${t.version.creative}`} className="door-link">
+                <span aria-hidden="true" className="door-label text-gray-900 dark:text-white">{t.version.creative}<ArrowUpRight strokeWidth={2} /></span>
+              </a>
             </div>
           </div>
         </div>

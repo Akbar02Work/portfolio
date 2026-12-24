@@ -1,2 +1,0 @@
-Signal Lab, the previous Creative (portfolio-wow), embedded with VITE_BASE_URL=/signal-lab/
-Rebuild: npm run build:signal-lab

@@ -1,14 +1,12 @@
 import { withBase } from "@/lib/urls";
 import { LocalizedText } from "@/components/ui/LocalizedText";
-import { ArrowLeft, ArrowUpRight, Globe } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { getLocalizedProject, type Project } from "@/data/projects";
 import { isAllowedExternalUrl } from "@/lib/externalLinks";
 import { sanitizeUrl } from "@/lib/urlSanitizer";
 import { ViewTransitionLink } from "@/hooks/usePageTransition";
 import { useI18n } from "@/i18n/useI18n";
-import { ProjectPlatformTabs } from "@/components/project/ProjectPlatformTabs";
-import type { ProjectPlatformId } from "@/data/projectCatalog";
 
 const GooglePlayIcon = () => (
   <svg viewBox="0 0 29 32" className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true">
@@ -28,15 +26,13 @@ const safeHref = (url: string | null | undefined) => { const s = url ? sanitizeU
 const BTN = "group inline-flex h-11 items-center gap-2.5 rounded-full px-5 text-[0.9375rem] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-volt-ink dark:focus-visible:outline-volt";
 const ExternalArrow = () => <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" strokeWidth={2} aria-hidden="true" />;
 
-export const ProjectHeader = ({ project, activePlatform, onPlatformChange }: {
-  project: Project; activePlatform?: ProjectPlatformId; onPlatformChange?: (p: ProjectPlatformId) => void;
-}) => {
-  const { t, localize } = useI18n();
-  const websiteHref = safeHref(project.links.website), projectHref = websiteHref ?? safeHref(project.links.github);
+export const ProjectHeader = ({ project }: { project: Project }) => {
+  const { t, locale, localize } = useI18n();
+  const siteHref = safeHref(project.links.website), projectHref = safeHref(project.links.github);
   const storeHref = safeHref(project.links.googlePlay), hasStore = project.links.googlePlay !== undefined;
 
   return (
-    <header className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pt-10 md:pt-14 pb-12 md:pb-16">
+    <header data-chapter={getLocalizedProject(project, locale).title} className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pt-10 md:pt-14 pb-12 md:pb-16">
       <div className="grid grid-cols-2 items-start gap-x-4 gap-y-8 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] sm:gap-6">
         <ViewTransitionLink to={localize(ROUTES.HOME)} state={{ scrollTo: "projects" }} className="group inline-flex items-center gap-2 justify-self-start pt-2 font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 transition-colors hover:text-volt-ink dark:text-neutral-400 dark:hover:text-volt">
           <ArrowLeft className="w-4 h-4 shrink-0 transition-transform group-hover:-translate-x-1" strokeWidth={2} />
@@ -45,20 +41,22 @@ export const ProjectHeader = ({ project, activePlatform, onPlatformChange }: {
         </ViewTransitionLink>
 
         <div className="order-3 col-span-2 min-w-0 text-center sm:order-none sm:col-span-1">
-          {project.slug === "voicenotes" && (
-            <img src={withBase("/projects/voicenotes/icon.svg")} alt="" width={72} height={72} className="mx-auto mb-4 size-14 rounded-full md:size-[4.5rem]" />
+          {project.icon && (
+            <img data-door-icon src={withBase(project.icon)} alt="" width={72} height={72} className="mx-auto mb-4 size-14 rounded-full md:size-[4.5rem]" />
           )}
           <h1 className="text-heading-1 text-gray-900 dark:text-white"><LocalizedText>{(_, loc) => getLocalizedProject(project, loc).title}</LocalizedText></h1>
-          {project.platforms.length > 0 && activePlatform && onPlatformChange && (
-            <ProjectPlatformTabs platforms={project.platforms} activePlatform={activePlatform} onSelect={onPlatformChange} label={t.projects.choosePlatform(project.title)} className="mt-5 justify-center" showStatus={false} />
-          )}
           <p className="text-body-lg text-gray-600 dark:text-slate-300 mt-4 max-w-xl mx-auto"><LocalizedText>{(_, loc) => getLocalizedProject(project, loc).summary}</LocalizedText></p>
-          {(projectHref || hasStore) && (
+          {(siteHref || projectHref || hasStore) && (
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              {siteHref && (
+                <a href={siteHref} target="_blank" rel="noopener noreferrer" className={`${BTN} bg-gray-900 text-white hover:bg-volt-ink dark:bg-white dark:text-gray-900 dark:hover:bg-volt`}>
+                  {t.project.openSite(project.title)}
+                  <ExternalArrow />
+                </a>
+              )}
               {projectHref && (
                 <a href={projectHref} target="_blank" rel="noopener noreferrer" className={`${BTN} bg-gray-900 text-white hover:bg-volt-ink dark:bg-white dark:text-gray-900 dark:hover:bg-volt`}>
-                  {websiteHref ? <Globe className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" /> : <GitHubIcon />}
-                  <LocalizedText>{(c) => (websiteHref ? c.project.website : "GitHub")}</LocalizedText>
+                  <GitHubIcon />GitHub
                   <ExternalArrow />
                 </a>
               )}

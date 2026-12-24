@@ -1,37 +1,75 @@
 @view-transition{navigation:auto}
 ::view-transition-old(root){animation:none}
 ::view-transition-new(root){animation:flood .75s cubic-bezier(.7,0,.2,1)}
+html.turn *{transition:none!important}
 @keyframes flood{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
 *{box-sizing:border-box;min-width:0}
+/* navy: the footer and the contacts of every page, the text about me; --navy-word is a large word on it */
+:root{--navy:#12162e;--navy-ink:#fbf3e2;--navy-word:#fbf3e2;--up:#f0b941}html[data-theme=dark]{--navy:#0a0d1e;--navy-ink:#d3d8f0;--navy-word:#95a3ff;--up:#fbbd30}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;overflow-x:clip;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .wait img[data-screen]{display:none}
 h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}img,video{display:block;max-width:100%;height:auto}
 a{color:inherit}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;letter-spacing:inherit}
 :focus-visible{outline:3px solid currentColor;outline-offset:4px}
-.w{width:min(1360px,100% - clamp(40px,8vw,112px));margin-inline:auto}
+.w{width:calc(100% - 2*var(--edge-x));margin-inline:auto}
 /* Safari paints its own bars with the background colour of whatever is fixed or pinned at the edge of the screen, and keeps the first one. So these blocks have none: the pinned scenes are coloured by their section, and the page shows through. */
 /* the colour for Safari's bars, see edges() in core.js; Safari looks a few pixels in, a line of 4px is too thin */
 .edge{position:fixed;left:0;right:0;z-index:9998;height:8px;pointer-events:none}
 /* the bar: always there, quiet; it blurs what passes under it and takes the ink of the section below (js: core.js) */
-html{--bar:#fef7e8;scroll-padding-top:0;scrollbar-color:color-mix(in srgb,var(--bar) 45%,transparent) var(--page,transparent)}html[data-bar=dark]{--bar:#24101a}html[data-bar]{background-color:var(--page)}
-.nav{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:20px;height:62px;font-size:15px;font-weight:500;color:var(--bar);transition:color .35s}
+html{--bar:#fef7e8;scroll-padding-top:0;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--bar) 45%,transparent) transparent}html[data-theme=dark]{--bar:#eadfcd}html[data-bar=dark]{--bar:#24101a}html[data-bar]{background-color:var(--page)}
+.bar-w{display:flex;flex:none;justify-content:space-between;align-items:center;height:62px;font-size:15px;font-weight:500}.nav{position:fixed;left:0;right:0;top:0;z-index:30;color:var(--bar);transition:color .35s}
 /* the bar is solid in the colour of the scene, whatever passes under it is gone before it meets the words; as much room under the buttons as over them, only then it melts. At the very top of a page and in a pinned scene there is nothing to hide */
 .nav::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw) calc(var(--melt)*-1);--melt:24px;background:var(--page,#0000);transition:background-color .35s,opacity .25s;-webkit-mask-image:linear-gradient(#000 calc(100% - var(--melt)),#0000);mask-image:linear-gradient(#000 calc(100% - var(--melt)),#0000);pointer-events:none}
-html[data-top] .nav::before{opacity:0}@media(max-height:620px){.nav{height:54px}.nav::before{--melt:16px}}
+html[data-top] .nav::before{opacity:0}@media(max-height:620px){.bar-w{height:54px}.nav::before{--melt:16px}}
 /* on an iPhone the first 8px belong to the line that colours Safari's own bar */
 @supports(-webkit-touch-callout:none){.nav::before{top:8px}}
-.nav a{white-space:nowrap}.nav>a{text-decoration:none;padding:10px 0;font-weight:600}.nav div{display:flex;align-items:center;gap:clamp(14px,1.9vw,28px)}
-.nav div a{text-decoration:none;padding:10px 0}.nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}.nav .lng{zoom:.75;--lc:var(--page)}
+.nav a{white-space:nowrap}
+@font-face{font-family:"Geist Mono";font-weight:100 900;font-display:swap;src:url(../../fonts/GeistMono-latin.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-weight:100 900;font-display:swap;src:url(../../fonts/GeistMono-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+.aka{padding:10px 0;font:700 clamp(13px,calc(9vw - 15.6px),18px)/1.5 "Geist Mono",ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}.nav .aka:hover{text-decoration:none}.aka i{font-style:normal}.aka b{animation:logo-blink 4s steps(1,end) infinite}@keyframes logo-blink{75%{opacity:0}}
+.bar-w>div{display:flex;align-items:center}
+/* This is the header of the Business version (src/components/layout/navbar): the same edges, widths and gaps, so nothing moves when the version changes. */
+:root{--side:24px;--edge-x:max(50% - 688px + var(--side),var(--side))}.bar-w{width:auto;max-width:none;margin:0;padding:0 var(--edge-x)}/* every text of the pages starts and ends on the edges of the header */
+@media(min-width:640px){:root{--side:32px}}@media(min-width:1024px){:root{--side:48px}}
+.nav div>a,.nav .btn{width:var(--about);padding:10px 0;text-align:center;text-decoration:none}.nav .btn{width:var(--contact)}.nav .more{width:var(--projects)}.nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}/* zoom scales the sizes too: 45.34 is 34px on the screen, 16 is 12 */
+.nav .lng{zoom:.75;height:45.34px;margin-left:16px;--lc:var(--page)}
+.vs{flex:none;display:inline-flex;gap:2px;height:34px;margin-left:24px;padding:3px;border-radius:17px;background:color-mix(in srgb,currentColor 13%,transparent)}
+.vs>*{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;width:76px;border-radius:14px;text-decoration:none;transition:background-color .2s}
+/* the lettering of the switch in Business: between the versions the words stay and only the plate slides (public/door) */
+.vs{font:600 10.4px/1.5 "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+.vs a:hover{background:color-mix(in srgb,currentColor 18%,transparent)}.nav .vs a:hover{text-decoration:none}
+/* the plate takes the ink of the bar, the word on it the colour of the section below, like the language bubble */
+/* light lettering on a coloured page: the pill goes darker than the page (on an almost black one lighter), so the words keep their contrast */
+@supports(color:oklch(from red l c h)){html[data-bar=light] .nav :is(.vs,.lng){background:oklch(from var(--page) calc(l - .06 + .15*clamp(0,(.36 - l)*100,1)) c h)}}
+.vs i{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:currentColor}.vs [aria-current] span{color:var(--page)}
+/* the widths of the same links in Business: there they are the same in both languages */
+.nav{--projects:106.3px;--about:83.3px;--contact:91.3px}
+.nav div>a,.nav .btn{margin-left:4px}@media(min-width:1024px){.nav div>a,.nav .btn{margin-left:16px}}@media(min-width:1280px){.nav div>a,.nav .btn{margin-left:24px}}
+/* the theme (js/theme.js): a button that drops three stripes, a row of icons in the phone menu */
+.look{position:relative;flex:none;margin-left:12px}.theme{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;transition:background-color .2s}.theme:hover{background:color-mix(in srgb,currentColor 13%,transparent)}
+.look svg,.looks svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.look .looks{position:absolute;right:0;top:calc(100% + 10px);width:204px;border-radius:20px;overflow:hidden;font-family:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif;box-shadow:0 14px 34px #0005;visibility:hidden;opacity:0;scale:.3;transform-origin:calc(100% - 20px) -10px;transition:scale .2s cubic-bezier(.5,0,.8,.4),opacity .15s .05s,visibility 0s .2s}
+.look.open .looks{visibility:visible;opacity:1;scale:1;transition:scale .42s cubic-bezier(.3,1.5,.5,1),opacity .1s,visibility 0s}
+.look .looks button{display:flex;align-items:center;gap:12px;width:100%;height:54px;padding:0 16px;background:var(--b);color:var(--c);text-align:left}.look .looks b{font-size:30px;font-weight:900;line-height:1;letter-spacing:-.01em;transition:translate .35s cubic-bezier(.3,1.5,.5,1)}
+.look .looks button:focus-visible{outline-offset:-5px;border-radius:20px}@media(hover:hover){.look .looks button:hover b{translate:5px 0}}
+.look .looks [aria-pressed=true]::after{content:"";width:20px;height:20px;margin-left:auto;background:currentColor;-webkit-mask:url(../img/ic/check.svg) center/contain no-repeat;mask:url(../img/ic/check.svg) center/contain no-repeat}
+.k-light{--b:#f0b941;--c:#12162e}.k-dark{--b:#12162e;--c:#fbf3e2}.k-system{--b:#2f6fa5;--c:#fbf3e2}
+html[data-theme=dark] .k-light{--b:#4f3300;--c:#ffc94d}html[data-theme=dark] .k-dark{--b:#232c6e;--c:#b9c3ff}html[data-theme=dark] .k-system{--b:#0a3357;--c:#6cbcff}
+/* the links, the language and the theme fold into the menu where they do in Business (js/menu.js); one word of the switch stays beside its button */
+.burger{position:relative;display:none;flex:none;place-items:center;width:40px;height:38px;margin-left:8px;border-radius:12px;color:inherit;transition:background-color .2s}.burger:hover{background:color-mix(in srgb,currentColor 13%,transparent)}
+.burger::after{content:"";position:absolute;inset:-3px -2px}.burger svg{width:20px;height:20px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}.burger path{transform-origin:12px 12px;transition:transform .45s cubic-bezier(.3,1.5,.5,1),opacity .2s}
+.shown .burger path:nth-child(1){transform:rotate(45deg) translateY(7px)}.shown .burger path:nth-child(2){opacity:0;transform:scaleX(.2)}.shown .burger path:nth-child(3){transform:rotate(-45deg) translateY(-7px)}
+@media(max-width:900px){.nav div>a,.nav .btn,.nav .lng,.nav .look,.vs [aria-current]{display:none}.burger{display:grid}.vs{margin-left:0}.vs>*{width:66px}}
 .lng{min-height:44px;font-weight:600}.wait body{visibility:hidden}body{transition:opacity .22s}.off body{opacity:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:14px;font-size:18px;font-weight:600;text-decoration:none;background:var(--ink);color:var(--on);transition:transform .16s cubic-bezier(.2,0,0,1)}
-.btn:active{transform:scale(.96)}.nav .btn{min-height:34px;padding:0 15px;font-size:15px;font-weight:500;border:0;border-radius:10px;box-shadow:none;color:inherit;background:color-mix(in srgb,currentColor 13%,transparent);transition:background-color .2s}.nav .btn:hover{transform:none;box-shadow:none;background:color-mix(in srgb,currentColor 24%,transparent)}
+.btn:active{transform:scale(.96)}.nav .btn{min-height:34px;font-size:inherit;font-weight:500;border:0;border-radius:6px;box-shadow:none;color:inherit;background:none}.nav .btn:active{transform:none}.nav .btn:hover{transform:none;box-shadow:none;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .lnk{display:inline-flex;align-items:center;min-height:52px;font-size:18px;font-weight:600;text-underline-offset:6px;text-decoration-thickness:2px}
 .pin{position:relative}.st{position:sticky;top:0;height:100svh;min-height:560px;overflow:clip}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .base.w{display:flex;justify-content:space-between;align-items:center}
 /* the way back up: a word and an arrow in the yellow of the first screen */
-button.up{display:flex;align-items:center;gap:.4em;min-height:44px;color:#f0b941;font-size:17px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+button.up{display:flex;align-items:center;gap:.4em;min-height:44px;color:var(--up);font-size:17px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 button.up::after{content:"";flex:none;width:1.15em;height:1.15em;background:currentColor;-webkit-mask:url(../img/ic/up.svg) center/contain no-repeat;mask:url(../img/ic/up.svg) center/contain no-repeat;transition:translate .35s cubic-bezier(.16,1,.3,1)}
 button.up:active::after{translate:0 -5px}@media(hover:hover) and (pointer:fine){button.up:hover::after{translate:0 -5px}}
 .base .by{font-weight:500;opacity:.75;white-space:nowrap}
@@ -41,22 +79,28 @@ button.up:active::after{translate:0 -5px}@media(hover:hover) and (pointer:fine){
 .board{position:relative;font-family:"Sofia Sans",sans-serif;letter-spacing:0;overflow:clip}
 .board li{position:absolute;left:0;right:0;top:0;height:var(--tall,40%);container-type:size;overflow:hidden;background:var(--b);color:var(--c);will-change:transform}.board .strip{position:absolute;inset:0;will-change:transform}
 .board li:nth-child(1){--b:#2f6fa5;--c:#fbf3e2}.board li:nth-child(2){--b:#c52c5e;--c:#fbf3e2}.board li:nth-child(3){--b:#dba63a;--c:#12162e}.board li:nth-child(4){--b:#f0761f;--c:#24130a}.board li:nth-child(5){--b:#fbf3e2;--c:#12162e}
-.board .main{position:absolute;inset:0;width:100%;display:flex;justify-content:space-between;align-items:center;gap:24px;padding:0 clamp(20px,4vw,56px);text-align:left}
+html[data-theme=dark] .board li:nth-child(1){--b:#0a3357;--c:#6cbcff}html[data-theme=dark] .board li:nth-child(2){--b:#4d0c28;--c:#ff7aa6}html[data-theme=dark] .board li:nth-child(3){--b:#4f3300;--c:#ffc94d}html[data-theme=dark] .board li:nth-child(4){--b:#5a2200;--c:#ff9447}html[data-theme=dark] .board li:nth-child(5){--b:#2a1f57;--c:#c5b3ff}html[data-theme=dark] .hd{color:color-mix(in srgb,var(--c) 45%,#fff)}
+.board .main{position:absolute;inset:0;display:flex;align-items:center;padding:0 var(--edge-x);text-decoration:none}
 .board .main:focus-visible{outline-offset:-6px}
-.wd{font:900 78cqh/.8 "Sofia Sans Extra Condensed","Arial Narrow",sans-serif;letter-spacing:-.015em;white-space:nowrap;transform-origin:0 50%;will-change:transform;transition:opacity .3s}
+.wd{font:900 78cqh/.8 "Sofia Sans Extra Condensed","Arial Narrow",sans-serif;letter-spacing:-.015em;white-space:nowrap;transform-origin:0 50%;will-change:transform}
 .wd i{display:inline-block;width:.6em;height:.6em;margin-right:.2em;vertical-align:.02em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-.hd{display:grid;justify-items:end;white-space:nowrap;font-size:clamp(16px,1.7vw,25px);line-height:1.35;font-weight:600;transition:opacity .25s}.hd>*{grid-area:1/1}.tip{opacity:0}
-.acts{position:absolute;right:clamp(20px,4vw,56px);top:50%;display:flex;gap:12px;opacity:0;transform:translate(60px,-50%);transition:opacity .3s,transform .7s cubic-bezier(.16,1,.3,1)}
-.acts>*{display:flex;align-items:center;min-height:52px;padding:0 24px;border-radius:14px;font-size:18px;font-weight:600;text-decoration:none;white-space:nowrap;border:2px solid var(--c);transition:background-color .2s,color .2s}.acts a,.acts button:hover{background:var(--c);color:var(--b)}.acts a:hover{background:transparent;color:var(--c)}
-.done .acts{opacity:1;transform:translate(0,-50%)}.done .hd{opacity:0}
-.board .ok{position:absolute;inset:0;display:flex;align-items:center;padding:0 clamp(20px,4vw,56px);background:var(--c);color:var(--b);clip-path:circle(0 at var(--x,50%) var(--y,50%));pointer-events:none;transition:clip-path .38s cubic-bezier(.7,0,.2,1)}
+/* the stripe under the address opens the service, only the address itself copies */
+.hd{position:absolute;right:var(--edge-x);top:0;bottom:0;display:flex;align-items:center;gap:14px;pointer-events:none;white-space:nowrap;font-size:clamp(16px,1.7vw,25px);line-height:1.35;font-weight:600}
+.cp{pointer-events:auto;display:flex;align-items:center;gap:.45em;min-height:48px;margin-right:-14px;padding:0 14px;border-radius:14px;transition:background-color .2s}
+.cp i{flex:none;width:1.05em;height:1.05em;background:currentColor;-webkit-mask:url(../img/ic/copy.svg) center/contain no-repeat;mask:url(../img/ic/copy.svg) center/contain no-repeat}
+/* with a mouse the icon comes out when the stripe is under the pointer, on a touch screen it is always there */
+@media(hover:hover) and (pointer:fine){
+.cp:hover{background:color-mix(in srgb,var(--c) 14%,transparent)}
+.cp i{opacity:0;scale:.6;transition:opacity .2s,scale .35s cubic-bezier(.3,1.5,.5,1)}.board li:is(:hover,:focus-within) .cp i{opacity:1;scale:1}
+.cp{margin-right:calc(-1.5em - 14px);transition:background-color .2s,translate .35s cubic-bezier(.16,1,.3,1)}.board li:is(:hover,:focus-within) .cp{translate:-1.5em 0}}
+.board .ok{position:absolute;inset:0;display:flex;align-items:center;padding:0 var(--edge-x);background:var(--c);color:var(--b);clip-path:circle(0 at var(--x,50%) var(--y,50%));pointer-events:none;transition:clip-path .38s cubic-bezier(.7,0,.2,1)}
 .ok span{white-space:nowrap;font:900 min(78cqh,15vw)/.8 "Sofia Sans Extra Condensed","Arial Narrow",sans-serif;letter-spacing:-.015em;transform-origin:0 50%;transform:translateY(130%);transition:transform .5s cubic-bezier(.16,1,.3,1) .12s}
 .ok.success span::before{content:"";display:inline-block;width:.65em;height:.65em;margin-right:.16em;background:currentColor;mask:url(../img/ic/check.svg) center/contain no-repeat;transform:scale(.4);transition:transform .32s cubic-bezier(.25,1.65,.4,1) .18s}
 .copied .ok.success span::before{transform:none}
 .copied .ok{clip-path:circle(150vw at var(--x) var(--y))}.copied .ok span{transform:none}
-dialog.ct{border:0;padding:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#12162e;color:#fbf3e2;overflow:hidden;font-family:"Sofia Sans",sans-serif;letter-spacing:0}dialog.ct[open]{display:flex;flex-direction:column}dialog.ct::backdrop{background:none}
-.ct header{display:flex;justify-content:space-between;align-items:center;padding:clamp(14px,2.4svh,28px) clamp(20px,4vw,56px)}.ct h2{font:900 clamp(52px,9svh,104px)/.8 "Sofia Sans Extra Condensed",sans-serif;letter-spacing:-.015em}
-.ct .x{min-height:52px;padding:0 26px;border-radius:14px;background:#fbf3e2;color:#12162e;font-size:18px;font-weight:600}.ct .board{flex:1;min-height:0}
+dialog.ct{border:0;padding:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:var(--navy);color:var(--navy-ink);overflow:hidden;font-family:"Sofia Sans",sans-serif;letter-spacing:0}dialog.ct[open]{display:flex;flex-direction:column}dialog.ct::backdrop{background:none}
+.ct header{display:flex;justify-content:space-between;align-items:center;padding:clamp(14px,2.4svh,28px) var(--edge-x)}.ct h2{color:var(--navy-word);font:900 clamp(52px,9svh,104px)/.8 "Sofia Sans Extra Condensed",sans-serif;letter-spacing:-.015em}
+.ct .x{min-height:52px;padding:0 26px;border-radius:14px;background:var(--navy-ink);color:var(--navy);font-size:18px;font-weight:600}html[data-theme=dark] .ct .x{background:#2f3b8f;color:#eef0ff}.ct .board{flex:1;min-height:0}
 /* platforms */
 .pfs{display:flex;flex-wrap:wrap;gap:10px}.pf{position:relative;display:flex;gap:12px;align-items:center;padding:10px 18px 10px 14px;border-radius:14px;background:var(--pb,#fbf3e2);color:var(--pc,#12162e);font-size:15px;line-height:1.15;text-align:left}.pf b{font-size:18px;white-space:nowrap}
 /* "Soon" is a sticker: it falls on the corner of its tile and settles */
@@ -64,13 +108,13 @@ dialog.ct{border:0;padding:0;margin:0;width:100vw;max-width:none;height:100dvh;m
 @keyframes stick{0%{opacity:0;transform:translate(16px,-70px) rotate(32deg) scale(1.4)}40%{opacity:1}58%{transform:translateY(3px) rotate(-7deg) scale(.93)}78%{transform:translateY(-1px) rotate(3deg) scale(1.03)}to{transform:none}}
 .pf::before,.pi::before,.gh::before,.cv .face::before,a.btn::after{content:"";background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 .pf::before,.pi::before{flex:none;grid-row:1/3;width:30px;height:30px}
-a.btn{gap:.55em;padding-inline:1.05em}
+a.btn{gap:.55em;padding-inline:1.05em}.nav a.btn::after{content:none}
 a.btn::after{--i:url(../img/ic/arrow.svg);flex:none;width:1.15em;height:1.15em;transition:translate .2s cubic-bezier(.2,0,0,1)}
 a.btn[target="_blank"]::after{rotate:-45deg}
 @media(hover:hover) and (pointer:fine){a.btn:hover::after{translate:3px 0}a.btn[target="_blank"]:hover::after{translate:2px -2px}}
 [data-i=android]{--i:url(../img/ic/android.svg)}[data-i=web]{--i:url(../img/ic/web.svg)}[data-i=ios]{--i:url(../img/ic/ios.svg)}[data-i=play]{--i:url(../img/ic/play.svg)}[data-i=app-store]{--i:url(../img/ic/app-store.svg)}[data-i=github]{--i:url(../img/ic/github.svg)}[data-i=telegram]{--i:url(../img/ic/telegram.svg)}[data-i=mail]{--i:url(../img/ic/mail.svg)}[data-i=phone]{--i:url(../img/ic/phone.svg)}[data-i=linkedin]{--i:url(../img/ic/linkedin.svg)}
-@media(max-width:760px){.nav{height:54px;gap:12px}.nav::before{--melt:16px}.nav div{gap:12px}.nav .btn{padding:0 12px}.board .main{gap:14px}.wd,.ok span{font-size:min(72cqh,13vw)}.done .wd{opacity:0}.acts{left:20px;right:20px;gap:8px}.acts>*{flex:1;justify-content:center;padding:0 10px;font-size:16px}.pf{padding:8px 14px 8px 10px;font-size:14px}.pf b{font-size:16px}.pf::before{width:26px;height:26px}}
-@media(max-width:359px){.nav.w{width:calc(100% - 24px);font-size:13px}.nav,.nav div{gap:8px}.nav .btn{font-size:13px;padding:0 9px}.hd{font-size:14px}}
+@media(max-width:760px){.bar-w{height:54px}.nav::before{--melt:16px}.wd,.ok span{font-size:min(72cqh,11.8vw)}.hd{font-size:clamp(13px,3.9vw,17px)}.pf{padding:8px 14px 8px 10px;font-size:14px}.pf b{font-size:16px}.pf::before{width:26px;height:26px}}
+@media(max-width:359px){.cp{gap:.3em}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 /* Keep the navigation above both snapshots and give each title its own part of the frame. */
 .project-transition .nav{view-transition-name:project-nav}

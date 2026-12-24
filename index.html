@@ -12,6 +12,14 @@
   <link rel="manifest" href="/site.webmanifest" />
 
   <script src="/scripts/theme-init.js" data-locale-redirect></script>
+  <!-- The transition to Creative; the arch has to be in the page before the first paint -->
+  <script src="/door/place.js"></script>
+  <script src="/door/door.js"></script>
+  <link rel="stylesheet" href="/door/door.css" />
+  <!-- The scrollbar of both versions; it takes no room from the first paint on -->
+  <script src="/door/rail.js"></script>
+  <link rel="stylesheet" href="/door/rail.css" />
+  <link rel="expect" href="#home" blocking="render" />
   <!-- Critical paint: match theme before CSS bundle loads -->
   <style>
     html,
@@ -64,11 +72,12 @@
   <!-- Theme Color - Light and Dark mode support -->
   <meta name="theme-color" content="#FAFAF8" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)" />
+  <!-- `blocking` is for the dev server, where the page is empty until this runs; the build writes its own tag -->
+  <script type="module" src="/src/main.tsx" blocking="render"></script>
 </head>
 
 <body>
   <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
 </body>
 
 </html>

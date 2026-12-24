@@ -8,7 +8,8 @@ const force = process.argv.includes("--force");
 const rasterExts = new Set([".png", ".jpg", ".jpeg"]);
 const excluded = new Set([
   "android-chrome-192x192.png", "android-chrome-512x512.png", "apple-touch-icon.png",
-  "favicon-16x16.png", "favicon-32x32.png", "og-image.png", "og-image-ru.png", "promo-v3-social.png",
+  "favicon-16x16.png", "favicon-32x32.png", "og-image.png", "og-image-ru.png",
+  "og-voicenotes.png", "og-voicenotes-ru.png", "og-lumingo.png", "og-lumingo-ru.png", "promo-v3-social.png",
 ]);
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
 
@@ -17,7 +18,7 @@ const collectRasterImages = async (dir: string): Promise<string[]> => {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (["old", "creative", "signal-lab"].includes(entry.name) && path.resolve(dir) === publicDir) continue;
+      if (["old", "creative"].includes(entry.name) && path.resolve(dir) === publicDir) continue;
       images.push(...(await collectRasterImages(abs)));
     } else if (rasterExts.has(path.extname(entry.name).toLowerCase()) && !excluded.has(entry.name)) {
       images.push(abs);

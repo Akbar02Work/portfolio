@@ -2,18 +2,20 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { slidingIndicatorTransition, useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { rememberLocale, useI18n } from "@/i18n/useI18n";
-import { LOCALES, localizePath, type Locale } from "@/i18n/locales";
+import { localizePath, type Locale } from "@/i18n/locales";
 import { cn } from "@/lib/utils";
 import { NAV_FOCUS } from "./navigation";
 
 const LABELS: Record<Locale, { short: string; full: string }> = { en: { short: "En", full: "English" }, ru: { short: "Ru", full: "Русский" } };
+/** The same order as in Creative. */
+const ORDER: readonly Locale[] = ["ru", "en"];
 const DRAG_THRESHOLD = 4;
 
 export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
   const { locale, t } = useI18n();
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
-  const activeIndex = LOCALES.indexOf(locale);
+  const activeIndex = ORDER.indexOf(locale);
   const [pressed, setPressed] = useState(false);
   const { rootRef, indicatorRef, setDragPosition, getDragMetrics } = useSlidingIndicator(locale);
   const gestureRef = useRef<{ pointerId: number; startX: number; thumbX: number; x: number; step: number; maxX: number; dragging: boolean } | null>(null);
@@ -52,7 +54,7 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
     suppressClickRef.current = true;
     setDragPosition(null);
     if (cancelled) return;
-    const target = LOCALES[Math.min(LOCALES.length - 1, Math.max(0, Math.round(g.x / g.step)))];
+    const target = ORDER[Math.min(ORDER.length - 1, Math.max(0, Math.round(g.x / g.step)))];
     if (target && target !== locale) { rememberLocale(target); navigate(targetPath(target)); onSwitch?.(); }
   };
 
@@ -70,7 +72,7 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
       className={cn("relative inline-flex items-center gap-0.5 rounded-lg border border-gray-200/90 dark:border-gray-800/90 bg-gray-50/80 dark:bg-slate-900/60 p-0.5 font-mono text-[0.65rem] uppercase tracking-[0.12em] select-none touch-pan-y", pressed && "cursor-grabbing")}
     >
       <span ref={indicatorRef} aria-hidden="true" className={cn("pointer-events-none absolute left-0 top-0 rounded-md bg-white dark:bg-black shadow-sm shadow-black/5 opacity-0", slidingIndicatorTransition)} />
-      {LOCALES.map((target) => {
+      {ORDER.map((target) => {
         const isActive = target === locale, label = LABELS[target];
         return (
           <Link
@@ -81,7 +83,7 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
               if (isActive) { e.preventDefault(); return; }
               rememberLocale(target); onSwitch?.();
             }}
-            className={cn("relative z-10 flex w-9 shrink-0 items-center justify-center rounded-md py-1.5 font-semibold text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white", NAV_FOCUS, isActive ? "cursor-default" : "cursor-pointer")}
+            className={cn("relative z-10 flex h-7 w-[38px] shrink-0 items-center justify-center rounded-md font-semibold text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white", NAV_FOCUS, isActive ? "cursor-default" : "cursor-pointer")}
           >
             {label.short}
             <span aria-hidden="true" data-indicator-label="" className={cn("pointer-events-none absolute inset-0 flex items-center justify-center text-gray-900 dark:text-white", isActive ? "[clip-path:inset(0)]" : "[clip-path:inset(0_100%_0_0)]")}>

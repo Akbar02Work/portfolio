@@ -1,14 +1,21 @@
 // The Lumingo page is one day of learning: the scroll walks Lumi through a town, the visitor picks up four words, orders a coffee with them and sees how far the minutes of a day reach.
 import { $, $$, calm, clamp, lerp, scrub, span } from "./core.js";
+import { isDark, onTheme } from "./theme.js";
 import { lang, tr } from "./lang.js";
-import { WORDS, lettering, meaning, orders, reply, target } from "./town-lesson.js";
+import { WORDS, lettering, meaning, orders, progress, reply, target } from "./town-lesson.js";
 import { ISLAND, PIER, PLANKS, VAN, hour } from "./town-plan.js";
 
 const root = $(".town"), st = $(".st", root), cv = $("canvas", st), cues = $$(".cue", st), order = $(".order"), line = $(".line"), chips = $$(".chip"), tell = $(".tell"), shout = $(".shout"), gloss = $(".gloss"), range = $("#m");
 const mild = (t) => t * t * (3 - 2 * t);
 
+/* ---------- The town remembers its guest: the languages a coffee was ordered in, and the minutes the bridge was left with ---------- */
+const KEY = "lumingo-town", past = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })();
+const keep = (news) => { Object.assign(past, news); try { localStorage.setItem(KEY, JSON.stringify(past)); } catch { /* remembers until the page is closed */ } };
+const served = (past.coffee ?? []).includes(target);
+
 /* ---------- The day in screens of scroll ---------- */
 const LENGTH = 9.2, HOLD = [[1.25, 2], [2.5, 3.2], [3.7, 4.35], [4.85, 5.5]], CAFE = [6.1, 7.3], SEA = [7.95, LENGTH];
+root.chapters = [[HOLD[0][0] - 0.2, "Слова"], [CAFE[0] - 0.2, "Кафе"], [SEA[0] - 0.35, "Мост"]].map(([at, name]) => [at / LENGTH, tr(name)]); // the scrollbar tells them (public/door/rail.js)
 const between = (keys) => (s) => { let i = 0; while (i < keys.length - 2 && s >= keys[i + 1][0]) i++; const [a, ...A] = keys[i], [b, ...B] = keys[i + 1], t = mild(span(s, a, b)); return A.map((v, j) => lerp(v, B[j], t)); };
 // eye x y z, look at x y z, field of view, slide of the picture x y
 const HERO = [6, 15, 60, 23, 3, -4, 37, 0, -0.08], HEROT = [-13, 18, 52, 9, 3.4, -4, 50, 0, 0.05];
@@ -53,7 +60,7 @@ const along = (s, x) => {
 /* Lumi: along the road, then up onto the letters of every word. */
 const top = (i) => WORDS[i].top - 0.12;
 let SPOTS = [];
-const settle = () => { SPOTS = [[0, 1.3, 0, 4.3], ...WORDS.map((w, i) => [i, w.x + [1.2, -2.6, 1.7, -1.9][i], top(i), 2.5]), [0, 49.6, 0.62, 4.85], [0, PIER - 1.4, 0, 4.4]]; };
+const settle = () => { SPOTS = [[0, Math.min(1.3, WORDS[0].x - WORDS[0].w / 2 - 1.3), 0, 4.3], ...WORDS.map((w, i) => [i, w.x + [1.2, -2.6, 1.7, -1.9][i], top(i), 2.5]), [0, 49.6, 0.62, 4.85], [0, PIER - 1.4, 0, 4.4]]; };
 const LEGS = [[0.3, HOLD[0][0]], [HOLD[0][1], HOLD[1][0]], [HOLD[1][1], HOLD[2][0]], [HOLD[2][1], HOLD[3][0]], [HOLD[3][1], CAFE[0]], [CAFE[1], 7.75]];
 const walk = (s) => {
   let i = 0; while (i < LEGS.length - 1 && s >= LEGS[i + 1][0]) i++;
@@ -97,26 +104,49 @@ const check = () => {
   if (said.length < 4) { tell.textContent = tr("Нажимайте на слова по порядку."); return; }
   if (orders[said.join(" ")]) {
     done = true; cheer = performance.now(); order.classList.add("done"); for (const c of chips) c.disabled = true;
+    keep({ coffee: [...new Set([...(past.coffee ?? []), target])] });
     tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); $("h2", tell.parentNode).textContent = tr("Заказ принят"); loop.kick(); return;
   }
-  tell.textContent = tr(said[0] !== "hola" ? "Почти. Начните с приветствия." : "Почти. После приветствия скажите «Can I get», а «please» оставьте напоследок.");
-  back = setTimeout(() => { for (const c of $$(".chip", line)) home(c); }, 1700); // the words go home by themselves, the hint stays
+  const [right, id] = progress(said), word = WORDS.find((w) => w.id === id).label.replace(/ /g, "\u00a0");
+  tell.textContent = !right ? tr("Почти. Начните с приветствия.") : lang === "en" ? `Good start. “${word}” comes next.` : `Начало верное. Дальше «${word}».`;
+  back = setTimeout(() => { for (const c of $$(".chip", line).slice(right)) home(c); }, 1400); // what was right stays, the other words go home by themselves
   if (!calm) line.animate({ transform: ["none", "translateX(-9px)", "translateX(8px)", "translateX(-5px)", "none"] }, 380);
 };
 for (const c of chips) c.onclick = () => { clearTimeout(back); if (c.parentNode === line) home(c); else carry(c, line); check(); };
 
+/* Back again: the coffee stands on the table, and Lumi knows the next task of the plan. */
+if (served) {
+  done = true; order.classList.add("done");
+  for (const id of Object.keys(orders)[0].split(" ")) line.append(chipOf(id));
+  $("h1", root).textContent = tr("Ваш кофе уже на столе");
+  $(".intro p", root).textContent = tr("Вы заказали его в прошлый раз. Следующая задача по плану: спросить про аллергии и состав. Люми ждёт вас в Lumingo.");
+  $(".intro .next", root).hidden = false;
+  $("h2", tell.parentNode).textContent = tr("Заказ принят"); tell.textContent = tr("Кофе с прошлого раза. Хотите, закажите ещё один.");
+  const again = $(".again", root); again.hidden = false;
+  again.onclick = () => {
+    done = false; again.hidden = true; order.classList.remove("done"); shout.classList.remove("on");
+    for (const c of chips) { home(c); c.disabled = false; }
+    $("h2", tell.parentNode).textContent = tr("Теперь закажите"); check(); seen = -1; loop.kick();
+  };
+}
+
 /* ---------- The bridge: a year of six study days a week, one plank for every six of the 180 hours to B1 ---------- */
-const NEED = 180;
+const NEED = 180, YEAR = 365 * (6 / 7), standing = past.minutes >= 10; // the bridge stays where it was left
+if (standing) range.value = past.minutes;
 let laid = 0, minutes = +range.value;
 const planks = Array.from({ length: PLANKS }, () => ({ k: 0, v: 0 }));
 const count = () => {
   minutes = +range.value;
-  const h = Math.round((365 * (6 / 7) * minutes) / 60), short = NEED - h, word = h % 10 === 1 && h % 100 !== 11 ? "час" : h % 10 > 1 && h % 10 < 5 && !(h % 100 > 11 && h % 100 < 15) ? "часа" : "часов";
+  const h = Math.round((YEAR * minutes) / 60), short = NEED - h, word = h % 10 === 1 && h % 100 !== 11 ? "час" : h % 10 > 1 && h % 10 < 5 && !(h % 100 > 11 && h % 100 < 15) ? "часа" : "часов";
   laid = Math.min(PLANKS, Math.floor(h / 6)); $(".sum b").textContent = h; $(".sum span").textContent = lang === "en" ? "hours in a year" : `${word} за год`; $(".drag output").textContent = minutes;
-  range.style.setProperty("--v", (minutes - 10) / 50); $(".verdict").textContent = short <= 0 ? tr("Хватит до B1") : lang === "en" ? `${short} h short of B1` : `До B1 ещё ${short} ч`;
+  range.style.setProperty("--v", (minutes - 10) / 50);
+  const enough = Math.ceil((NEED * 60) / YEAR), [say, how] = $$(".verdict span"), of = short % 10 === 1 && short % 100 !== 11 ? "часа" : "часов";
+  say.textContent = short <= 0 ? tr("План по часам выполнен") : lang === "en" ? `${short} ${short === 1 ? "hour" : "hours"} short.` : `Не хватает ${short} ${of}.`;
+  how.textContent = short <= 0 ? "" : lang === "en" ? `Study ${enough} minutes a day and you will make it` : `Занимайтесь по ${enough} минут, и успеете`;
   range.setAttribute("aria-valuetext", lang === "en" ? `${minutes} minutes a day, ${h} hours in a year. ${$(".verdict").textContent}` : `${minutes} минут в день, ${h} ${word} за год. ${$(".verdict").textContent}`);
 };
-range.oninput = () => { count(); loop?.kick(); }; count();
+range.oninput = () => { count(); keep({ minutes }); loop?.kick(); }; count();
+if (standing) planks.forEach((q, i) => { q.k = i < laid ? 1 : 0; });
 
 /* ---------- Without a graphics card the same walk is a row of pictures, taken in the same town: [picture, hour, what a narrow screen shows of it] ---------- */
 const STILLS = [["start", 0, 12], ["hola", 0.12, 89], ["quisiera", 0.27, 98], ["cafe", 0.36, 89], ["favor", 0.47, 89], ["luz", 0.6, 75], ["sea", 0.77, 72], ["served", 0.6, 75], ["island", 1, 72]];
@@ -134,6 +164,7 @@ const paint = (n) => {
 
 /* ---------- One frame ---------- */
 const contacts = $("dialog.ct");
+let dusk = +isDark(); // the dark theme: 0 the hour of the walk, 1 night all the way
 let shot, loop = null, last = 0, sea = PIER - 1.4, lean = [0, 0], aim = [0, 0], cup = 0, seen = -1, busy = false;
 const show = (n) => {
   if (n === stage) return;
@@ -146,8 +177,9 @@ const show = (n) => {
 };
 const draw = (p, now) => {
   if (contacts.open || document.hidden) return false;
-  const progressChanged = p !== seen;
-  const calls = progressChanged || busy, going = calls && now - last < 300;
+  const progressChanged = p !== seen, falls = dusk !== +isDark();
+  if (falls) dusk = calm || !world || !here ? +isDark() : clamp(dusk + (isDark() ? 1 : -1) * Math.min(50, now - last) / 1100);
+  const calls = progressChanged || busy || falls, going = calls && now - last < 300;
   if (world && !world.lazy && !calm && !calls && now - last < 30) return here;
   const s = p * LENGTH, dt = clamp((now - last) / 1000, 0, 0.05), time = now / 1000; last = now; seen = p;
   const at = HOLD.findIndex(([a, b]) => s > a - 0.2 && s < b + 0.12), atCafe = s > CAFE[0] - 0.2 && s < CAFE[1] + 0.05, atSea = s > SEA[0] - 0.35;
@@ -158,12 +190,14 @@ const draw = (p, now) => {
     order.classList.toggle("open", atCafe);
     for (const c of chips) if (c.disabled !== (!atCafe || done)) c.disabled = !atCafe || done;
     shout.classList.toggle("on", atCafe && done);
+    if (atSea && !past.minutes) keep({ minutes }); // seen once, it is built
   }
-  if ((plain || preview) && stage >= 0) {
+  st.classList.toggle("left", s > 0.45); // the picture of the first frame belongs to the start only
+  if ((plain || (preview && stage > 0)) && stage >= 0) {
     const scene = stage === 5 && done ? 7 : stage === 6 && laid === PLANKS ? 8 : stage;
     paint(scene);
   }
-  const day = plain ? STILLS[Math.max(0, still)][1] : daylight(s);
+  const day = plain ? STILLS[Math.max(0, still)][1] : lerp(daylight(s), lerp(0.95, 1, daylight(s)), mild(dusk));
   const lighting = hour(day), dark = lighting.night[0] > 0.4;
   const page = `rgb(${lighting.top.map((v) => Math.round(v * 32) * 8).join(" ")})`;
   const water = `rgb(${lighting.sea.map((v, i) => Math.min(255, Math.round(v * lighting.light[i] * 255))).join(" ")})`; // Safari's bars are see-through: behind the upper one is the sky, behind the lower one the water
@@ -172,13 +206,13 @@ const draw = (p, now) => {
   if (!world || !here) return false;
 
   // planks fall one after another, each with a small bounce
-  const open = s > 7.45; let ready = 0;
+  const crossing = s > 7.45, open = crossing || standing; let ready = 0;
   planks.forEach((q, i) => {
     const goal = open && i < laid && (!i || planks[i - 1].k > 0.35) ? 1 : i + 1 < PLANKS && planks[i + 1].k > 0.6 && open ? 1 : 0;
     if (calm) { q.k = open && i < laid ? 1 : 0; q.v = 0; } else for (let j = 0; j < 3; j++) { q.v += ((goal - q.k) * 420 - q.v * 26) * (dt / 3); q.k += q.v * (dt / 3); }
     if (q.k > 0.8) ready = i + 1;
   });
-  const across = ready === PLANKS, goal = ready ? (across ? ISLAND - 3.4 : PIER + ready - 1) : PIER - 1.4, gap = goal - sea, stride = clamp(gap * 2.2, -13, 13) * dt; sea = calm || Math.abs(gap) < 0.02 ? goal : sea + (Math.abs(stride) > Math.abs(gap) ? gap : stride);
+  const across = crossing && ready === PLANKS, goal = crossing && ready ? (across ? ISLAND - 3.4 : PIER + ready - 1) : PIER - 1.4, gap = goal - sea, stride = clamp(gap * 2.2, -13, 13) * dt; sea = calm || Math.abs(gap) < 0.02 ? goal : sea + (Math.abs(stride) > Math.abs(gap) ? gap : stride);
   // Finish the street before crossing. On the way back the same curve leads to the pier.
   const onSea = mild(span(s, LEGS.at(-1)[1], 8.55)), w = walk(s), moving = onSea > 0 && Math.abs(gap) > 0.02, joy = done ? (calm ? 1 : span(now - cheer, 0, 900)) : 0;
   cup = done ? (calm ? 1 : Math.min(1, joy * 1.6)) : 0;
@@ -189,7 +223,7 @@ const draw = (p, now) => {
   const breath = calm ? 1 : 1 + Math.sin(time * 2.6) * 0.018 - (run - jump) * 0.09;
   const follow = 1 - Math.exp(-dt * 5);
   lean = calm ? [0, 0] : lean.map((v, i) => Math.abs(aim[i] - v) < 0.004 ? aim[i] : lerp(v, aim[i], follow));
-  busy = !calm && (moving || (joy > 0 && joy < 1) || lean.some((v, i) => Math.abs(aim[i] - v) > 0.004) || planks.some((q) => Math.abs(q.v) > 0.02));
+  busy = !calm && (dusk !== +isDark() || moving || (joy > 0 && joy < 1) || lean.some((v, i) => Math.abs(aim[i] - v) > 0.004) || planks.some((q) => Math.abs(q.v) > 0.02));
   const c = along(s, x), away = Math.hypot(c[0] - c[3], c[2] - c[5]) * 0.035;
   world.draw({ cam: { eye: [c[0] + lean[0] * away, c[1] - lean[1] * away * 0.5, c[2]], at: c.slice(3, 6), fov: c[6], shift: c.slice(7) }, day, lighting, time: calm ? 0 : time, going, rest: calm || (world.lazy && !calls && !busy), planks: planks.map((q) => q.k), cup, cat: { x, y, z: lerp(w.z, 4.4, onSea), size: wide ? 2.1 : 2.3, squash: breath, tilt: run * Math.sin(x * 1.05) * 0.1, pose } });
   if (shout.classList.contains("on")) {
@@ -212,6 +246,7 @@ const resume = () => {
 new IntersectionObserver(([e]) => { here = e.isIntersecting; resume(); }).observe(st);
 contacts.addEventListener("close", resume);
 document.addEventListener("visibilitychange", resume);
+onTheme(() => loop.kick());
 // Use the existing stills if starting WebGL takes longer than the first paint.
 const loading = setTimeout(() => {
   if (here && !world && !plain) { preview = true; loop.kick(); }

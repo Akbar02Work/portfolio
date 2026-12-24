@@ -1,5 +1,6 @@
 // The voice print: the recording draws itself across the first screen. Height is loudness, position is pitch.
 import { calm, clamp, ease, lerp, span } from "./core.js";
+import { onTheme } from "./theme.js";
 
 /* Measured from the audio files, 40 ms a step: loudness and pitch, base 36. Replace together with the recording. */
 const PRINT = {
@@ -13,13 +14,11 @@ export const print = (name, n) => { const raw = PRINT[name], N = raw.length / 2;
 /** Loudness 0..1 at a moment of the recording. */
 export const loudAt = (name, s) => parseInt(PRINT[name][Math.floor(s / STEP) * 2] ?? "0", 36) / 35;
 
-const cream = "#fef7e8";
-
 export function trace(host, lang, times, filler, end) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), raw = PRINT[lang], N = raw.length / 2;
   const L = Array.from({ length: N }, (_, i) => parseInt(raw[i * 2], 36) / 35), P = Array.from({ length: N }, (_, i) => parseInt(raw[i * 2 + 1], 36) / 35);
   c.className = "trace"; c.setAttribute("aria-hidden", "true"); host.prepend(c);
-  let w = 0, h = 0, bars = [], gap = 9, t = calm ? 99 : 0, p = 0, ink = "";
+  let w = 0, h = 0, bars = [], gap = 9, t = calm ? 99 : 0, p = 0, ink = "", needle = "";
   const at = (a, s) => { const k = clamp(s / STEP, 0, N - 1), i = Math.floor(k); return lerp(a[i], a[Math.min(N - 1, i + 1)], k - i); };
   const size = () => {
     const d = Math.min(2, devicePixelRatio || 1); w = c.clientWidth; h = c.clientHeight; c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0);
@@ -32,7 +31,7 @@ export function trace(host, lang, times, filler, end) {
   };
   const paint = () => {
     g.clearRect(0, 0, w, h); if (p > 0.45) return;
-    ink = getComputedStyle(document.documentElement).getPropertyValue("--d") || "#3b0a1c";
+    ink = getComputedStyle(c).color; needle = getComputedStyle(host).color;
     const mid = h * 0.47, sway = h * (w > 1000 ? 0.2 : 0.13), tall = h * (w > 1000 ? 0.52 : 0.36), away = ease(span(p, 0.2, 0.42)), thick = gap * 0.6;
     g.lineCap = "round"; g.lineWidth = thick;
     for (const b of bars) {
@@ -46,11 +45,11 @@ export function trace(host, lang, times, filler, end) {
     g.setLineDash([]);
     if (t > 0 && t < end) { // the needle stretches with the loudness
       const x = (t / end) * w, reach = tall * (0.16 + 0.42 * at(L, t - 0.03));
-      g.globalAlpha = 0.95; g.lineWidth = 4; g.strokeStyle = cream; g.beginPath(); g.moveTo(x, mid - reach); g.lineTo(x, mid + reach); g.stroke();
+      g.globalAlpha = 0.95; g.lineWidth = 4; g.strokeStyle = needle; g.beginPath(); g.moveTo(x, mid - reach); g.lineTo(x, mid + reach); g.stroke();
     }
   };
   size(); paint();
-  addEventListener("resize", () => { size(); paint(); });
+  addEventListener("resize", () => { size(); paint(); }); onTheme(paint);
   return {
     loud: (s) => (s > 0 && s < end ? at(L, s) : 0),
     play: (s) => { t = s; paint(); },

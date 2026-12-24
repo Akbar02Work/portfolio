@@ -10,7 +10,7 @@
       ]
     },
     {
-      "source": "/(avatar.*|signal-lab/avatar.*)\\.(png|webp|avif)",
+      "source": "/(avatar.*)\\.(png|webp|avif)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -56,24 +56,6 @@
     },
     {
       "source": "/assets/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    },
-    {
-      "source": "/signal-lab/fonts/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, stale-while-revalidate=604800"
-        }
-      ]
-    },
-    {
-      "source": "/signal-lab/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -134,12 +116,45 @@
       "permanent": true
     },
     {
-      "source": "/signal-lab",
-      "destination": "/signal-lab/",
+      "source": "/creative/",
+      "has": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        }
+      ],
+      "destination": "/creative/en",
       "permanent": false
     }
   ],
   "rewrites": [
+    {
+      "source": "/creative/en",
+      "destination": "/creative/en.html"
+    },
+    {
+      "source": "/creative/lumingo",
+      "has": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        }
+      ],
+      "destination": "/creative/lumingo.en.html"
+    },
+    {
+      "source": "/creative/voicenotes",
+      "has": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        }
+      ],
+      "destination": "/creative/voicenotes.en.html"
+    },
     {
       "source": "/creative/",
       "destination": "/creative/index.html"
@@ -151,10 +166,6 @@
     {
       "source": "/creative/voicenotes",
       "destination": "/creative/voicenotes.html"
-    },
-    {
-      "source": "/signal-lab/",
-      "destination": "/signal-lab/index.html"
     },
     {
       "source": "/old/",

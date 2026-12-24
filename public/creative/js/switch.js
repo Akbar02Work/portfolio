@@ -8,7 +8,7 @@ const cover = (to) => {
   const d = document.createElement("div");
   d.className = "hello-box"; d.dataset.to = d.lang = to; /* Sofia Sans draws Bulgarian letters unless the text is marked as Russian */ d.setAttribute("aria-hidden", "true");
   d.innerHTML = `<b>${[...HELLO[to]].map((c, i) => `<span style="--i:${i}">${c}</span>`).join("")}</b>`;
-  document.body.append(d);
+  (document.querySelector("dialog[open]") ?? document.body).append(d); // an open menu lies over the page; $ is not ready yet when arrive() runs
   return d;
 };
 const middle = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -48,7 +48,7 @@ export function arrive() {
     if (!d.isConnected || d.gone) return; d.gone = true;
     if (calm) { d.remove(); return; }
     const b = [...document.querySelectorAll(".lng")].find((x) => { const [, y] = middle(x); return y > 0 && y < innerHeight; }), at = b ? middle(b) : [innerWidth - 80, 40];
-    for (const text of document.querySelectorAll(".nav a,.who h1,.intro,.pane.on .big")) {
+    for (const text of document.querySelectorAll(".nav a,.who h1,.intro,.pane .big")) {
       text.animate({ opacity: [0, 1], translate: ["0 5px", "0 0"] }, { duration: 230, delay: 370, easing: "ease-out", fill: "backwards" });
     }
     [...$("b", d).children].forEach((s, i) => s.animate({ transform: ["none", "translateY(-125%) rotate(-10deg)"] }, { duration: 260, delay: i * 18, easing: "cubic-bezier(.6,0,.9,.4)", fill: "both" }));

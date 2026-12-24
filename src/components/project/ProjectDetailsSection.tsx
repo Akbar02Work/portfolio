@@ -3,11 +3,18 @@ import { ArrowDown, ArrowRight } from "lucide-react";
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { architectureBySlug, type ArchitectureNode } from "@/data/architecture";
 import { getLocalizedProject, type Project } from "@/data/projects";
+import type { PlatformStack } from "@/data/projectCatalog";
 import type { Locale } from "@/i18n/locales";
+import type { Messages } from "@/i18n/messages";
 import { useI18n } from "@/i18n/useI18n";
 
 const SECTION = "max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pb-12 md:pb-16";
 const RULE = "border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16";
+
+/** The name is what the scrollbar tells here (public/door/rail.js). */
+const Chapter = ({ name, children }: { name: (copy: Messages) => string; children: ReactNode }) => (
+  <section data-chapter={name(useI18n().t)} className={SECTION}>{children}</section>
+);
 
 const SectionLabel = ({ children }: { children: ReactNode }) => (
   <div className="flex items-center gap-4 mb-6">
@@ -35,7 +42,7 @@ export const ProjectEngineeringNote = ({ project }: { project: Project }) => {
   ] : [];
 
   return (
-    <section className={SECTION}>
+    <Chapter name={(c) => c.project.engineeringNote}>
       <div className={RULE}>
         <SectionLabel><LocalizedText>{(c) => c.project.engineeringNote}</LocalizedText></SectionLabel>
         {diagram && (
@@ -70,12 +77,12 @@ export const ProjectEngineeringNote = ({ project }: { project: Project }) => {
         )}
         <p className="max-w-3xl text-body-lg leading-relaxed text-gray-600 dark:text-slate-300"><LocalizedText>{(_, l) => getLocalizedProject(project, l).engineeringNote}</LocalizedText></p>
       </div>
-    </section>
+    </Chapter>
   );
 };
 
 export const ProjectOverviewSection = ({ project }: { project: Project }) => (
-  <section className={SECTION}>
+  <Chapter name={(c) => c.project.overview}>
     <div className={`${RULE} grid grid-cols-1 md:grid-cols-2 md:gap-0`}>
       <div className="md:pr-12 lg:pr-14 pb-12 md:pb-0">
         <SectionLabel><LocalizedText>{(c) => c.project.overview}</LocalizedText></SectionLabel>
@@ -86,12 +93,12 @@ export const ProjectOverviewSection = ({ project }: { project: Project }) => (
         <p className="text-body-lg font-light text-gray-600 dark:text-gray-400 max-w-[65ch]"><LocalizedText>{(_, l) => getLocalizedProject(project, l).challenge}</LocalizedText></p>
       </div>
     </div>
-  </section>
+  </Chapter>
 );
 
 export const ProjectFeaturesSection = ({ project }: { project: Project }) => (
   !project.features.length ? null : (
-    <section className={SECTION}>
+    <Chapter name={(c) => c.project.keyFeatures}>
       <div className={RULE}>
         <SectionLabel><LocalizedText>{(c) => c.project.keyFeatures}</LocalizedText></SectionLabel>
         <ol className="list-none mt-8 grid grid-cols-1 overflow-hidden rounded-2xl border border-neutral-200 bg-background dark:border-neutral-800 sm:grid-cols-2">
@@ -103,34 +110,56 @@ export const ProjectFeaturesSection = ({ project }: { project: Project }) => (
           ))}
         </ol>
       </div>
-    </section>
+    </Chapter>
   )
 );
 
-export const ProjectStackSection = ({ project }: { project: Project }) => {
-  const { t, locale } = useI18n();
-  const roleOf = (name: string, copy: typeof t, loc: Locale) =>
-    getLocalizedProject(project, loc).stackRoles?.[name] ?? (copy.project.stackRoles as Record<string, string>)[name] ?? copy.project.stackRoleFallback;
-  const groups: Array<{ key: string; items: string[] }> = [];
-  for (const tech of project.technologies) {
-    const name = tech.split(" · ")[0] ?? tech, role = roleOf(name, t, locale);
-    const existing = groups.find((g) => roleOf(g.key, t, locale) === role);
-    if (existing) existing.items.push(tech); else groups.push({ key: name, items: [tech] });
-  }
-  if (!groups.length) return null;
-  return (
-    <section className={SECTION}>
-      <div className={RULE}>
-        <SectionLabel><LocalizedText>{(c) => c.project.stack}</LocalizedText></SectionLabel>
-        <dl className="mt-8 grid grid-cols-2 gap-x-6 sm:grid-cols-3 sm:gap-x-8 lg:grid-cols-4">
-          {groups.map((g) => (
-            <div key={g.key} className="border-t border-neutral-200 pb-8 pt-4 dark:border-neutral-800">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-volt-ink dark:text-volt"><LocalizedText>{(c, loc) => roleOf(g.key, c, loc)}</LocalizedText></dt>
-              {g.items.map((tech) => <dd key={tech} className="mt-2.5 text-[clamp(1rem,0.5vw+0.875rem,1.125rem)] font-semibold leading-tight tracking-[-0.015em] text-gray-900 dark:text-white">{tech}</dd>)}
+const roleOf = (name: string, copy: Messages) =>
+  (copy.project.stackRoles as Record<string, string>)[name] ?? copy.project.stackRoleFallback;
+
+const PlatformStacks = ({ platforms }: { platforms: PlatformStack[] }) => (
+  <div className="mt-8 grid grid-cols-1 gap-x-8 gap-y-12 md:grid-cols-3 lg:gap-x-12">
+    {platforms.map(({ platform, status, stack }) => (
+      <div key={platform}>
+        <div className="flex items-baseline justify-between gap-x-3 gap-y-1 pb-4 md:max-lg:flex-col">
+          <h3 className="text-heading-3 text-gray-900 dark:text-white">{platform}</h3>
+          <p className="text-right font-mono text-caption text-neutral-500 dark:text-neutral-400 md:max-lg:text-left"><LocalizedText>{(c) => c.project.platformStatus[status]}</LocalizedText></p>
+        </div>
+        <dl>
+          {stack.map((tech) => (
+            <div key={tech} className="flex items-baseline justify-between gap-4 border-t border-neutral-200 py-3 dark:border-neutral-800">
+              <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-volt-ink dark:text-volt"><LocalizedText>{(c) => roleOf(tech, c)}</LocalizedText></dt>
+              <dd className="text-right text-[clamp(1rem,0.5vw+0.875rem,1.125rem)] font-semibold leading-tight tracking-[-0.015em] text-gray-900 dark:text-white">{tech}</dd>
             </div>
           ))}
         </dl>
       </div>
-    </section>
+    ))}
+  </div>
+);
+
+export const ProjectStackSection = ({ project }: { project: Project }) => {
+  const { t } = useI18n();
+  const groups: Array<{ key: string; items: string[] }> = [];
+  for (const tech of project.technologies) {
+    const name = tech.split(" · ")[0] ?? tech, role = roleOf(name, t);
+    const existing = groups.find((g) => roleOf(g.key, t) === role);
+    if (existing) existing.items.push(tech); else groups.push({ key: name, items: [tech] });
+  }
+  if (!groups.length && !project.platforms.length) return null;
+  return (
+    <Chapter name={(c) => c.project.stack}>
+      <div className={RULE}>
+        <SectionLabel><LocalizedText>{(c) => c.project.stack}</LocalizedText></SectionLabel>
+        {project.platforms.length > 0 ? <PlatformStacks platforms={project.platforms} /> : <dl className="mt-8 grid grid-cols-2 gap-x-6 sm:grid-cols-3 sm:gap-x-8 lg:grid-cols-4">
+          {groups.map((g) => (
+            <div key={g.key} className="border-t border-neutral-200 pb-8 pt-4 dark:border-neutral-800">
+              <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-volt-ink dark:text-volt"><LocalizedText>{(c) => roleOf(g.key, c)}</LocalizedText></dt>
+              {g.items.map((tech) => <dd key={tech} className="mt-2.5 text-[clamp(1rem,0.5vw+0.875rem,1.125rem)] font-semibold leading-tight tracking-[-0.015em] text-gray-900 dark:text-white">{tech}</dd>)}
+            </div>
+          ))}
+        </dl>}
+      </div>
+    </Chapter>
   );
 };

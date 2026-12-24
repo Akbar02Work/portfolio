@@ -5,7 +5,7 @@ import { C } from "./town-kit.js";
 export const target = lang === "ru" ? "en" : "ru";
 const english = target === "en";
 export const WORDS = [
-  { id: "hola", label: english ? "Hello!" : "Привет!", x: 6, w: english ? 6.6 : 7.6, face: C.orange, side: "#a83f00" },
+  { id: "hola", label: english ? "Hello!" : "Здравствуйте!", x: english ? 6 : 5.4, w: english ? 6.6 : 9.4, face: C.orange, side: "#a83f00" },
   { id: "quisiera", label: english ? "Can I get" : "Можно", x: 20.5, w: english ? 9.4 : 7.6, face: C.pink, side: "#bf6bb2" },
   { id: "cafe", label: english ? "a coffee" : "кофе", x: 33, w: english ? 7 : 5.6, face: C.yellow, side: "#c98a1c" },
   { id: "favor", label: english ? "please" : "пожалуйста", x: 43.85, w: 6.6, face: C.white, side: "#cdb9a4" },
@@ -14,9 +14,15 @@ export const WORDS = [
 export const orders = english ? {
   "hola quisiera cafe favor": "Hello! Can I get a coffee, please?",
 } : {
-  "hola quisiera cafe favor": "Привет! Можно кофе, пожалуйста?",
-  "hola favor quisiera cafe": "Привет! Пожалуйста, можно кофе?",
-  "hola quisiera favor cafe": "Привет! Можно, пожалуйста, кофе?",
+  "hola quisiera cafe favor": "Здравствуйте! Можно кофе, пожалуйста?",
+  "hola favor quisiera cafe": "Здравствуйте! Пожалуйста, можно кофе?",
+  "hola quisiera favor cafe": "Здравствуйте! Можно, пожалуйста, кофе?",
+};
+/** How many words from the start are in place, and the word that may come next. */
+export const progress = (said) => {
+  let best = [0, "hola"];
+  for (const key of Object.keys(orders)) { const way = key.split(" "); let n = 0; while (n < said.length && said[n] === way[n]) n++; if (n > best[0]) best = [n, way[n]]; }
+  return best;
 };
 export const reply = english ? "Here you go!" : "Готово!";
 

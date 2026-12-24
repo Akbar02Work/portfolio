@@ -115,10 +115,7 @@ describe("Translations", () => {
       expect(ru, `projectTranslationsRu.${project.slug}`).toBeDefined();
       expect(ru!.keyFeatures?.length, `${project.slug}.keyFeatures`).toBe(project.keyFeatures.length);
       if (project.gallery.length > 0) {
-        expect(ru!.galleryCaptions?.length, `${project.slug}.galleryCaptions`).toBe(project.gallery.length);
-      }
-      for (const platform of project.platforms ?? []) {
-        expect(ru!.platforms?.[platform.id], `${project.slug}.platform.${platform.id}`).toBeDefined();
+        expect(ru!.galleryCaptions?.length, `${project.slug}.galleryCaptions`).toBe(new Set(project.gallery.map((item) => item.caption)).size);
       }
     }
   });

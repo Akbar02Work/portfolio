@@ -19,8 +19,8 @@ const applyClips = (labels: LabelBox[], pillLeft: number, pillWidth: number) => 
   }
 };
 
-/** Shared sliding pill with cached layout geometry (zero reflows during drag) and transition-synced label clips. */
-export const useSlidingIndicator = (value: string, { itemsKey = "" }: { itemsKey?: string } = {}) => {
+/** Sliding language indicator with cached layout geometry (zero reflows during drag) and transition-synced label clips. */
+export const useSlidingIndicator = (value: string) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   const selRef = useRef<{ value: string; position: number | null }>({ value, position: null });
@@ -36,7 +36,7 @@ export const useSlidingIndicator = (value: string, { itemsKey = "" }: { itemsKey
       : { step: 38, maxX: 38 };
   }, []);
 
-  useIsomorphicLayoutEffect(() => { selRef.current = { value, position: null }; applyRef.current?.(); }, [value, itemsKey]);
+  useIsomorphicLayoutEffect(() => { selRef.current = { value, position: null }; applyRef.current?.(); }, [value]);
 
   useIsomorphicLayoutEffect(() => {
     const root = rootRef.current, indicator = indicatorRef.current;
@@ -103,7 +103,7 @@ export const useSlidingIndicator = (value: string, { itemsKey = "" }: { itemsKey
       disposed = true; stopSync(); applyRef.current = null; ro?.disconnect();
       indicator.removeEventListener("transitionend", onTransitionEnd); media?.removeEventListener?.("change", refresh);
     };
-  }, [itemsKey]);
+  }, []);
 
   return { rootRef, indicatorRef, setDragPosition, getDragMetrics };
 };

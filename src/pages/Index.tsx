@@ -6,13 +6,15 @@ import { TechStack } from "@/components/sections/TechStack";
 import { About } from "@/components/sections/About";
 import { Projects } from "@/components/sections/Projects";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { comingSoon, projectsSummaryByLocale } from "@/data/projectsSummary";
+import { projectsSummaryByLocale } from "@/data/projectsSummary";
 import { useI18n } from "@/i18n/useI18n";
 import { useReloadScroll } from "@/hooks/useReloadScroll";
+import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 
 const Index = () => {
   useReloadScroll();
+  useScrollMemory();
   const location = useLocation();
   const navigate = useNavigate();
   const { locale } = useI18n();
@@ -21,7 +23,8 @@ const Index = () => {
     const scrollTo = (location.state as { scrollTo?: string } | null)?.scrollTo;
     if (!scrollTo) return;
     if (scrollTo === "home") window.scrollTo(0, 0);
-    else document.getElementById(scrollTo)?.scrollIntoView({ behavior: "instant" });
+    // From a project back to the projects: to the card it was opened from, if the visitor came that way.
+    else if (scrollTo !== "projects" || !window.portfolioPlace?.back(scrollTo)) document.getElementById(scrollTo)?.scrollIntoView({ behavior: "instant" });
     navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state, navigate]);
 
@@ -44,7 +47,7 @@ const Index = () => {
       <PageSeo />
       <Hero />
       <TechStack />
-      <Projects projects={projectsSummaryByLocale[locale]} comingSoon={comingSoon} />
+      <Projects projects={projectsSummaryByLocale[locale]} />
       <About />
     </MainLayout>
   );

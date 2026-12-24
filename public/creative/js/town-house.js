@@ -140,8 +140,11 @@ export const mason = (t, print, sign) => {
   const ridge = (x0, x1, z, y, c = C.tile) => t.pen(0.7, () => { const n = Math.round((x1 - x0) / 0.5), q = (x1 - x0) / n; for (let i = 0; i < n; i++) pull("x", round(6, i % 2 ? 0.15 : 0.17, i % 2 ? 0.13 : 0.15, z, y, 0, Math.PI), x0 + i * q, x0 + (i + 1) * q, i % 3 ? c : C.tile3, { smooth: true }); });
   const gutter = (x0, x1, z, y, c, down) => { t.pen(0.6, () => { tube([[x0, y, z], [x1, y, z]], 0.075, c, { n: 8, caps: true }); if (down) tube([[down, y - 0.02, z], [down, y - 0.3, z - 0.05], [down, y - 0.55, 0.13], [down, y - 0.9, 0.12], [down, 0.32, 0.12], [down, 0.16, 0.24]], 0.052, c, { n: 8 }); }); if (down) t.bare(() => { for (let v = 1.4; v < y - 1; v += 2.3) box(down - 0.075, down + 0.075, v, v + 0.07, 0, 0.19, INK); }); };
   const chimney = (x, y, z, c, pots = 2) => { t.pen(0.8, () => { box(x - 0.36, x + 0.36, y - 1.4, y, z - 0.3, z + 0.3, c); box(x - 0.45, x + 0.45, y, y + 0.14, z - 0.39, z + 0.39, tone(c, 0.93)); for (let i = 0; i < pots; i++) { const a = x + (i - (pots - 1) / 2) * 0.36; turned(a, z, [[0.12, y + 0.14], [0.1, y + 0.42], [0.14, y + 0.44], [0.14, y + 0.5], [0.09, y + 0.5]], C.terra, { n: 10 }); } }); t.fine(() => { for (const [v, a, b] of [[0.25, -0.36, 0.05], [0.5, -0.1, 0.36], [0.75, -0.36, 0]]) stroke("z", [[x + a, y - v], [x + b, y - v]], z + 0.306, 0.14, { c: tone(c, 0.7) }); }); };
-  /** A cornice in two steps with small blocks under it. */
-  const cornice = (x0, x1, y, c, z = 0) => { t.bare(() => { for (let a = x0 + 0.16; a < x1 - 0.1; a += 0.34) box(a, a + 0.15, y - 0.13, y, z, z + 0.13, c, { back: false }); }); t.pen(0.85, () => { box(x0, x1, y, y + 0.13, z - 0.2, z + 0.2, c); box(x0 - 0.04, x1 + 0.04, y + 0.13, y + 0.26, z - 0.2, z + 0.3, c); }); };
+  /** A cornice in two steps with small blocks under it. The lower front edges of its outline stay inside the steps: seen from just above, they would be hairs across the front. */
+  const cornice = (x0, x1, y, c, z = 0) => {
+    t.bare(() => { for (let a = x0 + 0.16; a < x1 - 0.1; a += 0.34) box(a, a + 0.15, y - 0.13, y, z, z + 0.13, c, { back: false }); box(x0, x1, y, y + 0.13, z - 0.2, z + 0.2, c); box(x0 - 0.04, x1 + 0.04, y + 0.13, y + 0.26, z - 0.2, z + 0.3, c); });
+    t.pen(0.85, () => t.hull(() => { box(x0, x1, y + 0.06, y + 0.13, z - 0.2, z + 0.14, INK); pull("x", [[z - 0.2, y + 0.19], [z + 0.22, y + 0.19], [z + 0.3, y + 0.24], [z + 0.3, y + 0.26], [z - 0.2, y + 0.26]], x0 - 0.04, x1 + 0.04, INK); }));
+  };
 
   /* ---------- Small things on walls ---------- */
   /** Where the plaster has come off. */

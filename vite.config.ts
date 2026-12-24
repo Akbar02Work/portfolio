@@ -1,10 +1,10 @@
 import { defineConfig, loadEnv, normalizePath, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "path";
-import { comingSoon, projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
-import { projectsCatalog, publicProjectsCatalogByLocale } from "./src/data/projectCatalog.ts";
+import { projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
+import { projectsCatalogByLocale } from "./src/data/projectCatalog.ts";
 import { SITE_URL } from "./src/data/siteMetadata.ts";
 import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } from "./src/i18n/locales.ts";
 import { messages } from "./src/i18n/messages.ts";
@@ -13,7 +13,8 @@ import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
 import vercelConfig from "./vercel.json" with { type: "json" };
 
 function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
-  const isCreativePath = ({ source }: { source: string }) => source === "/creative" || source.startsWith("/creative/");
+  // Rules with a condition choose the English link preview, see creativePreviews. Without them the page still opens in English.
+  const isCreativePath = (rule: { source: string; has?: unknown }) => !rule.has && (rule.source === "/creative" || rule.source.startsWith("/creative/"));
   const withBase = (route: string) => `${server.config.base}${route.slice(1)}`;
   const redirects = new Map(vercelConfig.redirects.filter(isCreativePath).map((rule) => [withBase(rule.source), rule]));
   const rewrites = new Map(vercelConfig.rewrites.filter(isCreativePath).map((rule) => [withBase(rule.source), rule]));
@@ -32,6 +33,24 @@ function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
     next();
   });
 }
+
+/** A link with ?lang=en shows an English card: the same page with the `data-en` values in its head. */
+const creativePreviews = (): Plugin => {
+  let out = "";
+  return {
+    name: "creative-previews",
+    apply: "build",
+    configResolved(config) { out = path.resolve(config.root, config.build.outDir, "creative"); },
+    closeBundle() {
+      for (const [page, english] of [["index", "en"], ["voicenotes", "voicenotes.en"], ["lumingo", "lumingo.en"]]) {
+        const html = readFileSync(path.join(out, `${page}.html`), "utf8");
+        writeFileSync(path.join(out, `${english}.html`), html
+          .replace(/<title data-en="([^"]*)">[^<]*/, "<title>$1")
+          .replace(/(content|href)="[^"]*" data-en="([^"]*)"/g, '$1="$2"'));
+      }
+    },
+  };
+};
 
 const alternatesFor = (neutralPath: string) => [
   ...LOCALES.map((locale) => ({ hrefLang: HTML_LANG[locale], path: localizePath(neutralPath, locale) })),
@@ -62,7 +81,7 @@ export default defineConfig(({ mode }) => {
       renderApp: true,
       preloadImage: { src: `${base}avatar.webp`, type: "image/webp", srcSet: heroPortraitSrcSet("webp", base), sizes: HERO_PORTRAIT_SIZES },
     },
-    ...publicProjectsCatalogByLocale[locale].map((project): PrerenderRoute => ({
+    ...projectsCatalogByLocale[locale].map((project): PrerenderRoute => ({
       ...localeFields(locale, `/projects/${project.slug}`),
       title: messages[locale].seo.projectTitle(project.title),
       description: project.description,
@@ -72,16 +91,14 @@ export default defineConfig(({ mode }) => {
     })),
   ]);
 
-  const publicProjectDataPlugin: Plugin = {
-    name: "public-project-data",
+  // Keep full case details out of the home page bundle.
+  const projectSummaryPlugin: Plugin = {
+    name: "project-summaries",
     apply: "build",
     load(id) {
       const cleanId = id.split("?")[0];
       if (cleanId === `${dataDir}/projectsSummary.ts`) {
-        return `export const projectsSummaryByLocale = ${JSON.stringify(projectsSummaryByLocale)};\nexport const comingSoon = ${JSON.stringify(comingSoon)};`;
-      }
-      if (cleanId === `${dataDir}/projectCatalog.ts`) {
-        return `export const projectsCatalogByLocale = ${JSON.stringify(publicProjectsCatalogByLocale)};`;
+        return `export const projectsSummaryByLocale = ${JSON.stringify(projectsSummaryByLocale)};`;
       }
     },
   };
@@ -91,7 +108,7 @@ export default defineConfig(({ mode }) => {
     server: { host: env.VITE_DEV_HOST || "127.0.0.1", port: Number(env.VITE_DEV_PORT) || 1618, strictPort: true, hmr: { overlay: false } },
     plugins: [
       react(),
-      publicProjectDataPlugin,
+      projectSummaryPlugin,
       {
         name: "static-version-dev-routes",
         apply: "serve",
@@ -118,11 +135,11 @@ export default defineConfig(({ mode }) => {
           });
         },
       },
+      creativePreviews(),
       prerenderRoutes({
         siteUrl: SITE_URL,
-        draftSlugs: projectsCatalog.filter(({ published }) => !published).map(({ slug }) => slug),
         routes,
-        app: { entry: "src/entry-server.tsx", plugins: [react(), publicProjectDataPlugin] },
+        app: { entry: "src/entry-server.tsx", plugins: [react(), projectSummaryPlugin] },
       }),
       ...(process.env.ANALYZE === "true" ? [visualizer({ filename: "dist/stats.html", gzipSize: true, brotliSize: true, open: false, template: "treemap" })] : []),
     ],

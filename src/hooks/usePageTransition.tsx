@@ -3,7 +3,7 @@ import { Link, useNavigate, type LinkProps, type NavigateOptions, type To } from
 import { prefersReducedMotion } from "@/lib/motion";
 
 type TransitionPhase = "idle" | "cover" | "reveal";
-export type PageTransitionContextValue = {
+type PageTransitionContextValue = {
   isTransitioning: boolean;
   navigateWithTransition: (to: To, options?: NavigateOptions) => void;
   runWithTransition: (update: () => void, options?: { waitForMedia?: boolean; instantStyles?: boolean }) => void;

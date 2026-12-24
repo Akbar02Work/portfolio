@@ -3,7 +3,7 @@ import { storage } from "@/lib/storage";
 import { useHydrated } from "@/lib/hydration";
 
 export type ThemeMode = "light" | "dark" | "system";
-export type ResolvedTheme = "light" | "dark";
+type ResolvedTheme = "light" | "dark";
 const THEME_KEY = "theme-mode";
 const ROOT_BG: Record<ResolvedTheme, string> = { light: "#FAFAF8", dark: "#0A0A0A" };
 

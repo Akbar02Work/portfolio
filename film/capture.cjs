@@ -21,9 +21,5 @@ const fs=require('fs'), path=require('path');
  await logo.click({clickCount:3});await p.waitForTimeout(400);await shot('choice');
  await p.keyboard.press('Escape');
  await load('projects/voicenotes/');await shot('case');
- await p.addInitScript(()=>sessionStorage.setItem('signal-preloader-seen','1'));
- await load('signal-lab/');await p.waitForTimeout(1300);
- await p.addStyleTag({content:'canvas,.cursor,.grain{visibility:hidden!important}html,body{background:transparent!important}'});
- await p.screenshot({path:'assets/lab.png',omitBackground:true});
  }finally{await browser.close()}
 })()

@@ -1,12 +1,14 @@
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import EditorialCard from "@/components/project/EditorialCard";
-import { fallbackProjectStyle, projectStylesBySlug } from "@/constants/projectStyles";
-import type { ComingSoonCard, ProjectSummary } from "@/data/projectsSummary";
+import type { ProjectSummary } from "@/data/projectsSummary";
+import { useI18n } from "@/i18n/useI18n";
 
-export const Projects = ({ projects, comingSoon = [] }: { projects: ProjectSummary[]; comingSoon?: ComingSoonCard[] }) => (
+export const Projects = ({ projects }: { projects: ProjectSummary[] }) => {
+  const { t } = useI18n();
+  return (
   <AnimatedSection delay={200}>
-    <section id="projects" className="pt-24 pb-12 bg-background">
+    <section id="projects" data-chapter={t.nav.projects} className="pt-24 pb-12 bg-background">
       <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12">
         <header className="mb-6 md:mb-10">
           <p className="font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400 mb-4">
@@ -18,11 +20,12 @@ export const Projects = ({ projects, comingSoon = [] }: { projects: ProjectSumma
           </p>
         </header>
         <div>
-          {[...projects, ...comingSoon].map((project, index) => (
-            <EditorialCard key={project.id} project={project} index={index} reversed={index % 2 === 1} style={projectStylesBySlug[project.slug] ?? fallbackProjectStyle} />
+          {projects.map((project, index) => (
+            <EditorialCard key={project.slug} project={project} index={index} reversed={index % 2 === 1} />
           ))}
         </div>
       </div>
     </section>
   </AnimatedSection>
-);
+  );
+};

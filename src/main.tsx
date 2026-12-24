@@ -1,4 +1,5 @@
 import { StrictMode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
@@ -19,5 +20,6 @@ if (container.firstElementChild) {
   startHydration();
   hydrateRoot(container, app);
 } else {
-  createRoot(container).render(app);
+  // At once, so the page is there when the transition from Creative looks for its door.
+  flushSync(() => createRoot(container).render(app));
 }

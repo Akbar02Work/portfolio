@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { ThemeMenu } from "./ThemeMenu";
+import { VersionSwitch } from "./VersionSwitch";
 import { GLASS_MENU, NAV_FOCUS, navLinks, type NavLinkId } from "./navigation";
 
 const EASE = "[transition-duration:350ms] [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
@@ -61,19 +62,19 @@ export const DesktopNav = ({ activeSection, handleNavItemClick, closeMobileMenu,
   useIsomorphicLayoutEffect(() => { sync(activeSection); }, [activeSection]);
 
   const linkClass = (active: boolean) =>
-    `relative block py-2 px-3 text-[0.9375rem] font-normal transition-colors ${EASE} ${NAV_FOCUS} focus-visible:outline-offset-2 ${
+    `relative block whitespace-nowrap py-2 px-3 text-[0.9375rem] font-normal transition-colors ${EASE} ${NAV_FOCUS} focus-visible:outline-offset-2 ${
       active ? "text-black dark:text-white" : "text-gray-600 dark:text-slate-400 hover:text-black dark:hover:text-white"
     }`;
 
   return (
-    <>
-      <div ref={navRef} className="pointer-events-none hidden min-[901px]:flex absolute w-max left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
-        <ul className="flex flex-row items-center space-x-4 lg:space-x-8">
+    <div className="hidden min-[901px]:flex items-center gap-6 ml-auto">
+      <div ref={navRef} className="relative w-max">
+        <ul className="flex flex-row items-center gap-1 lg:gap-4 xl:gap-6">
           {navLinks.map((link) => {
             const isActive = activeSection === link.id;
             if (link.id !== "projects") {
               return (
-                <li key={link.id} className="pointer-events-auto">
+                <li key={link.id}>
                   <button type="button" data-nav-section={link.id} onClick={() => handleNavItemClick(link.id)} className={linkClass(isActive)}>
                     <LocalizedText>{(copy) => copy.nav[link.id]}</LocalizedText>
                   </button>
@@ -83,7 +84,7 @@ export const DesktopNav = ({ activeSection, handleNavItemClick, closeMobileMenu,
             return (
               <li
                 key={link.id}
-                className="pointer-events-auto relative group after:content-[''] after:absolute after:left-0 after:right-0 after:top-full after:h-6"
+                className="relative group after:content-[''] after:absolute after:left-0 after:right-0 after:top-full after:h-6"
                 onMouseEnter={projectsMenu.openProjectsMenu} onMouseLeave={projectsMenu.scheduleCloseProjectsMenu}
                 onFocus={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) projectsMenu.openProjectsMenu(); }}
                 onBlur={projectsMenu.handleProjectsBlur}
@@ -120,7 +121,7 @@ export const DesktopNav = ({ activeSection, handleNavItemClick, closeMobileMenu,
               </li>
             );
           })}
-          <li className="pointer-events-auto">
+          <li>
             <button type="button" aria-haspopup="dialog" onPointerEnter={onContactIntent} onFocus={onContactIntent} onClick={(e) => onContactClick(e.currentTarget)} className={linkClass(false)}>
               <LocalizedText>{(copy) => copy.nav.contact}</LocalizedText>
             </button>
@@ -130,9 +131,9 @@ export const DesktopNav = ({ activeSection, handleNavItemClick, closeMobileMenu,
           <span aria-hidden="true" data-nav-indicator="" className={`pointer-events-none absolute left-0 bottom-0.5 h-[2px] rounded-full bg-volt-ink dark:bg-volt transition-[transform,width] ${EASE}`} style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }} />
         )}
       </div>
-      <div className="relative z-20 hidden min-[901px]:flex items-center gap-3 ml-auto">
-        <LanguageSwitch /><ThemeMenu />
+      <div className="flex items-center gap-3">
+        <VersionSwitch /><LanguageSwitch /><ThemeMenu />
       </div>
-    </>
+    </div>
   );
 };

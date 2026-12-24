@@ -1,0 +1,34 @@
+/* The scrollbar of both versions, see rail.js. The rail itself has no width: everything hangs over the page from its edge.
+   rail-on: the page moves; rail-near: the mouse is at the edge; rail-grab: it is held; rail-open: the chapter is told; rail-touch: the last one to scroll was a finger. */
+html[data-rail]{scrollbar-width:none}html[data-rail]::-webkit-scrollbar{display:none}
+.rail{position:fixed;z-index:55;right:env(safe-area-inset-right,0px);top:calc(6px + env(safe-area-inset-top,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));width:0;opacity:0;pointer-events:none;transition:opacity .5s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.rail.rail-on{opacity:1;transition-duration:.12s}
+.rail.rail-none,[data-scroll-locked] .rail{visibility:hidden}
+.rail>*{position:absolute;top:0}
+/* on a phone it starts under the header: the menu button stands at the same edge */
+@media(max-width:900px),(pointer:coarse){.rail{top:calc(66px + env(safe-area-inset-top,0px))}}
+.rail-strip{right:0;top:-6px;bottom:-6px;width:12px}.rail-hit{right:0;width:24px;cursor:grab;touch-action:pan-y}.rail.rail-grab .rail-hit{cursor:grabbing}
+.rail.rail-near :is(.rail-strip,.rail-hit),.rail.rail-grab .rail-hit,.rail.rail-on.rail-touch .rail-hit{pointer-events:auto}.rail.rail-touch .rail-hit{width:28px}
+.rail-tag{right:0;width:0;height:0}
+.rail-name{position:absolute;top:0;right:18px;white-space:pre;opacity:0;visibility:hidden;pointer-events:none}
+.rail.rail-open .rail-name{opacity:1;visibility:visible}
+.rail.rail-touch .rail-name{right:24px}.rail.rail-touch.rail-grab .rail-name{right:64px}/* clear of the thumb */
+
+/* ---------- Business: a hairline and the chapter typed like the logo ---------- */
+i.rail-line{right:3px;width:2px;border-radius:9px;background:hsl(var(--foreground)/.45);transition:width .2s cubic-bezier(.2,0,0,1),background-color .2s}
+.rail:is(.rail-near,.rail-grab) i.rail-line{width:6px;background:hsl(var(--volt-ink))}
+[data-rail=hair] .rail-name{overflow:hidden;box-sizing:border-box;width:calc(var(--n,0)*1ch + 20px);padding:5px 10px;border-radius:8px;background:hsl(var(--foreground));color:hsl(var(--background));font:600 13px/1.4 "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;translate:6px -50%;transition:opacity .15s,translate .2s cubic-bezier(.2,0,0,1),width .16s cubic-bezier(.2,0,0,1),visibility 0s .15s}
+[data-rail=hair] .rail.rail-open .rail-name{translate:0 -50%;transition-delay:.06s,.06s,0s,0s}
+
+/* ---------- Creative: a string in the ink of the scene and a tag that jumps out of it like the theme menu ---------- */
+/* the two inks of the header, --bar in core.css */
+[data-rail=string]{--rail-light:#fef7e8;--rail-dark:#24101a}[data-rail=string][data-theme=dark]{--rail-light:#eadfcd}
+svg.rail-line{right:0;width:60px;height:100%;overflow:visible}.rail-line path{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.85;transition:stroke-width .25s cubic-bezier(.3,1.5,.5,1),opacity .2s}
+.rail:is(.rail-near,.rail-grab) .rail-line path{stroke-width:5;opacity:1}.rail-line stop{transition:stop-color .35s}
+[data-rail=string] .rail-name{overflow:clip;padding:3px 14px 5px;border-radius:14px;font:900 34px/1.1 "Sofia Sans Extra Condensed","Arial Narrow",sans-serif;letter-spacing:0;translate:0 -50%;scale:.3;transform-origin:calc(100% + 12px) 50%;transition:scale .2s cubic-bezier(.5,0,.8,.4),opacity .15s .05s,background-color .25s,color .25s,visibility 0s .2s}
+[data-rail=string] .rail.rail-open .rail-name{scale:1;transition:scale .42s cubic-bezier(.3,1.5,.5,1) .06s,opacity .1s .06s,background-color .25s,color .25s,visibility 0s}
+[data-rail=string] .rail-name b{display:block;font-weight:inherit}[data-rail=string] .rail-name .rail-gone{position:absolute;left:14px;top:3px}
+@media(max-width:900px){[data-rail=string] .rail-name{font-size:28px}}
+
+@media(prefers-reduced-motion:reduce){.rail,.rail *{transition:none!important}}
+@media print{.rail{display:none}}

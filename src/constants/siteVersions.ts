@@ -1,16 +1,15 @@
 import { withBase } from "@/lib/urls";
+import { stripLocale } from "@/i18n/locales";
+import { PROJECT_DETAIL_PREFIX } from "./routes";
 
-const DEV_SIGNAL_LAB_URL = "https://127.0.0.1:2618/";
+/** Projects with a page of their own in Creative (public/creative/<slug>.html). */
+const CREATIVE_PROJECTS = ["voicenotes", "lumingo"];
 
-export const getCreativeUrl = (): string => withBase("creative/");
-
-/** The previous Creative: a separate app with its own dev server and an intro on request. */
-export const getSignalLabUrl = (): string => {
-  const fromEnv = import.meta.env.VITE_SIGNAL_LAB_URL?.trim();
-  const dest = new URL(fromEnv || (import.meta.env.DEV ? DEV_SIGNAL_LAB_URL : withBase("signal-lab/")), window.location.origin);
-  if (!dest.pathname.endsWith("/")) dest.pathname += "/";
-  dest.searchParams.set("intro", "1");
-  return dest.href;
+/** The page of Creative that tells about the same thing as `pathname` in Business: a project, otherwise the first page. */
+export const getCreativeUrl = (pathname = "/"): string => {
+  const path = stripLocale(pathname);
+  const slug = path.startsWith(PROJECT_DETAIL_PREFIX) ? path.slice(PROJECT_DETAIL_PREFIX.length).replace(/\/$/, "") : "";
+  return withBase(`creative/${CREATIVE_PROJECTS.includes(slug) ? slug : ""}`);
 };
 
 export const getOldUrl = (): string => withBase("old/");

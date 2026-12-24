@@ -1,6 +1,8 @@
 /* "Take a look inside the app". Without scripts: six pictures with their words. With them (.live): one pinned stage, js/demo.js */
 .show{position:relative;background:#fff3e6}
 .show h2{font-size:clamp(36px,7.6vw,132px);text-align:center}
+/* dark: the words take the colour the page had, --tone comes from js/demo.js; the app itself is light, its screens only get a warm evening tone, the laptop has the same in js/laptop.js */
+html[data-theme=dark] .show{background:#241005;color:#fff3e6}html[data-theme=dark] .show h3{color:var(--tone)}html[data-theme=dark] .show p{color:color-mix(in srgb,var(--tone,#fff3e6) 42%,#fff)}html[data-theme=dark] .show .fr::after{content:"";position:absolute;inset:0;z-index:3;background:rgb(96.5% 92% 86.5%);mix-blend-mode:multiply;pointer-events:none}
 .show h3{font-size:clamp(30px,3.7vw,66px)}.demo p{margin-top:.8em;font-size:clamp(17px,1.5vw,23px);line-height:1.4;font-weight:500}
 .show:not(.live) .st{position:static;height:auto;padding:90px clamp(20px,4vw,56px)}.show:not(.live) .demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:48px 32px;margin-top:60px}.show:not(.live) h3{font-size:26px}.show:not(.live) img{margin-top:20px;border:4px solid #1f1a14;border-radius:28px}
 
@@ -18,9 +20,10 @@
 .near .lumi i{animation:breathe 3.8s ease-in-out infinite}@keyframes breathe{50%{transform:scale(.992,1.026)}}
 @media(prefers-reduced-motion:reduce){.near .lumi i{animation:none}}
 
-/* a computer gets the laptop (js/laptop.js), everything else the phone */
+/* a computer starts with the laptop (js/laptop.js), everything else has the phone only */
 .lap{position:absolute;left:0;top:0;z-index:6;pointer-events:none}
-.show:not(.pc) .lap{display:none}.pc :is(.rig,.shell){display:none}
+/* first the laptop, then the phone (.late); while they change places (.both) the page shows the two */
+.show:not(.pc) .lap{display:none}.pc:not(.both,.late) :is(.rig,.shell),.late .lap{opacity:0}
 .live .st{--lw:min(46vw,80svh,980px)}.pc .lumi{width:calc(var(--lw)*.2)}
 
 /* the words: beside the laptop, beside the phone when it lies on its side, above it when it stands */

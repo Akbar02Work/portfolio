@@ -1,5 +1,6 @@
 // Shared helpers for the Studio version: scroll scrubbing and the contact dialog.
 import { tr } from "./lang.js";
+import { isDark, onTheme } from "./theme.js";
 
 export const motion = matchMedia("(prefers-reduced-motion: reduce)");
 export let calm = motion.matches;
@@ -55,20 +56,20 @@ export function scrub(el, draw, { enter = false, measure, soft = 38 } = {}) {
   return { redraw, kick };
 }
 
-/* The bar over the page: takes the ink and the colour of the section passing under it. data-bar: light | dark | cover (the home hero). */
-const COVER = [["dark", "#dba63a"], ["light", "#c52c5e"], ["light", "#d2590c"]], under = $$("[data-bar]");
+/* The bar over the page: takes the ink and the colour of the section passing under it. data-bar: light | dark; data-night: this section is dark in the dark theme, so the ink over it is light. */
+const under = $$("[data-bar]");
 const bar = () => {
   const s = under.find((x) => { const r = x.getBoundingClientRect(); return r.top <= 27 && r.bottom > 27; }) ?? under[0]; if (!s) return;
   const root = document.documentElement;
   root.toggleAttribute("data-top", scrollY < 6 || (s.matches(".story,.show.live") && s.getBoundingClientRect().bottom > innerHeight)); // the pinned story keeps the space under the bar empty and recolours itself
   const split = s.dataset.page === "split";
-  const [ink, bg] = s.dataset.bar === "cover" ? COVER[s.dataset.cover] : [s.dataset.bar, s.dataset.page ?? getComputedStyle(s).backgroundColor];
+  const ink = isDark() && "night" in s.dataset ? "light" : s.dataset.bar, bg = s.dataset.page ?? getComputedStyle(s).backgroundColor;
   const page = bg === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.body).backgroundColor : bg;
   if (bar.was === ink + page) return;
-  bar.was = ink + page; root.dataset.bar = ink; root.style.setProperty("--page", split ? "var(--d)" : page);
+  bar.was = ink + page; root.dataset.bar = ink; root.style.setProperty("--page", split ? "var(--far)" : page);
 };
-addEventListener("scroll", bar, { passive: true }); addEventListener("resize", bar);
-for (const s of under) new MutationObserver(bar).observe(s, { attributeFilter: ["data-bar", "data-cover", "data-page"] });
+addEventListener("scroll", bar, { passive: true }); addEventListener("resize", bar); onTheme(bar);
+for (const s of under) new MutationObserver(bar).observe(s, { attributeFilter: ["data-bar", "data-page"] });
 bar();
 // under the footer Safari's toolbar shows the page itself, so the page takes the footer's colour
 for (const f of $$(".ftr")) new IntersectionObserver(([e]) => { document.documentElement.toggleAttribute("data-end", e.isIntersecting); }).observe(f);
@@ -79,8 +80,8 @@ const edges = () => {
   const home = document.documentElement, parts = $$("[data-bar]:not(html),.ftr"), seen = {}, lines = {}, again = {}; let timer = 0, rest = 0;
   const colour = (s, top) => {
     const own = getComputedStyle(s), of = (name) => own.getPropertyValue(name).trim();
-    if (s.matches(".hero")) return top ? COVER[s.dataset.cover][1] : of("--edge") || COVER[s.dataset.cover][1];
-    if (s.matches(".story")) return { cream: "#fef7f0", end: of("--d"), split: of("--d") }[s.dataset.under] ?? of("--c");
+    if (s.matches(".hero")) return top ? s.dataset.page : of("--edge") || s.dataset.page;
+    if (s.matches(".story")) return of({ cream: "--calm", paint: "--near", end: "--far", split: "--far" }[s.dataset.under] ?? "--loud");
     if (s.matches(".town")) return top ? s.dataset.page : of("--sea") || "#a9cbff";
     if (s.matches(".show") && !top) return of("--low") || own.backgroundColor;
     return own.backgroundColor;
@@ -102,8 +103,9 @@ const edges = () => {
   const soon = () => { timer ||= setTimeout(paint, 120); };
   addEventListener("scroll", () => { soon(); clearTimeout(rest); rest = setTimeout(() => { put("top"); put("bottom"); }, 260); }, { passive: true }); addEventListener("resize", soon);
   const watch = new MutationObserver(soon);
-  for (const s of parts) watch.observe(s, { attributeFilter: ["data-cover", "data-under", "data-page", "style", "class"] });
+  for (const s of parts) watch.observe(s, { attributeFilter: ["data-under", "data-page", "style", "class"] });
   watch.observe(home, { attributeFilter: ["style"] });
+  onTheme(() => { seen.top = seen.bottom = ""; soon(); });
   watch.observe(document.body, { subtree: true, attributeFilter: ["open"] });
   paint();
 };
@@ -111,11 +113,11 @@ if (CSS.supports("-webkit-touch-callout", "none")) edges();
 
 const PHONE = ["+998", "90", "694", "67", "69"];
 const CONTACTS = [
-  { icon: "telegram", word: "Telegram", hint: "@Akbar02Work", copy: "@Akbar02Work", open: "https://t.me/Akbar02Work", go: tr("Открыть Telegram") },
-  { icon: "mail", word: tr("Почта"), hint: "Akbar02work@gmail.com", copy: "Akbar02work@gmail.com", open: "mailto:akbar02work@gmail.com", go: tr("Написать письмо") },
-  { icon: "phone", word: tr("Телефон"), hint: tr("Показать номер"), copy: PHONE.join(""), shown: PHONE.join(" "), open: `tel:${PHONE.join("")}`, go: tr("Позвонить") },
-  { icon: "linkedin", word: "LinkedIn", hint: "in/akbar02work", copy: "https://www.linkedin.com/in/akbar02work", open: "https://www.linkedin.com/in/akbar02work", go: tr("Открыть LinkedIn") },
-  { icon: "github", word: "GitHub", hint: "Akbar02Work", copy: "https://github.com/Akbar02Work", open: "https://github.com/Akbar02Work", go: tr("Открыть GitHub") },
+  { icon: "telegram", word: "Telegram", shown: "@Akbar02Work", open: "https://t.me/Akbar02Work" },
+  { icon: "mail", word: tr("Почта"), shown: "Akbar02work@gmail.com", open: "mailto:akbar02work@gmail.com" },
+  { icon: "phone", word: tr("Телефон"), shown: PHONE.join(" "), copy: PHONE.join(""), open: `tel:${PHONE.join("")}` },
+  { icon: "linkedin", word: "LinkedIn", shown: "in/akbar02work", copy: "https://www.linkedin.com/in/akbar02work", open: "https://www.linkedin.com/in/akbar02work" },
+  { icon: "github", word: "GitHub", shown: "Akbar02Work", copy: "https://github.com/Akbar02Work", open: "https://github.com/Akbar02Work" },
 ];
 
 async function toClipboard(text, host) {
@@ -131,21 +133,18 @@ async function toClipboard(text, host) {
 /* The stripes make room for the one under the pointer. Nothing is laid out again on the way: every stripe is as tall as it can get and slides over the one above, its text is drawn large and scaled down. Springs carry them, so a quick sweep of the pointer flows instead of starting over. */
 const OPEN = 2.2, HELD = 1.9;
 function stripes(root, rows) {
-  const S = rows.map((li) => ({ li, box: $(".strip", li), word: $(".wd", li), ok: $(".ok span", li), hint: $(".v", li), tip: $(".tip", li), w: 1, v: 0 }));
+  const S = rows.map((li) => ({ li, box: $(".strip", li), word: $(".wd", li), ok: $(".ok span", li), w: 1, v: 0 }));
   let H = 0, tall = 0, font = 1, cap = 1, share = 0.78, hot = null, raf = 0, last = 0;
-  const goal = ({ li }) => (li === hot ? OPEN : li.matches(".copied,.done") ? HELD : 1);
+  const goal = ({ li }) => (li === hot ? OPEN : li.matches(".copied") ? HELD : 1);
   const paint = () => {
     const sum = S.reduce((a, s) => a + s.w, 0);
     let y = 0;
     for (const s of S) {
       const h = (s.w / sum) * H, up = (h - tall) / 2, k = Math.min(h * share, cap) / font, t = clamp((s.w - 1) / (OPEN - 1)), aside = t * 0.12 * font * k;
-      const off = span(t, 0.1, 0.5), on = span(t, 0.4, 0.85); // the address gives way to "Copy" exactly as far as the stripe has opened
       s.li.style.transform = `translate3d(0,${y}px,0)`;
       s.box.style.transform = `translate3d(0,${up}px,0)`;
       s.word.style.transform = `translate3d(${aside}px,0,0) scale(${k})`;
       s.ok.style.translate = `0 ${up}px`; s.ok.style.scale = k;
-      s.hint.style.opacity = 1 - off; s.hint.style.transform = `translate3d(0,${-off * 40}%,0)`;
-      s.tip.style.opacity = on; s.tip.style.transform = `translate3d(0,${(1 - on) * 40}%,0)`;
       y += h;
     }
   };
@@ -176,48 +175,41 @@ function stripes(root, rows) {
     H = root.clientHeight; if (!H) return;
     tall = Math.ceil((H * OPEN) / (OPEN + rows.length - 1)) + 1;
     root.style.setProperty("--tall", `${tall}px`);
-    share = innerWidth > 760 ? 0.78 : 0.72; cap = innerWidth > 760 ? Infinity : innerWidth * 0.13; font = Math.min(tall * share, cap);
+    share = innerWidth > 760 ? 0.78 : 0.72; cap = innerWidth > 760 ? Infinity : innerWidth * 0.118; font = Math.min(tall * share, cap);
     paint();
   }).observe(root);
   return { kick, rest() { hot = null; for (const s of S) { s.w = 1; s.v = 0; } if (H) paint(); } };
 }
 
-/** Contact rows: the first press copies, later presses open; both actions stay visible after the first one. */
+/** Contact rows: the stripe opens the service, the address or number on its right copies. The page carries plain links for a visitor without scripts. */
 export function board(root) {
   const live = document.createElement("p");
   live.className = "sr"; live.setAttribute("role", "status");
   let session = 0;
   const rows = CONTACTS.map((c) => {
-    const li = document.createElement("li"), out = c.open.startsWith("http") ? ' target="_blank" rel="noreferrer"' : "";
-    li.innerHTML = `<div class="strip"><button class="main"><span class="wd"><i data-i="${c.icon}"></i>${c.word}</span><span class="hd"><span class="v">${c.hint}</span><span class="tip">${tr("Скопировать")}</span></span></button>
-      <div class="acts" inert><button class="again">${tr("Скопировать")}</button><a href="${c.open}"${out}>${c.go}</a></div></div><div class="ok" aria-hidden="true"><span>${tr("Скопировано")}</span></div>`;
-    const main = $(".main", li), acts = $(".acts", li), link = $("a", acts), okBox = $(".ok", li);
+    const li = document.createElement("li"), out = c.open.startsWith("http") ? ' target="_blank" rel="noreferrer"' : "", text = c.copy ?? c.shown;
+    li.innerHTML = `<div class="strip"><a class="main" href="${c.open}"${out} aria-label="${c.word}, ${c.shown}"><span class="wd"><i data-i="${c.icon}"></i>${c.word}</span></a>
+      <div class="hd"><button class="cp" type="button" aria-label="${tr("Скопировать")} ${c.shown}"><span class="v">${c.shown}</span><i></i></button></div></div><div class="ok" aria-hidden="true"><span></span></div>`;
+    const okBox = $(".ok", li);
     let timer = 0;
-    const copy = async (e) => {
-      const r = li.getBoundingClientRect(), x = e.detail ? e.clientX - r.left : r.width / 2, y = e.detail ? e.clientY - r.top : r.height / 2;
-      const id = session;
-      const good = await toClipboard(c.copy, li);
+    $(".cp", li).onclick = async (e) => {
+      if (li.classList.contains("copied")) return;
+      const r = li.getBoundingClientRect(), b = e.currentTarget.getBoundingClientRect(), id = session;
+      const x = (e.detail ? e.clientX : b.left + b.width / 2) - r.left, y = (e.detail ? e.clientY : b.top + b.height / 2) - r.top;
+      const good = await toClipboard(text, li);
       if (id !== session) return;
       okBox.classList.toggle("success", good);
       $("span", okBox).textContent = tr(good ? "Скопировано" : "Не вышло");
-      live.textContent = good ? `${c.word}: ${tr("скопировано")}` : `${c.word}: ${tr("не удалось скопировать")}, ${c.shown ?? c.copy}`;
-      if (c.shown) $(".v", li).textContent = c.shown;
+      live.textContent = good ? `${c.word}: ${tr("скопировано")}` : `${c.word}: ${tr("не удалось скопировать")}, ${text}`;
       li.style.setProperty("--x", `${x}px`); li.style.setProperty("--y", `${y}px`);
       li.classList.add("copied"); move.kick();
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (id !== session) return;
-        li.classList.remove("copied");
-        for (const o of rows) if (o !== li) { o.classList.remove("done"); $(".acts", o).inert = true; }
-        li.classList.add("done"); acts.inert = false; move.kick();
-      }, calm ? 700 : 1050);
+      timer = setTimeout(() => { li.classList.remove("copied"); move.kick(); }, 1050);
     };
-    main.onclick = (e) => { if (li.classList.contains("copied")) return; if (li.classList.contains("done")) link.click(); else copy(e); };
-    $(".again", acts).onclick = copy;
     return li;
   });
   root.classList.add("board");
-  root.append(...rows);
+  root.replaceChildren(...rows);
   root.after(live);
   const move = stripes(root, rows);
   rows.rest = () => { session++; move.rest(); };
@@ -239,8 +231,11 @@ const shut = () => {
 };
 $(".x", dlg).onclick = shut;
 dlg.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
-for (const b of $$("[data-contact]")) b.addEventListener("click", () => {
-  for (const l of lines) { l.classList.remove("done", "copied"); $(".acts", l).inert = true; }
+document.documentElement.classList.add("js");
+for (const b of $$("[data-contact]")) b.addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  for (const l of lines) l.classList.remove("copied");
   lines.rest();
   dlg.showModal();
   document.documentElement.style.overflow = "hidden";

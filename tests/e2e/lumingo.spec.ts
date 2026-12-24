@@ -28,7 +28,7 @@ for (const locale of ["ru-RU", "en-US"]) {
         await expect(page.locator(".intro h1")).toHaveText(englishLesson ? "Закажите кофе на английском" : "Order a coffee in Russian");
         await expect(page.locator(".tray .chip")).toHaveText(englishLesson
           ? ["a coffee", "Hello!", "please", "Can I get"]
-          : ["кофе", "Привет!", "пожалуйста", "Можно"]);
+          : ["кофе", "Здравствуйте!", "пожалуйста", "Можно"]);
         await expect(page.locator(".chip").first()).toHaveAttribute("lang", englishLesson ? "en" : "ru");
         for (const s of [0, 1.6, 2.9, 4, 5.2, 6.7, 8.2, 9.2]) { await at(page, s); await page.waitForTimeout(120); }
         expect(await page.evaluate(async () => {
@@ -57,6 +57,35 @@ test("Lumingo town: a wrong order gets a hint and goes back, a right one brings 
   await expect(page.locator(".chip:enabled")).toHaveCount(0);
 });
 
+test("Lumingo town: what was right at the start stays in the order, only the rest goes back", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page); await at(page, 6.7);
+  await order(page, ["hola", "cafe", "quisiera", "favor"]);
+  await expect(page.locator(".tell")).toHaveText("Good start. “Можно” comes next.");
+  await expect(page.locator(".line .chip")).toHaveText(["Здравствуйте!"]);
+  await order(page, ["quisiera", "cafe", "favor"]);
+  await expect(page.locator(".order")).toHaveClass(/done/);
+});
+
+test("Lumingo town remembers its guest: the coffee, the bridge and the next task", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await expect(page.locator(".intro .next")).toBeHidden();
+  await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
+  await expect(page.locator(".order")).toHaveClass(/done/);
+  await at(page, 8.8); await page.locator("#m").fill("45");
+  await at(page, 0); await page.reload(); await open(page);
+  await expect(page.locator(".intro h1")).toHaveText("Your coffee is on the table");
+  await expect(page.locator(".intro .next")).toHaveAttribute("href", "https://www.lumingo.me/en");
+  await expect(page.locator("#m")).toHaveValue("45");
+  await at(page, 6.7);
+  await expect(page.locator(".line .chip")).toHaveCount(4);
+  await page.locator(".again").click();
+  await expect(page.locator(".order")).not.toHaveClass(/done/);
+  await order(page, ["hola", "quisiera", "cafe", "favor"]);
+  await expect(page.locator(".order")).toHaveClass(/done/);
+});
+
 test("Lumingo town: word cards carry a meaning, and nothing on the page is read aloud", async ({ page }) => {
   await page.addInitScript(() => { speechSynthesis.speak = () => { document.documentElement.dataset.spoke = "1"; }; });
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -72,7 +101,7 @@ test("Lumingo town: word cards carry a meaning, and nothing on the page is read 
 /** Puts the pinned scene `n` of "Take a look inside the app" on the screen, 0 is its title. */
 const scene = async (page: Page, n: number) => {
   await page.locator(".show.live").waitFor({ state: "attached" });
-  await page.evaluate((k) => { const el = document.querySelector<HTMLElement>(".show")!, room = el.offsetHeight - innerHeight; scrollTo({ top: el.offsetTop + (room * k) / 6.4, behavior: "instant" }); }, n);
+  await page.evaluate((k) => { const el = document.querySelector<HTMLElement>(".show")!, room = el.offsetHeight - innerHeight, { scene } = el as unknown as { scene: { to: (n: number) => number } }; scrollTo({ top: el.offsetTop + room * scene.to(k), behavior: "instant" }); }, n);
   await expect(page.locator(".show")).toHaveAttribute("data-scene", String(n));
   if (n) await expect(page.locator(".show .demo li").nth(n - 1)).toHaveCSS("opacity", "1"); // its words have come in
 };
@@ -83,12 +112,13 @@ for (const [width, height] of [[1280, 800], [1024, 768], [844, 390], [768, 1024]
     await page.addInitScript(() => localStorage.setItem("locale", "ru")); // the longer words
     await open(page);
     await scene(page, 0);
-    const computer = width > 900 && height > 500; // a computer shows the web version on a laptop, a phone shows the phone
+    const computer = width > 900 && height > 500; // a computer starts with a laptop and ends with the phone, a phone shows the phone only
     if (computer) await expect(page.locator(".show")).toHaveClass(/pc/); else await expect(page.locator(".show .rig")).toHaveClass(/solid/);
-    await expect(page.locator(".show .rig")).toBeVisible({ visible: !computer }); await expect(page.locator(".show .lap")).toBeVisible({ visible: computer });
     for (let n = 1; n <= 6; n++) {
       await scene(page, n);
-      if (computer) await expect(page.locator(".show .lap")).toHaveAttribute("data-view", String(n)); // the picture is on the display
+      const laptop = computer && n <= 3;
+      await expect(page.locator(".show .rig")).toHaveCSS("opacity", laptop ? "0" : "1");
+      if (laptop) await expect(page.locator(".show .lap")).toHaveAttribute("data-view", String(n)); // the picture is on the display
       else await expect(page.locator(".show .fr > img.on")).toHaveAttribute("src", new RegExp(`lumingo-${n}-m\\.webp$`));
       expect(await page.locator(".show").evaluate((el, [i, pc]) => {
         const box = (q: string, k = 0) => el.querySelectorAll(q)[k].getBoundingClientRect(), words = box(".demo li", i), lumi = box(".lumi"), links = document.querySelector(".nav div")!.getBoundingClientRect();
@@ -97,10 +127,23 @@ for (const [width, height] of [[1280, 800], [1024, 768], [844, 390], [768, 1024]
           inside: words.left >= 0 && words.right <= innerWidth && words.top >= 50 && words.bottom <= innerHeight, others: [...el.querySelectorAll(".demo li")].filter((li, k) => k !== i && +getComputedStyle(li).opacity > 0).length,
           phone: pc || apart(words, box(".rig .ph")), lumi: apart(words, lumi), links: apart(lumi, links), buttons: el.querySelectorAll("button").length,
         };
-      }, [n - 1, computer] as const)).toEqual({ inside: true, others: 0, phone: true, lumi: true, links: true, buttons: 0 });
+      }, [n - 1, laptop] as const)).toEqual({ inside: true, others: 0, phone: true, lumi: true, links: true, buttons: 0 });
     }
   });
 }
+
+test("Lumingo app: on a computer the laptop closes and the phone takes over", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  const show = page.locator(".show");
+  await scene(page, 3); await expect(show).not.toHaveClass(/both|late/);
+  await page.evaluate(() => { const el = document.querySelector<HTMLElement>(".show")!, { scene } = el as unknown as { scene: { to: (n: number) => number } }; scrollTo({ top: el.offsetTop + (el.offsetHeight - innerHeight) * scene.to(3.55), behavior: "instant" }); });
+  await expect(show).toHaveClass(/both/); // they change places in front of the visitor
+  await scene(page, 4); await expect(show).toHaveClass(/late/);
+  await expect(page.locator(".show .rig")).toHaveClass(/solid/);
+  await expect(page.locator(".show .ph")).not.toHaveClass(/turned/);
+  await scene(page, 3); await expect(page.locator(".show .rig")).toHaveCSS("opacity", "0");
+});
 
 test("Lumingo app: Lumi sits on the edge while the device moves under her", async ({ page }) => {
   await open(page);
@@ -108,7 +151,7 @@ test("Lumingo app: Lumi sits on the edge while the device moves under her", asyn
   await page.locator(".lap[data-view='2']").waitFor();
   // from one side of the page to the other: she leans, never leaves the upper edge of the lid, and comes to rest
   const seen = await page.evaluate(() => new Promise<{ lean: number; high: number }>((done) => {
-    const el = document.querySelector<HTMLElement>(".show")!, lumi = el.querySelector<HTMLElement>(".lumi")!, room = el.offsetHeight - innerHeight, tops: number[] = [];
+    const el = document.querySelector<HTMLElement>(".show")!, lumi = el.querySelector<HTMLElement>(".lumi")!, room = el.offsetHeight - innerHeight, { scene } = el as unknown as { scene: { to: (n: number) => number } }, tops: number[] = [];
     let lean = 0, elapsed = 0, last = performance.now(), arrival = 0;
     const skew = () => Math.abs(parseFloat(lumi.style.transform.split("skewX(")[1]));
     const frame = (now: number) => {
@@ -116,7 +159,7 @@ test("Lumingo app: Lumi sits on the edge while the device moves under her", asyn
       elapsed += Math.min(32, Math.max(0, now - last)); last = now;
       const t = Math.min(1, elapsed / 700);
       if (!arrival) {
-        scrollTo({ top: el.offsetTop + (room * (2 + t)) / 6.4, behavior: "instant" });
+        scrollTo({ top: el.offsetTop + room * scene.to(2 + t), behavior: "instant" });
         if (t === 1) arrival = now;
       }
       lean = Math.max(lean, skew()); tops.push(parseFloat(lumi.style.transform.split(",")[1]));
@@ -177,7 +220,7 @@ test("Lumingo app: without motion the scenes change with no turn in between", as
   await open(page);
   await scene(page, 1);
   for (let i = 0; i <= 12; i++) {
-    await page.evaluate((k) => { const el = document.querySelector<HTMLElement>(".show")!; scrollTo({ top: el.offsetTop + ((el.offsetHeight - innerHeight) * (1 + k / 12)) / 6.4, behavior: "instant" }); }, i);
+    await page.evaluate((k) => { const el = document.querySelector<HTMLElement>(".show")!, { scene } = el as unknown as { scene: { to: (n: number) => number } }; scrollTo({ top: el.offsetTop + (el.offsetHeight - innerHeight) * scene.to(1 + k / 12), behavior: "instant" }); }, i);
     await page.waitForTimeout(60);
     await expect(page.locator(".show .ph")).not.toHaveClass(/turned/);
     expect(await page.locator(".show .demo li").evaluateAll((all) => all.filter((li) => +getComputedStyle(li).opacity > 0).length)).toBe(1);
@@ -220,10 +263,10 @@ test("Lumingo house: the lift rides by itself, and stands still without motion",
 
 test("Lumingo town: the minutes of a day decide if the bridge is enough", async ({ page }) => {
   await open(page); await at(page, 8.6);
-  const sum = async (m: string) => { await page.locator("#m").fill(m); return [await page.locator(".sum b").textContent(), await page.locator(".verdict").textContent()]; };
+  const sum = async (m: string) => { await page.locator("#m").fill(m); return [await page.locator(".sum b").textContent(), (await page.locator(".verdict").textContent())!.trim()]; };
   const short = await sum("25"), closer = await sum("30"), enough = await sum("40"), more = await sum("50");
   expect([short[0], closer[0], enough[0], more[0]]).toEqual(["130", "156", "209", "261"]);
-  expect([short[1], closer[1], enough[1], more[1]]).toEqual(["50 h short of B1", "24 h short of B1", "Enough for B1", "Enough for B1"]);
+  expect([short[1], closer[1], enough[1], more[1]]).toEqual(["50 hours short. Study 35 minutes a day and you will make it", "24 hours short. Study 35 minutes a day and you will make it", "Your hours add up to B1", "Your hours add up to B1"]);
 });
 
 test("Lumingo town works without WebGL and without motion", async ({ page }) => {
@@ -243,6 +286,7 @@ test("Lumingo town keeps the lesson and controls apart after rotation", async ({
   await open(page);
   for (const [width, height] of [[320, 568], [568, 320], [844, 390]]) {
     await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700); // the page first returns to the place it had
     for (const [s, card, controls] of [
       [2.9, "article.on", ".tray"],
       [6.7, ".ask.on", ".line"],

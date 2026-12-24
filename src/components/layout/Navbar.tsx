@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { DesktopNav } from "@/components/layout/navbar/DesktopNav";
+import { VersionSwitch } from "@/components/layout/navbar/VersionSwitch";
 import { getDetailActiveSection, LogoMark, navSectionIds, type NavLinkId } from "@/components/layout/navbar/navigation";
 import { ROUTES } from "@/constants/routes";
 import { projectsSummaryByLocale } from "@/data/projectsSummary";
@@ -89,12 +90,13 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
   return (
     <nav className={`${isHome ? "fixed" : "sticky"} site-navbar w-full z-50 top-0 start-0 bg-background min-[901px]:bg-background/80 min-[901px]:backdrop-blur-md border-b border-gray-200 dark:border-gray-800`}>
       <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12">
-        <div className="relative flex flex-wrap items-center justify-between mx-auto py-4">
+        <div className="site-navbar-row relative flex items-center justify-between">
           <Link ref={logoRef} to={homePath} state={{ scrollTo: "home" }} onClick={handleLogoClick} onPointerEnter={() => void loadHiddenVersions()} className="relative z-10 flex items-center space-x-3">
             <LogoMark />
           </Link>
           <DesktopNav activeSection={activeSection} handleNavItemClick={handleNavItemClick} closeMobileMenu={() => setMobileOpen(false)} projectsMenu={projectsMenu} onContactClick={openContact} onContactIntent={() => void loadContactDialog()} />
           <div className="flex items-center gap-2 min-[901px]:hidden">
+            <VersionSwitch />
             <button
               type="button" data-mobile-menu-trigger aria-label={t.nav.openMenu} aria-haspopup="dialog" aria-expanded={mobileOpen}
               onPointerEnter={() => void loadMobileMenu()} onFocus={() => void loadMobileMenu()}

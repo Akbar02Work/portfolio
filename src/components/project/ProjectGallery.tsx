@@ -2,16 +2,16 @@ import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getLocalizedProject, type Project, type ProjectScreen } from "@/data/projects";
-import type { ProjectStyle } from "@/constants/projectStyles";
+import { DeviceTabs } from "@/components/project/DeviceTabs";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
-import type { ProjectPlatformId, ProjectPromo } from "@/data/projectCatalog";
+import type { ProjectPromo, ScreenDevice } from "@/data/projectCatalog";
 import { ProjectPromoMedia } from "@/components/project/ProjectPromoMedia";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n/useI18n";
 import { useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { useTheme } from "@/hooks/useTheme";
 
-type GalleryProps = { project: Project; style: ProjectStyle; activePlatform?: ProjectPlatformId };
+const PANEL_ID = "project-screens";
 
 const splitCaption = (caption: string) => {
   const [title = caption, ...rest] = caption.split(" — ");
@@ -26,18 +26,23 @@ const GalleryHeading = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-const ProjectScreenCarousel = ({ project, style }: GalleryProps) => {
+const ProjectGallery = ({ project }: { project: Project }) => {
   const { t } = useI18n();
   const { theme } = useTheme();
-  const screens = useMemo<Array<ProjectScreen & { promo?: ProjectPromo }>>(() => (
-    project.promo
-      ? [{ id: `${project.slug}-promo`, title: `${t.project.film} — ${t.project.filmDescription}`, image: project.promo.dark.poster, platform: "android", mediaType: "phone", promo: project.promo }, ...project.screens]
-      : project.screens
-  ), [project.promo, project.screens, project.slug, t.project.film, t.project.filmDescription]);
+  const devices = useMemo(() => [...new Set(project.screens.flatMap((s) => s.device ?? []))], [project.screens]);
+  const soon = project.platforms.filter((p) => p.status === "soon").map((p) => p.platform);
+  // Text on a computer screen is too small to read on a phone, so a phone starts with its own screens.
+  const [device, setDevice] = useState<ScreenDevice>(() => (window.matchMedia("(max-width: 767px)").matches ? "phone" : "desktop"));
+  const screens = useMemo<Array<ProjectScreen & { promo?: ProjectPromo }>>(() => {
+    const shown = devices.length > 1 ? project.screens.filter((s) => s.device === device) : project.screens;
+    return project.promo
+      ? [{ id: `${project.slug}-promo`, title: `${t.project.film} — ${t.project.filmDescription}`, image: project.promo.dark.poster, promo: project.promo }, ...shown]
+      : shown;
+  }, [device, devices.length, project.promo, project.screens, project.slug, t.project.film, t.project.filmDescription]);
+  const wide = screens[0]?.device === "desktop";
 
   const total = screens.length;
   const { scrollerRef, activeIndex, activeLoopIndex, loopCopies, middleStart, step, focusLoopIndex } = useLoopCarousel(total);
-  const galleryMediaType = screens[0]?.mediaType ?? project.media.type;
   const [nearby, setNearby] = useState<ReadonlySet<number>>(() => new Set());
 
   useEffect(() => {
@@ -55,13 +60,13 @@ const ProjectScreenCarousel = ({ project, style }: GalleryProps) => {
   const loopedScreens = useMemo(() => (
     total === 0 ? [] : Array.from({ length: total * loopCopies }, (_, index) => {
       const realIndex = index % total, screen = screens[realIndex]!;
-      return { ...screen, loopKey: `${screen.id}-loop-${index}`, loopIndex: index, realIndex };
+      return { ...screen, loopIndex: index, realIndex };
     })
   ), [loopCopies, screens, total]);
 
   if (total === 0) {
     return (
-      <section className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pb-16 md:pb-24">
+      <section data-chapter={t.project.screens} className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pb-16 md:pb-24">
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16">
           <div className="mb-6"><GalleryHeading><LocalizedText>{(c) => c.project.screens}</LocalizedText></GalleryHeading></div>
           <p className="font-mono text-caption text-neutral-500 dark:text-neutral-400"><LocalizedText>{(c) => c.project.screensSoon}</LocalizedText></p>
@@ -75,11 +80,12 @@ const ProjectScreenCarousel = ({ project, style }: GalleryProps) => {
   const stepBtn = "inline-flex h-10 w-10 items-center justify-center border border-neutral-200 text-gray-900 transition-colors hover:border-volt-ink dark:border-neutral-800 dark:text-white dark:hover:border-volt";
 
   return (
-    <section className="pb-16 md:pb-24">
+    <section data-chapter={project.promo ? t.project.filmAndScreens : t.project.screens} className="pb-16 md:pb-24">
       <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16">
-          <div className="flex items-end justify-between gap-6 mb-8 md:mb-10">
+          <div className="flex flex-wrap items-end justify-between gap-6 mb-8 md:mb-10">
             <GalleryHeading><LocalizedText>{(c) => (project.promo ? c.project.filmAndScreens : c.project.screens)}</LocalizedText></GalleryHeading>
+            {devices.length > 1 && <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />}
             <div className="flex items-center gap-4 shrink-0">
               <p className="font-mono text-caption tabular-nums text-neutral-500 dark:text-neutral-400 hidden sm:block">
                 <span className="text-gray-900 dark:text-white">{String(activeIndex + 1).padStart(2, "0")}</span>
@@ -97,7 +103,7 @@ const ProjectScreenCarousel = ({ project, style }: GalleryProps) => {
         </div>
       </div>
 
-      <div className="relative">
+      <div id={PANEL_ID} className="relative">
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-20 bg-gradient-to-r from-background to-transparent" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-gradient-to-l from-background to-transparent" />
         <div
@@ -108,7 +114,7 @@ const ProjectScreenCarousel = ({ project, style }: GalleryProps) => {
             else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
           }}
           className="flex cursor-grab gap-7 md:gap-10 overflow-x-auto overscroll-x-contain py-4 outline-none data-[dragging=true]:cursor-grabbing [&[data-dragging=true]_*]:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{ paddingInline: galleryMediaType === "browser" ? "max(1.5rem, calc(50% - 24rem))" : "max(1.5rem, calc(50% - 8rem))" }}
+          style={{ paddingInline: `max(1.5rem, calc(50% - ${wide ? "25.6rem" : "8rem"}))` }}
         >
           {loopedScreens.map((screen) => {
             const isActive = screen.loopIndex === activeLoopIndex;
@@ -117,14 +123,15 @@ const ProjectScreenCarousel = ({ project, style }: GalleryProps) => {
             const deferImage = typeof IntersectionObserver !== "undefined" && !isActive && !nearby.has(screen.realIndex);
             return (
               <figure
-                key={screen.loopKey} data-loop-index={screen.loopIndex} data-real-index={screen.realIndex}
+                key={screen.loopIndex} data-loop-index={screen.loopIndex} data-real-index={screen.realIndex}
                 role={isPlayer ? "group" : "button"} tabIndex={isActive && !isBuffer && !isPlayer ? 0 : -1}
                 aria-hidden={isBuffer} aria-label={t.project.showScreen(screen.realIndex + 1)} aria-pressed={isPlayer ? undefined : isActive}
                 onClick={() => { if (!isPlayer) focusLoopIndex(screen.loopIndex); }}
                 onKeyDown={(e) => { if (!isPlayer && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusLoopIndex(screen.loopIndex); } }}
                 className={cn(
                   "relative flex shrink-0 cursor-pointer select-none flex-col gap-4 transition-[opacity,transform] duration-300 ease-out",
-                  screen.mediaType === "browser" ? "w-[82vw] max-w-3xl" : "w-52 sm:w-56 md:w-64",
+                  // As tall as the phone from md up, so the page below stays put when the device changes.
+                  wide ? "w-[82vw] max-w-[51.2rem]" : "w-52 sm:w-56 md:w-64",
                   isActive ? "z-[1] opacity-100" : "opacity-75 scale-[0.94] hover:opacity-100 motion-reduce:scale-100",
                 )}
               >
@@ -132,7 +139,7 @@ const ProjectScreenCarousel = ({ project, style }: GalleryProps) => {
                   {screen.promo ? (
                     <ProjectPromoMedia promo={screen.promo} playable={isPlayer} className="w-full" />
                   ) : (
-                    <ProjectMediaFrame image={theme === "dark" ? screen.darkImage ?? screen.image : screen.image} alt={screen.title || project.media.alt} style={style} phoneClassName="w-full" mediaType={screen.mediaType} browserChrome={false} deferImage={deferImage} priority={isActive} />
+                    <ProjectMediaFrame image={theme === "dark" ? screen.darkImage ?? screen.image : screen.image} alt={screen.title || project.media.alt} device={screen.device} phoneClassName="w-full" deferImage={deferImage} priority={isActive} />
                   )}
                 </div>
                 <figcaption className="sr-only">{screen.title}</figcaption>
@@ -155,13 +162,6 @@ const ProjectScreenCarousel = ({ project, style }: GalleryProps) => {
       )}
     </section>
   );
-};
-
-const ProjectGallery = ({ project, style, activePlatform }: GalleryProps) => {
-  const first = project.platforms[0];
-  const active = first ? (project.platforms.find((p) => p.id === activePlatform) ?? first) : null;
-  const scoped = useMemo(() => (active ? { ...project, screens: project.screens.filter((s) => s.platform === active.id) } : project), [active, project]);
-  return <ProjectScreenCarousel key={`${project.slug}-${active?.id ?? "all"}`} project={scoped} style={style} />;
 };
 
 export default ProjectGallery;

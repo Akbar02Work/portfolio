@@ -2,12 +2,13 @@ import { STORY, mine, play, screens } from "./app.js";
 import { loudAt, trace } from "./trace.js";
 import { $, $$, calm, clamp, ease, lerp, motion, out, scrub, span } from "./core.js";
 import { lang, tr } from "./lang.js";
+import { onTheme } from "./theme.js";
 import { current, onTint, swatches } from "./tint.js";
 import { phone } from "./body.js";
 
 /* The whole story happens around one phone. Distances are in screens of scrolling. */
-const TALK = 2.6, FIRST = 2.85, FIND = 3.7, CHAT = 4.75, PLACE = 5.95, PAINT = 7.2, FIN = 8.3, LENGTH = FIN + 1.25, TURN = 0.44;
-const story = $(".story"), st = $(".story .st"), rig = $(".rig"), ph = $(".ph"), shell = phone(rig), glass = $(".fr"), wide = () => innerWidth > 1000;
+const TALK = 2.15, FIRST = 2.85, FIND = 3.7, CHAT = 4.75, PLACE = 5.95, PAINT = 7.2, FIN = 8.3, LENGTH = FIN + 1.25, TURN = 0.44;
+const story = $(".story"), st = $(".story .st"), rig = $(".rig"), ph = $(".ph"), shell = phone(rig), glass = $(".fr"), stacked = matchMedia("(max-width:539px),(max-width:1000px) and (max-aspect-ratio:1199/1000),(max-aspect-ratio:999/1000)"), low = matchMedia("(min-width:540px) and (max-height:520px) and (min-aspect-ratio:6/5)"), wide = () => !stacked.matches;
 story.style.height = `${(LENGTH + 1) * 100}svh`;
 
 /* ---------- Speech: words appear with the voice, then settle into the note ---------- */
@@ -113,16 +114,16 @@ const seen0 = () => new Promise((r) => { // the page is in front and the greetin
 });
 if (calm) { speak(END + 2); ui("end"); } else document.fonts.ready.then(seen0).then(async () => { if (calm || early || !mute) return; if (!await start(0) && !early && mute) silent(); });
 
-/* ---------- One phone: it turns its back to you and comes round with the next screen ---------- */
+/* ---------- One phone: it leans a little on the way and the next screen pushes the last one aside. Only for the new paint it turns round once ---------- */
 let home = [0, 0, 0, 0], drop = [0, 0, 0, 0, 0, 0];
 const POSE = () => { // x, y, scale, rotateY, rotateX, rotateZ, screen
-  const w = innerWidth, k = wide(), a = k ? w * 0.235 : 0, css = getComputedStyle(place), top = parseFloat(css.getPropertyValue("--phone-top")), tall = parseFloat(css.getPropertyValue("--phone-height")) || rig.offsetHeight * 0.86;
+  const w = innerWidth, k = wide(), side = parseFloat(getComputedStyle($(".nav")).paddingLeft), a = k ? Math.min(w * 0.235, w / 2 - side - rig.offsetWidth * 0.55) : 0, whole = k && !low.matches, css = getComputedStyle(place), top = parseFloat(css.getPropertyValue("--phone-top")), tall = parseFloat(css.getPropertyValue("--phone-height")) || rig.offsetHeight * 0.86;
   return [
     { x: 0, y: drop[0], s: 1, ry: 0, rx: 0, rz: 0, img: 0 },
     { x: a, y: drop[1], s: 1, ry: -16, rx: 3, rz: 2, img: 1 },
     { x: -a, y: drop[2], s: 1, ry: 16, rx: 3, rz: -2, img: 2 },
     { x: a, y: drop[3], s: 1, ry: -16, rx: 3, rz: 2, img: 3 },
-    { x: 0, y: k ? innerHeight * 0.05 : top + tall / 2 + drop[4] - rig.offsetTop, s: k ? 0.78 : tall / rig.offsetHeight, ry: 0, rx: 0, rz: 0, img: 4 },
+    { x: 0, y: whole ? innerHeight * 0.05 : top + tall / 2 + drop[4] - rig.offsetTop, s: whole ? 0.78 : tall / rig.offsetHeight, ry: 0, rx: 0, rz: 0, img: 4 },
     { x: a * 1.12, y: drop[5], s: 1, ry: -14, rx: 3, rz: 3, img: 0 },
     { x: home[0], y: home[1], s: 0.02, ry: 0, rx: 0, rz: 0, img: 0 }, // folds into the icon
   ];
@@ -139,7 +140,7 @@ const words = (el, i = 0, each = 1) => {
   return i;
 };
 const CUES = [ends, ...steps.map((l) => [l]), [place], [tintBox]];
-for (const group of CUES.slice(0, 4).concat([[tintBox]])) { let i = 0; for (const el of group) { for (const h of $$("h2", el)) i = words(h, i); for (const p of $$("p", el)) i = words(p, i, 0.4); $$(".bl", el).forEach((b) => { b.style.setProperty("--o", i += 1.5); }); } }
+for (const group of CUES.slice(0, 4).concat([[tintBox]])) { let i = 0; for (const el of group) { for (const h of $$("h2", el)) i = words(h, i); for (const p of $$("p", el)) i = words(p, i, 0.4); $$(".bl", el).forEach((b) => { b.style.setProperty("--o", el.matches(".e2") ? i += 0.6 : i += 1.5); }); } }
 $(".sws").style.setProperty("--o", 6);
 $$(".pl").forEach((p, n) => { words($(".t", p), n * 3); $$(".bl", p).forEach((b, i) => b.style.setProperty("--o", 4 + i * 2 + n)); }); $(".or .wo").style.setProperty("--o", 3);
 const cue = (n) => {
@@ -156,11 +157,22 @@ const center = () => {
   scenes.forEach((g, i) => g.forEach((el) => { if (drop[i]) el.style.setProperty("--dy", `${drop[i]}px`); }));
 };
 const START = [0, FIRST, FIND, CHAT, PLACE, PAINT, FIN, LENGTH];
-const show = (n) => { screens.forEach((m, i) => m.classList.toggle("on", i === n)); };
+story.chapters = ["Запись", "Заметка", "Поиск", "Чат", "Обработка", "Цвет", "AI Voice Notes"].map((name, i) => [START[i] / LENGTH, tr(name)]); // the scrollbar tells them (public/door/rail.js)
+/** From screen `a` to screen `b`, q = 0..1: the next one slides in from the right over the last one, as in the app. */
+const slide = (a, b, q) => {
+  const still = q <= 0 || a === b ? a : q >= 1 ? b : -1;
+  if (still >= 0 && still === slide.still) return;
+  slide.still = still;
+  screens.forEach((m, i) => {
+    const next = still < 0 && i === b, last = still < 0 && i === a;
+    m.classList.toggle("on", next || last || i === still);
+    m.style.translate = next ? `${(1 - q) * 100}% 0` : last ? `${q * -30}% 0` : ""; m.style.zIndex = next ? 1 : "";
+  });
+};
 
 // Scroll, pointer tilt, the colour fade and the spring share one frame and one WebGL draw.
 let goalTurn = 0, speed = 0, tip = 0, goalTip = 0, tipSpeed = 0, held = false, tone = current(), previous = 0, to = [0, 0];
-const reflection = $(".gz", ph), SWING = 170, TIP = 42, TIPPING = 80;
+const SWING = 170, TIP = 42, TIPPING = 80;
 /** The phone comes back to face the visitor by the shortest way. */
 const face = () => { goalTurn = Math.round(goalTurn / 360) * 360; goalTip = 0; };
 const advanceSpin = (now) => {
@@ -196,21 +208,19 @@ const positionPhone = ({ k, u, said }, now) => {
   const dt = advanceSpin(now), P = ease(span(said, 0.14, 0.44));
   const e = ease(u), a = poses[Math.max(0, k - 1)], b = poses[k];
   const dir = b.x >= a.x ? 1 : -1;
-  const turn = calm || !k ? 0 : dir * 360 * e + spin, mix = (q) => lerp(a[q], b[q], e);
+  const round = k === 5, turn = calm || !k ? 0 : (round ? dir * 360 * e : 0) + spin, mix = (q) => lerp(a[q], b[q], e);
   const arc = Math.sin(e * Math.PI);
   if (!k || k === 6) to = [0, 0];
   const tilting = Math.abs(to[0] - lean[0]) + Math.abs(to[1] - lean[1]) > 0.05;
   lean = tilting ? lean.map((v, i) => v + (to[i] - v) * (1 - Math.exp(-dt / 0.14))) : to;
-  const yaw = mix("ry") + turn + lean[0], sink = (1 - P) * 1.15 * innerHeight, g = Math.sin((yaw * Math.PI) / 180);
-  reflection.style.transform = `translateX(${g * 46}%)`;
-  reflection.style.opacity = Math.min(1, Math.abs(g) * 1.6) * 0.9;
+  const yaw = mix("ry") + turn + lean[0], sink = (1 - P) * 1.15 * innerHeight;
   const fading = shell.pose({ x: mix("x"), y: sink + lerp(a.y ?? 0, b.y ?? 0, e), s: mix("s") * (1 - arc * 0.1 - Math.abs(whirl) * 0.09), rz: mix("rz") + (1 - P) * -9 + arc * dir * 5 + whirl * 5, rx: mix("rx") + lean[1] + tip, ry: yaw }, now);
   if (said !== talk.progress) {
     talk.progress = said;
     talk(said, mix("rz") + (1 - P) * -9, sink + poses[0].y);
   }
   const seen = e < 0.5 ? a.img : b.img;
-  if (seen !== show.current) { show.current = seen; show(seen); }
+  slide(a.img, b.img, round || calm ? +(e >= 0.5) : ease(span(u, 0.12, 0.8)));
   pick.classList.toggle("off", seen !== 4); rig.classList.toggle("gone", k === 6 && u >= 1);
   return fading || tilting || spin !== goalTurn || speed !== 0 || tip !== goalTip || tipSpeed !== 0;
 };
@@ -225,17 +235,18 @@ const paintScene = ({ s, k }) => {
   const shut = ease(span(s, FIN + 0.1, FIN + 0.5)); // the coloured page closes into the disc of the app icon
   const far = Math.hypot(cx + Math.abs(home[0]), Math.max(home[3], innerHeight - home[3]));
   paint.style.clipPath = shut ? `circle(${lerp(far, home[2], shut)}px at ${cx + home[0]}px ${home[3]}px)` : r3 < 1 ? `circle(${r3 * reach}px at 50% 52%)` : "none";
+  paint.style.setProperty("--shut", shut);
   paint.style.visibility = r3 && (r3 < 1 || shut) ? "visible" : "hidden"; fin.style.visibility = shut ? "visible" : "hidden";
-  const under = shut === 1 ? "end" : r3 === 1 ? "" : r2 === 1 ? "split" : r1 === 1 ? "cream" : ""; // what has covered the scene is also the section's own colour, behind Safari's bars
+  const under = shut === 1 ? "end" : r3 === 1 ? "paint" : r2 === 1 ? "split" : r1 === 1 ? "cream" : ""; // what has covered the scene is also the section's own colour, behind Safari's bars
   if (story.dataset.under !== under) story.dataset.under = under;
   snap(s > FIN + 0.52, s === LENGTH);
 };
 
 const captions = ({ s, k, u, said }) => {
-  cue(!k ? (said < 0.86 ? -1 : s > FIRST - 0.08 ? 0.5 : 0) : k === 6 ? 6 : u < 0.1 ? (k === 1 ? 0.5 : k - 1) : u > 0.55 ? k : k - 0.5);
+  cue(!k ? (said < 0.7 ? -1 : s > FIRST - 0.08 ? 0.5 : 0) : k === 6 ? 6 : u < 0.1 ? (k === 1 ? 0.5 : k - 1) : u > 0.55 ? k : k - 0.5);
   const at = u > 0.5 || !k ? k : k - 1;
   if (at !== stage) {
-    stage = at; story.dataset.bar = at > 0 && at < 4 ? "dark" : "light"; story.dataset.page = at > 0 && at < 4 ? "#fef7f0" : at === 4 ? "split" : at === 6 ? "var(--d)" : "var(--c)";
+    stage = at; story.dataset.bar = at > 0 && at < 4 ? "dark" : "light"; story.dataset.page = ["var(--loud)", "var(--calm)", "var(--calm)", "var(--calm)", "split", "var(--near)", "var(--far)"][at];
     if (at === 4) fly.start(); else fly.stop();
   }
 };
@@ -252,6 +263,7 @@ const draw = (p, now) => {
 };
 
 const measure = () => {
+  slide.still = -1; for (const m of screens) m.style.translate = ""; // the words are measured in a list that stands still
   center();
   const at = disc.getBoundingClientRect(), o0 = st.getBoundingClientRect(), g0 = rig.getBoundingClientRect(), y0 = at.top + at.height / 2 - o0.top;
   home = [at.left + at.width / 2 - innerWidth / 2, y0 - (g0.top + g0.height / 2 - o0.top), at.width / 2, y0];
@@ -278,10 +290,10 @@ const measure = () => {
 const fly = (() => {
   const c = $(".place canvas"), g = c.getContext("2d"), btn = $$(".pl"), N = wide() ? 144 : 84, TAU = Math.PI * 2;
   const B = Array.from({ length: N }, (_, i) => ({ i, goal: 0, next: 0, due: 0, far: 1, sg: 1, r: 0, x: 0, y: 0, ox: 0, oy: 0, vx: 0, vy: 0, a: 0, h: 0, w: 1 }));
-  let raf = 0, goal = 0, w = 0, h = 0, rings = null, last = 0, heat = 0, born = 0, alive = false;
+  let raf = 0, goal = 0, w = 0, h = 0, ink = "", rings = null, last = 0, heat = 0, born = 0, alive = false;
   const size = () => {
-    const d = Math.min(2, devicePixelRatio || 1);
-    const r = place.getBoundingClientRect(), q = rig.getBoundingClientRect(), s = poses[4].s, k = wide();
+    const d = Math.min(2, devicePixelRatio || 1); ink = getComputedStyle(place).color;
+    const r = place.getBoundingClientRect(), q = rig.getBoundingClientRect(), s = poses[4].s, k = wide() && !low.matches;
     w = r.width; h = r.height; c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0);
     // Taken from the layout: at this moment the icon is still sliding into place, and the ring would stay below it.
     const ring = (el, pad) => { const o = el.parentElement; let x = o.offsetWidth / 2, y = o.offsetHeight / 2; for (let n = o; n && n !== place; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y, r: Math.max(o.offsetWidth, o.offsetHeight) / 2 + pad }; };
@@ -332,7 +344,7 @@ const fly = (() => {
     }
   };
   const paint = () => {
-    g.clearRect(0, 0, w, h); g.strokeStyle = "#fef7e8"; g.lineCap = "round"; g.lineWidth = rings.line; g.beginPath();
+    g.clearRect(0, 0, w, h); g.strokeStyle = ink; g.lineCap = "round"; g.lineWidth = rings.line; g.beginPath();
     const bar = (b, k = 1) => { const x = Math.cos(b.a), y = Math.sin(b.a), l = Math.max(0.5, b.h * k); g.moveTo(b.x, b.y); g.lineTo(b.x + x * l, b.y + y * l); }, some = B.filter((b) => b.h >= 0.05 || calm);
     for (const b of some) if (b.w > 0.97) bar(b);
     g.stroke();
@@ -400,7 +412,7 @@ addEventListener("touchend", (e) => { const t = e.changedTouches[0]; if (!e.touc
 swatches($(".sws"));
 /* Every new colour gives the phone one more turn. A spring carries it, so quick presses add up instead of starting over. */
 const { redraw, kick } = scrub(story, draw, { measure });
-document.fonts.ready.then(redraw);
+document.fonts.ready.then(redraw); onTheme(fly.size);
 onTint((i) => {
   if (!calm && stage === 5) { held = false; face(); goalTurn += i < tone ? -360 : 360; }
   tone = i;

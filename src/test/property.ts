@@ -3,12 +3,12 @@
  * Uses Mulberry32 PRNG for 100% reproducible failure seeds and deterministic shrinking.
  */
 
-export interface Rng {
+interface Rng {
   next(): number; // [0, 1)
   int(min: number, max: number): number; // inclusive
 }
 
-export function createRng(seed: number): Rng {
+function createRng(seed: number): Rng {
   let state = seed >>> 0;
   const next = () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -25,7 +25,7 @@ export function createRng(seed: number): Rng {
   };
 }
 
-export interface Arbitrary<T> {
+interface Arbitrary<T> {
   generate(rng: Rng, size: number): T;
   shrink(value: T): T[];
 }
@@ -179,7 +179,7 @@ export const arb = {
   },
 };
 
-export interface PropertyOptions {
+interface PropertyOptions {
   runs?: number;
   seed?: number;
   maxShrinks?: number;
@@ -251,7 +251,7 @@ export async function assertAsyncProperty<T>(
   }
 }
 
-export interface ModelCommand<Model, Sut> {
+interface ModelCommand<Model, Sut> {
   name: string;
   check?(model: Model): boolean;
   run(model: Model, sut: Sut): void;

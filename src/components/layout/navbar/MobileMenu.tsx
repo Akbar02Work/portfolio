@@ -50,7 +50,7 @@ export const MobileMenu = ({ activeSection, handleLogoClick, handleNavItemClick,
             <Dialog.Description><LocalizedText>{(c) => c.nav.menuDescription}</LocalizedText></Dialog.Description>
           </div>
 
-          <div className="mobile-menu-header flex shrink-0 items-center justify-between px-6 sm:px-8 py-4">
+          <div className="mobile-menu-header flex shrink-0 items-center justify-between px-6 sm:px-8">
             <Link to={localize(ROUTES.HOME)} state={{ scrollTo: "home" }} onClick={(e) => { handleLogoClick(e); if (!e.defaultPrevented) setMobileMenuOpen(false); }} className="flex items-center">
               <LogoMark />
             </Link>

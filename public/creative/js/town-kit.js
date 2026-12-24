@@ -9,7 +9,8 @@ export const C = {
 };
 /** The same paint, darker (k < 1) or closer to white (k > 1). */
 export const tone = (h, k) => "#" + [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16); return Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1)).toString(16).padStart(2, "0"); }).join("");
-export const PLAIN = 0, GLASS = 1, LAMP = 2, SEA = 3, LINE = 4, ROOM = 5; // what a surface is made of; the shader reads it from the fourth colour byte
+const PLAIN = 0;
+export const GLASS = 1, LAMP = 2, SEA = 3, LINE = 4, ROOM = 5; // what a surface is made of; the shader reads it from the fourth colour byte
 export const GROW = 2.5; // the longest outline step that fits a byte
 const TAU = Math.PI * 2, COLOURS = new Map();
 const rgb = (h) => { let c = COLOURS.get(h); if (!c) { const v = parseInt(h.slice(1), 16); COLOURS.set(h, c = [v >> 16, (v >> 8) & 255, v & 255]); } return c; };
@@ -52,7 +53,7 @@ const cut = (p) => {
 };
 
 /* ---------- The kit ---------- */
-export const KINDS = ["solid", "quiet", "edge", "line"];
+const KINDS = ["solid", "quiet", "edge", "line"];
 export const kit = () => {
   let cap = 1 << 16, n = 0, P = new Float32Array(cap * 3), A = new Int8Array(cap * 8), C = new Uint8Array(cap * 4);
   // m: where things stand now, three rows of a turn and then the shift
@@ -92,7 +93,7 @@ export const kit = () => {
   const lay = { x: (u, v, w, a, b, c, d, e, f, col, k) => put(w, v, u, c, b, a, f, e, d, col, k), y: (u, v, w, a, b, c, d, e, f, col, k) => put(u, w, v, a, c, b, d, f, e, col, k), z: put };
 
   const t = {
-    put, tri, four, band,
+    put, four, band,
     /** An outline pulled along an axis from `a` to `b`. `smooth`: neighbouring sides that barely turn are shaded as one curve. `back`: is the far end closed. */
     pull(axis, shape, a, b, c, { k = PLAIN, smooth = false, back = true, front = true } = {}) {
       const p = ccw(shape), l = p.length, { N, G } = sides(p), at = lay[axis], T = cut(p);
@@ -216,7 +217,7 @@ export const kit = () => {
       const i = new Uint32Array(total); let o = 0; chunks.sort((a, b) => b.lo[2] + b.hi[2] - a.lo[2] - a.hi[2]); // near things first: what they hide is not painted at all
       const parts = chunks.map((q) => ({ name: q.name, lo: q.lo, hi: q.hi, solid: [], quiet: [], edge: [], line: [] }));
       for (const k of KINDS) for (const l of [0, 1, 2]) chunks.forEach((q, j) => { parts[j][k].push([o, q[k][l].length]); i.set(q[k][l], o); o += q[k][l].length; });
-      return { v, i: i.buffer, parts, corners: n };
+      return { v, i: i.buffer, parts };
     },
   };
   return t;

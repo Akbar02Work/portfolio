@@ -4,6 +4,15 @@
   let saved = null;
   try { saved = localStorage.getItem("locale"); } catch { /* storage is closed: the tab remembers instead */ }
   saved ??= /^locale=(ru|en)/.exec(window.name)?.[1];
+  // A link may name its language: ?lang=en. /creative/en is where such a link to the first page lands for the sake of its preview.
+  if (/\/creative\/en$/.test(location.pathname)) history.replaceState(null, "", `./?lang=en${location.hash}`);
+  const asked = /[?&]lang=(ru|en)\b/.exec(location.search)?.[1];
+  if (asked && asked !== saved) { saved = asked; try { localStorage.setItem("locale", asked); } catch { window.name = `locale=${asked}`; } }
+  let theme = "";
+  try { theme = localStorage.getItem("theme-mode") ?? ""; } catch { /* as in the system */ }
+  if (/^"?dark"?$/.test(theme) || (!/^"?light"?$/.test(theme) && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
+  // The colour picked on the page of AI Voice Notes (tint.js).
+  if (/\/voicenotes(\.html)?$/.test(location.pathname)) try { const [i, c, d] = JSON.parse(sessionStorage.getItem("studio-tint")) ?? []; if (i) { root.dataset.paint = i; root.style.setProperty("--c", c); root.style.setProperty("--d", d); } } catch { /* crimson */ }
   const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").slice(0, 2).toLowerCase());
   if ((saved ?? (near ? "ru" : "en")) === "en") { root.lang = "en"; root.classList.add("wait"); setTimeout(() => root.classList.remove("wait"), 3000); }
   try { const hello = sessionStorage.getItem("studio-hello"); if (hello) { sessionStorage.removeItem("studio-hello"); root.dataset.hello = hello; } } catch { if (window.name.endsWith(";hello")) { window.name = window.name.slice(0, -6); root.dataset.hello = saved; } }
@@ -28,7 +37,7 @@ const projectTransition = (transition, element) => {
   });
 };
 addEventListener("pageswap", (e) => {
-  if (!e.viewTransition || e.activation?.navigationType !== "push" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!e.viewTransition || e.activation?.navigationType !== "push" || document.querySelector("dialog[open]") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const link = [...document.links].find((a) => {
     if (a.href !== e.activation.entry.url || a.closest("[inert]")) return false;
     const rect = a.getBoundingClientRect();

@@ -1,0 +1,126 @@
+// The door between the versions. It stands where both pages have the same thing: on the first page the arch behind the portrait,
+// on a project its round icon, and when neither is on the screen, the switch in the header.
+// In: the next page spreads from the door. Out: Creative dissolves into the colour of its scene, and that plain colour draws together into the door.
+// Loaded by both versions before the first paint; the drawing itself is in door.css.
+{
+  const root = document.documentElement, KEY = "door", $ = (s) => document.querySelector(s);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const isCreative = (url) => /\/creative(\/|$)/.test(new URL(url, location.href).pathname);
+  const here = isCreative(location.href), project = /\/projects\/([^/]+)/.exec(location.pathname)?.[1];
+
+  // Measured from the corner of the window, so the page and the header are cut along the same line.
+  const outline = (x1, y1, x2, y2, round) => `xywh(${x1}px ${y1}px ${x2 - x1}px ${y2 - y1}px round ${round})`;
+  // Two outlines with one centre: the door itself and the same shape grown over the whole screen. The wave never leaves the door.
+  const outlines = () => {
+    const a = $("[data-door-arch]")?.getBoundingClientRect();
+    if (a?.width && a.top > 0 && innerHeight - a.top > a.height * 0.35) {
+      const r = a.width / 2, x = a.left + r, y = a.top + r;
+      const k = 1.03 * Math.max(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, 0)) / r, (innerHeight - y) / (a.bottom - y), 1);
+      const arch = (n) => outline(x - r * n, y - r * n, x + r * n, y + (a.bottom - y) * n, `${r * n}px ${r * n}px 0px 0px`);
+      return { door: "arch", shut: arch(1), open: arch(k), foot: `${a.bottom}px`, soft: `${a.height * 0.45}px` };
+    }
+    const icon = $("[data-door-icon]")?.getBoundingClientRect(), seen = icon?.width && icon.top > 0 && icon.bottom < innerHeight;
+    const s = seen ? icon : [...document.querySelectorAll("[data-version-switch] a, .vs a")].find((el) => el.offsetParent)?.getBoundingClientRect();
+    if (!s) return {};
+    const x = (s.left + s.right) / 2, y = (s.top + s.bottom) / 2, h = s.height / 2, far = 1.03 * Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    return { door: seen ? "icon" : "switch", shut: outline(s.left, s.top, s.right, s.bottom, `${h}px`), open: outline(x - far, y - far, x + far, y + far, `${far}px`) };
+  };
+  const portraitInView = () => {
+    const r = $(here ? ".stage" : "[data-door-man]")?.getBoundingClientRect();
+    return Boolean(r) && r.top < innerHeight * 0.95 && r.top + r.height * 0.3 > 0;
+  };
+  // An open dialog lies over the header and the portrait: then the page moves as one sheet.
+  const cover = () => $("dialog[open],[role=dialog]");
+  const colour = () => { const over = cover(); return over ? getComputedStyle(over).backgroundColor : getComputedStyle($(".nav") ?? root, "::before").backgroundColor; };
+
+  const last = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) ?? {}; } catch { return {}; } }; // else the defaults from door.css
+
+  const mark = (transition, side, portrait) => {
+    root.classList.add("door", side);
+    root.classList.toggle("door-parts", !cover());
+    root.classList.toggle("door-man", portrait);
+    const clean = () => {
+      root.classList.remove(...[...root.classList].filter((name) => /^door/.test(name)));
+      for (const name of ["shut", "open", "foot", "soft"]) root.style.removeProperty(`--door-${name}`);
+      $(".door-sheet")?.remove();
+    };
+    transition.finished.then(clean, clean);
+  };
+  // While it runs the browser gives every press to the root. Then the transition ends at once and the press goes to what lies under it;
+  // the first moment is left out, it may be the second half of a double click on the other page.
+  const interrupt = (transition) => {
+    const start = performance.now();
+    const press = (e) => {
+      if (e.target !== root || performance.now() - start < 400) return;
+      transition.finished.then(() => document.elementFromPoint(e.clientX, e.clientY)?.closest("a,button")?.click(), () => {});
+      transition.skipTransition();
+    };
+    const stop = () => removeEventListener("click", press);
+    addEventListener("click", press); transition.finished.then(stop, stop);
+  };
+  const aim = ({ door, ...way }) => {
+    for (const name in way) root.style.setProperty(`--door-${name}`, way[name]);
+    root.classList.toggle("door-arch", door === "arch");
+  };
+
+  addEventListener("pageswap", (e) => {
+    // The browser hides where its own Back button leads: then it is the page we came from.
+    const to = e.activation?.entry?.url ?? (e.activation?.navigationType === "traverse" ? window.navigation?.activation?.from?.url : null);
+    if (!e.viewTransition || !to || calm.matches || isCreative(to) === here) return;
+    dispatchEvent(new Event("door-leave")); // the dialog that led here closes and leaves the page as it was
+    // The portrait travels only between two pages that both show it.
+    const portrait = !cover() && portraitInView();
+    try { sessionStorage.setItem(KEY, JSON.stringify(here ? { portrait, colour: colour() } : { portrait, way: outlines() })); } catch { /* opens from the middle, without the portrait */ }
+    mark(e.viewTransition, here ? "door-out" : "door-in", portrait);
+  });
+
+  addEventListener("pagereveal", (e) => {
+    if (!e.viewTransition) return;
+    const from = window.navigation?.activation?.from?.url ?? document.referrer;
+    if (!from || isCreative(from) === here) { if (!here) e.viewTransition.skipTransition(); return; }
+    if (calm.matches) { e.viewTransition.skipTransition(); return; }
+    const left = last();
+    if (here) {
+      const portrait = Boolean(left.portrait) && portraitInView();
+      if (portrait) root.dataset.doorArrived = ""; // it came with us and does not rise once more
+      mark(e.viewTransition, "door-in", portrait); interrupt(e.viewTransition);
+      root.classList.add("door-new");
+      aim(left.way ?? {});
+      return;
+    }
+    const sheet = document.createElement("div");
+    sheet.className = "door-sheet"; sheet.setAttribute("aria-hidden", "true"); if (project) sheet.dataset.to = project;
+    if (left.colour) sheet.style.setProperty("--door-from", left.colour);
+    root.append(sheet);
+    mark(e.viewTransition, "door-out", portraitInView()); interrupt(e.viewTransition);
+    root.classList.add("door-new", "door-wait"); root.classList.toggle("door-rise", !left.portrait); // nothing moves before the door is measured
+    // A project page is drawn by its script. Until the door is there the plain colour stays, under the header of Creative.
+    const start = performance.now(), wanted = project ? "[data-door-icon]" : "[data-door-arch]";
+    const go = () => {
+      if (!$(wanted) && performance.now() - start < 2500) { requestAnimationFrame(go); return; }
+      aim(outlines());
+      root.classList.remove("door-wait");
+    };
+    go();
+  });
+
+  // Fetch what the other page is drawn with as soon as someone reaches for the door.
+  const EVENTS = ["pointerover", "pointerdown", "focusin"], DOORS = "[data-version-switch] a,.vs a,.door-link,[data-hidden-version]";
+  const warm = async (e) => {
+    const href = e.target.closest?.(DOORS)?.href;
+    if (!href || isCreative(href) === here) return;
+    for (const type of EVENTS) removeEventListener(type, warm);
+    try {
+      const page = new DOMParser().parseFromString(await (await fetch(href)).text(), "text/html");
+      for (const el of page.querySelectorAll('link:is([rel=stylesheet],[rel=modulepreload],[as=font]),script[src]')) {
+        const l = document.createElement("link");
+        l.rel = "prefetch"; l.href = new URL(el.getAttribute(el.localName === "script" ? "src" : "href"), href).href;
+        if (el.getAttribute("as") === "font") { l.as = "font"; l.crossOrigin = ""; }
+        document.head.append(l);
+      }
+      const hero = page.querySelector("img[fetchpriority=high]"), set = hero?.getAttribute("srcset");
+      if (set) { const img = new Image(); img.sizes = hero.sizes; img.srcset = set.replace(/[^\s,]+(?=\s+\d+w)/g, (u) => new URL(u, href).href); }
+    } catch { /* it loads on the way then */ }
+  };
+  for (const type of EVENTS) addEventListener(type, warm, { passive: true });
+}

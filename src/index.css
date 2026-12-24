@@ -54,7 +54,12 @@
     --volt: 343.8 100% 84.7%; /* #FFB1C6 */
   }
 
-  .dark [data-project="voicenotes"] {
+  [data-project="lumingo"] {
+    --volt-ink: 23.2 100% 36.1%; /* #B84700 */
+    --volt: 22.8 100% 77.8%; /* #FFB98E */
+  }
+
+  .dark :is([data-project="voicenotes"], [data-project="lumingo"]) {
     --volt-ink: var(--volt);
   }
 
@@ -155,11 +160,14 @@
 }
 
 .site-navbar { padding: var(--safe-top) var(--safe-right) 0 var(--safe-left); }
+/* The height and its breakpoints repeat .nav in public/creative/css/core.css: the switches keep their place between the versions. */
+.site-navbar-row { height: 62px; }
+@media (max-width: 760px), (max-height: 620px) { .site-navbar-row { height: 54px; } .mobile-menu-header { height: calc(54px + var(--safe-top)); } }
 main, footer { padding-left: var(--safe-left); padding-right: var(--safe-right); }
 html[data-mobile-menu-open] #root { opacity: 0; }
 :root .mobile-menu-backdrop[data-state] { background-color: hsl(var(--background)); min-height: 100vh; min-height: 100lvh; animation: none; }
 :root .mobile-menu-panel[data-state] { --menu-header-gutter: 24px; height: 100vh; height: 100dvh; gap: 0; animation: none; transform: none; }
-.mobile-menu-header { padding-top: calc(16px + var(--safe-top)); padding-left: calc(var(--menu-header-gutter) + var(--safe-left)); padding-right: calc(var(--menu-header-gutter) + var(--safe-right)); }
+.mobile-menu-header { height: calc(62px + var(--safe-top)); padding-top: var(--safe-top); padding-left: calc(var(--menu-header-gutter) + var(--safe-left)); padding-right: calc(var(--menu-header-gutter) + var(--safe-right)); }
 .mobile-menu-links { padding-left: calc(64px + var(--safe-left)); padding-right: calc(64px + var(--safe-right)); }
 .mobile-menu-controls { padding-bottom: calc(32px + var(--safe-bottom)); padding-left: calc(48px + var(--safe-left)); padding-right: calc(48px + var(--safe-right)); }
 .site-footer-bottom { padding-bottom: calc(24px + var(--safe-bottom)); }
