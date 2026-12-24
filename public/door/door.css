@@ -5,6 +5,12 @@
 @property --door-colour{syntax:"<color>";inherits:false;initial-value:#dba63a}
 html.dark{--door-to:#222b8e}
 
+/* The same desktop slots in both versions, even while the two fonts load. */
+.site-navbar,.nav{--projects:108px;--about:86px;--contact:92px}
+.site-navbar [data-nav-section=projects]{min-width:var(--projects);justify-content:center}
+.site-navbar [data-nav-section=about]{min-width:var(--about)}
+.site-navbar li>button[aria-haspopup=dialog]{min-width:var(--contact)}
+
 /* ---------- Business: the arch ---------- */
 [data-door-man]{display:block;position:relative;z-index:10;-webkit-mask:linear-gradient(#000 calc(100% - 8rem),#0000);mask:linear-gradient(#000 calc(100% - 8rem),#0000)}
 .door-glow{position:absolute;inset:4rem 0 0;border-radius:9999px 9999px 0 0;background:linear-gradient(#efc25c,#dba63a 52%,#dba63a00);opacity:0;transition:opacity .7s cubic-bezier(.2,0,0,1);pointer-events:none}

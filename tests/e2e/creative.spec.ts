@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, resizeAndSettle, test } from "./fixtures";
 
 const PAGES = [
   { path: "", ru: "Akbar, Android-разработчик", en: "Akbar, Android engineer" },
@@ -100,8 +100,8 @@ test("Creative Voice Notes keeps the phone in sync through colour changes, resiz
   const swatch = page.locator('[data-tint="3"]');
   await swatch.click();
   await expect(swatch).toHaveAttribute("aria-pressed", "true");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(700); // the page first returns to the place it had
+  await resizeAndSettle(page, 390, 844);
+  await expect(swatch).toHaveAttribute("aria-pressed", "true");
   await seek(4.5);
   await expect(page.locator(".find.on mark").first()).toBeVisible();
   await expect(page.locator(".ph")).not.toHaveCSS("transform", "none");

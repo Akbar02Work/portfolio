@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, resizeAndSettle, test, type Page } from "./fixtures";
 
 /** Puts `share` of the way through an element on the screen: a pinned scene by its moment, anything else by its height. */
 const go = async (page: Page, selector: string, share: number) => {
@@ -19,9 +19,8 @@ for (const [path, scene, share] of [["", ".pin.lu", 0.5], ["voicenotes", ".story
     await page.goto(`/creative/${path}`);
     await go(page, scene, share);
     for (const [width, height] of [[844, 390], [390, 844]]) {
-      await page.setViewportSize({ width, height });
+      await resizeAndSettle(page, width, height);
       await expect.poll(async () => Math.abs(await through(page, scene) - share)).toBeLessThan(0.01);
-      await page.waitForTimeout(500);
     }
   });
 }
@@ -36,10 +35,28 @@ test("turning a phone while the page still glides keeps the scene too", async ({
     const step = (now: number) => { const t = Math.min(1, (now - start) / 900); scrollTo({ top: from + (to - from) * t, behavior: "instant" }); if (t < 1) requestAnimationFrame(step); else done(); };
     requestAnimationFrame(step);
   }));
-  await page.setViewportSize({ width: 844, height: 390 });
-  await page.waitForTimeout(700);
+  await resizeAndSettle(page, 844, 390);
   expect(Math.abs(await through(page, ".pin.lu") - 0.7)).toBeLessThan(0.2);
 });
+
+for (const capture of [true, false]) {
+  test(`new input wins ${capture ? "before" : "during"} a resize restore`, async ({ page }) => {
+    await page.goto("/creative/voicenotes");
+    await go(page, ".story", 0.6);
+    // Exercise both orders deterministically. The first listener runs before
+    // place.js sees the resize, the second after it schedules its callbacks.
+    await page.evaluate((capture) => {
+      addEventListener("resize", () => {
+        dispatchEvent(new WheelEvent("wheel", { deltaY: -300 }));
+        scrollTo({ top: 0, behavior: "instant" });
+      }, { capture, once: true });
+    }, capture);
+    await resizeAndSettle(page, 390, 844);
+    // Cross the last timer and frame to catch a stale callback after cancellation.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(() => requestAnimationFrame(resolve), 400)));
+    expect(await top(page)).toBe(0);
+  });
+}
 
 test("turning a phone keeps the paragraph in Business", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

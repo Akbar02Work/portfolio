@@ -35,7 +35,7 @@
   };
 
   /* ---------- The window gets another width ---------- */
-  let spot = null, width = innerWidth, timer = 0, held = 0, noted = 0;
+  let spot = null, width = innerWidth, timer = 0, held = null, noted = 0;
   const note = () => { if (innerWidth !== width || held) return false; spot = find(); noted = performance.now(); return true; };
   addEventListener("scroll", () => {
     if (performance.now() - noted > 250) note(); // a phone may be turned while the page still glides
@@ -43,14 +43,24 @@
   }, { passive: true });
   addEventListener("resize", () => {
     if (innerWidth === width) return; // only the toolbar of a phone came or went
-    clearTimeout(timer); width = innerWidth; if (!spot?.el.isConnected) return;
-    const turn = held = performance.now(), again = () => { if (held === turn) put(spot); };
+    clearTimeout(timer); width = innerWidth;
+    const turn = held = spot?.el.isConnected ? { ...spot } : null;
+    if (!turn) return;
+    const again = () => { if (held === turn && turn.el.isConnected) put(turn); };
     // The scenes measure themselves first, a phone settles a little later. A slow phone may take longer than all of this, so the last word is a frame, not a clock.
     requestAnimationFrame(again); setTimeout(again, 100);
-    setTimeout(() => requestAnimationFrame(() => { again(); setTimeout(() => { if (held === turn) held = 0; }, 130); }), 320);
+    setTimeout(() => requestAnimationFrame(() => { again(); setTimeout(() => { if (held === turn) held = null; }, 130); }), 320);
   });
   let touched = false;
-  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(type, () => { held = 0; touched = true; }, { passive: true, capture: true });
+  const interrupt = () => {
+    touched = true;
+    // The viewport can already have its new width before our resize event.
+    // In that gap even a not-yet-started restore must yield to the reader.
+    if (!held && width === innerWidth) return;
+    held = spot = null;
+    requestAnimationFrame(note);
+  };
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(type, interrupt, { passive: true, capture: true });
 
   /* ---------- The first page of each version is left and opened again ---------- */
   const sections = () => [...document.querySelectorAll("section")];
@@ -66,7 +76,10 @@
     if (kept.w === innerWidth && kept.h === innerHeight) jump(kept.y); else { const r = s.getBoundingClientRect(); jump(kept.y && scrollY + r.top + kept.p * r.height - innerHeight / 2); }
     return true;
   };
-  window.portfolioPlace = { back: (id) => back(document.getElementById(id)) };
+  window.portfolioPlace = {
+    back: (id) => back(document.getElementById(id)),
+    get restoring() { return Boolean(held) || width !== innerWidth; },
+  };
 
   addEventListener("click", (e) => {
     const a = e.target.closest?.("a[href]"); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== "_self")) return;

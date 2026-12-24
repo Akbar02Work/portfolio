@@ -4,7 +4,7 @@ import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 declare global {
   interface Window {
     /** public/door/place.js, shared with Creative. */
-    portfolioPlace?: { back: (sectionId: string) => boolean };
+    portfolioPlace?: { readonly restoring: boolean; back: (sectionId: string) => boolean };
   }
 }
 

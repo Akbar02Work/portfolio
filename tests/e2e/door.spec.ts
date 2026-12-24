@@ -123,7 +123,11 @@ test("without the arch and the icon on the screen the wave starts at the switch 
   await watch(page);
   for (const path of ["/ru", "/ru/projects/voicenotes"]) {
     await start(page, path);
-    await page.evaluate(() => { scrollTo({ top: 1400, behavior: "instant" }); return new Promise((r) => { setTimeout(r, 300); }); });
+    const source = page.locator(path === "/ru" ? "[data-door-arch]" : "[data-door-icon]");
+    await expect(source).toBeInViewport();
+    await page.waitForFunction(() => document.documentElement.scrollHeight >= innerHeight + 1400);
+    await page.evaluate(() => scrollTo({ top: 1400, behavior: "instant" }));
+    await expect(source).not.toBeInViewport();
     const link = await middleOf(page, "[data-version-switch] a:visible");
     await page.locator(SWITCH).click();
     await expect(page).toHaveURL(/\/creative\//);

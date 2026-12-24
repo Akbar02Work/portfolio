@@ -48,7 +48,7 @@ for (const locale of ["ru", "en"] as const) for (const [kind, sizes] of Object.e
   });
 }
 
-test("the version switch leads both ways and keeps the language", async ({ browser }) => {
+test("the version switch leads both ways and keeps the language", { tag: "@compat" }, async ({ browser }) => {
   // The browser is English, the visitor reads Russian by address only: nothing is stored yet.
   const context = await browser.newContext({ locale: "en-US", viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();

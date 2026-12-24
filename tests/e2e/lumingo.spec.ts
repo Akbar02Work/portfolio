@@ -1,17 +1,22 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, resizeAndSettle, test, type Page } from "./fixtures";
 
 /** Puts the page at `s` screens of the walk through the town. */
 const at = (page: Page, s: number) => page.evaluate((v) => {
   const town = document.querySelector<HTMLElement>(".town")!;
   scrollTo({ top: (v / 9.2) * (town.offsetHeight - innerHeight), behavior: "instant" });
 }, s);
-const open = async (page: Page) => { await page.goto("/creative/lumingo"); await expect(page.locator(".town")).toHaveClass(/ready|plain/); };
+const ready = (page: Page) => expect(page.locator(".town")).toHaveClass(/ready|plain/);
+const open = async (page: Page) => { await page.goto("/creative/lumingo"); await ready(page); };
 const order = async (page: Page, words: string[]) => {
   await expect(page.locator(".tray")).toBeInViewport({ ratio: 1 }); // the pocket slides in; a click before that would scroll the page away from the cafe
   for (const w of words) {
     // a click on a word still in flight is retried by Playwright with a scroll, which leaves the cafe
-    await page.locator(".order").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-    await page.locator(`.chip[data-w=${w}]`).click();
+    const chip = page.locator(`.order.open .tray .chip[data-w=${w}]`);
+    await expect(chip).toBeEnabled();
+    await expect.poll(() => chip.evaluate((el) => el.getAnimations().some((a) =>
+      a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity,
+    ))).toBe(false);
+    await chip.click();
   }
 };
 
@@ -74,7 +79,7 @@ test("Lumingo town remembers its guest: the coffee, the bridge and the next task
   await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
   await expect(page.locator(".order")).toHaveClass(/done/);
   await at(page, 8.8); await page.locator("#m").fill("45");
-  await at(page, 0); await page.reload(); await open(page);
+  await at(page, 0); await page.reload(); await ready(page);
   await expect(page.locator(".intro h1")).toHaveText("Your coffee is on the table");
   await expect(page.locator(".intro .next")).toHaveAttribute("href", "https://www.lumingo.me/en");
   await expect(page.locator("#m")).toHaveValue("45");
@@ -82,6 +87,7 @@ test("Lumingo town remembers its guest: the coffee, the bridge and the next task
   await expect(page.locator(".line .chip")).toHaveCount(4);
   await page.locator(".again").click();
   await expect(page.locator(".order")).not.toHaveClass(/done/);
+  await expect(page.locator(".tray .chip:enabled")).toHaveCount(4);
   await order(page, ["hola", "quisiera", "cafe", "favor"]);
   await expect(page.locator(".order")).toHaveClass(/done/);
 });
@@ -227,12 +233,29 @@ test("Lumingo app: without motion the scenes change with no turn in between", as
   }
 });
 
-test("Lumingo: the arrow stays inside the button on the narrowest phone", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(() => localStorage.setItem("locale", "ru"));
-  await open(page);
-  expect(await page.locator(".btn.go").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-});
+for (const locale of ["ru", "en"]) {
+  test(`Lumingo: the label and arrow fit across narrow phone sizes (${locale})`, async ({ page }) => {
+    await page.addInitScript((l) => localStorage.setItem("locale", l), locale);
+    await open(page);
+    for (const width of [320, 360, 374, 375, 390, 420, 421]) {
+      await page.setViewportSize({ width, height: 568 });
+      const fit = await page.locator(".btn.go").evaluate(async (el) => {
+        await document.fonts.ready;
+        const style = getComputedStyle(el), arrow = getComputedStyle(el, "::after");
+        const label = document.createRange();
+        label.selectNodeContents(el.lastChild!);
+        const space = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          - parseFloat(style.columnGap) - parseFloat(arrow.width);
+        return {
+          overflow: el.scrollWidth - el.clientWidth,
+          arrow: arrow.content !== "none" && parseFloat(arrow.width) > 0,
+          fits: label.getBoundingClientRect().width <= space + 1,
+        };
+      });
+      expect(fit, `${width}px`).toEqual({ overflow: 0, arrow: true, fits: true });
+    }
+  });
+}
 
 test("Lumingo house: a floor opens by its name or its room, one at a time", async ({ page }) => {
   await open(page);
@@ -269,13 +292,14 @@ test("Lumingo town: the minutes of a day decide if the bridge is enough", async 
   expect([short[1], closer[1], enough[1], more[1]]).toEqual(["50 hours short. Study 35 minutes a day and you will make it", "24 hours short. Study 35 minutes a day and you will make it", "Your hours add up to B1", "Your hours add up to B1"]);
 });
 
-test("Lumingo town works without WebGL and without motion", async ({ page }) => {
+test("Lumingo town works without WebGL and without motion", { tag: "@compat" }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, { apply: (f, self, args) => (args[0] === "webgl2" ? null : Reflect.apply(f, self, args)) }); });
   await page.addInitScript(() => localStorage.setItem("locale", "ru"));
   await open(page); await expect(page.locator(".town")).toHaveClass(/plain/);
   await at(page, 1.7);
   await expect(page.locator(".still")).toHaveAttribute("src", "img/town/en/hola.webp");
+  await expect.poll(() => page.locator(".still").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
   await expect(page.locator(".order")).toHaveClass(/done/);
 });
@@ -285,8 +309,7 @@ test("Lumingo town keeps the lesson and controls apart after rotation", async ({
   await page.addInitScript(() => localStorage.setItem("locale", "ru"));
   await open(page);
   for (const [width, height] of [[320, 568], [568, 320], [844, 390]]) {
-    await page.setViewportSize({ width, height });
-    await page.waitForTimeout(700); // the page first returns to the place it had
+    await resizeAndSettle(page, width, height);
     for (const [s, card, controls] of [
       [2.9, "article.on", ".tray"],
       [6.7, ".ask.on", ".line"],

@@ -43,8 +43,6 @@ html[data-top] .nav::before{opacity:0}@media(max-height:620px){.bar-w{height:54p
 /* light lettering on a coloured page: the pill goes darker than the page (on an almost black one lighter), so the words keep their contrast */
 @supports(color:oklch(from red l c h)){html[data-bar=light] .nav :is(.vs,.lng){background:oklch(from var(--page) calc(l - .06 + .15*clamp(0,(.36 - l)*100,1)) c h)}}
 .vs i{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:currentColor}.vs [aria-current] span{color:var(--page)}
-/* the widths of the same links in Business: there they are the same in both languages */
-.nav{--projects:106.3px;--about:83.3px;--contact:91.3px}
 .nav div>a,.nav .btn{margin-left:4px}@media(min-width:1024px){.nav div>a,.nav .btn{margin-left:16px}}@media(min-width:1280px){.nav div>a,.nav .btn{margin-left:24px}}
 /* the theme (js/theme.js): a button that drops three stripes, a row of icons in the phone menu */
 .look{position:relative;flex:none;margin-left:12px}.theme{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;transition:background-color .2s}.theme:hover{background:color-mix(in srgb,currentColor 13%,transparent)}

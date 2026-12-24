@@ -4,6 +4,15 @@ import { release } from "node:os";
 
 export { expect, type Page } from "@playwright/test";
 
+/** The last restore runs on a frame, which can be much later than its timer. */
+export async function resizeAndSettle(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.waitForFunction(([w, h]) => {
+    const place = (window as Window & { portfolioPlace?: { restoring: boolean } }).portfolioPlace;
+    return innerWidth === w && innerHeight === h && place?.restoring === false;
+  }, [width, height]);
+}
+
 // Read only the state the site already exposes. Calling getContext() here could
 // create a new WebGL context and change the very failure we are diagnosing.
 function scene(page: Page) {

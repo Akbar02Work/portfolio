@@ -179,6 +179,9 @@ html:not([data-bar]){--bar:#24101a}html[data-theme=dark] .town[data-page^="#"]{-
   .order{padding-inline:6px}
   .tray,.line{gap:3px;padding-inline:5px}
   .chip{padding-inline:3px}
-  .btn.go{gap:8px;padding:0 10px 0 16px;font-size:min(19px,5.3vw)}.btn.go::after{width:44px;height:44px}
+}
+@media(max-width:420px){
+  .btn.go{gap:8px;padding:0 10px 0 14px;font-size:5vw;white-space:normal}
+  .btn.go::after{width:44px;height:44px}
 }
 html:not(.js) .town{height:100svh}/* without scripts there is nobody to walk through the town */
