@@ -184,4 +184,17 @@ html:not([data-bar]){--bar:#24101a}html[data-theme=dark] .town[data-page^="#"]{-
   .btn.go{gap:8px;padding:0 10px 0 14px;font-size:5vw;white-space:normal}
   .btn.go::after{width:44px;height:44px}
 }
-html:not(.js) .town{height:100svh}/* without scripts there is nobody to walk through the town */
+/* A complete lesson in document order until the first scrub succeeds. */
+.town[data-ready] .example,.town:not([data-ready]) :is(canvas,.order,.shout,.tell,.mins,.gloss){display:none}
+.town:not([data-ready]){height:auto;background:var(--page,#ffcf87)}
+.town:not([data-ready]) .st{position:relative;display:grid;justify-items:center;gap:26px;height:auto;padding:100px 18px 64px;background:none}
+.town:not([data-ready]) .st .cue{position:static;width:min(100%,660px);visibility:visible;opacity:1;transform:none;translate:none;transition:none}
+.town:not([data-ready]) .intro::before{display:none}
+.town:not([data-ready]) .intro{display:grid;grid-template-columns:1fr;gap:18px;justify-items:start;text-align:left}
+.town:not([data-ready]) .intro h1{font-size:clamp(34px,7vw,72px);max-width:100%}
+.town:not([data-ready]) .intro p{width:auto;max-width:100%}
+.inner:not([data-ready]) .floors li>div{grid-template-rows:1fr;visibility:visible;opacity:1}
+.inner:not([data-ready]) .floors h3{display:flex;align-items:center;gap:14px;padding:12px}
+@media(max-width:359px){
+  .town:not([data-ready])~.where h2,.show:not(.live) h2{font-size:9vw}
+}

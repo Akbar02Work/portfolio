@@ -226,7 +226,7 @@ const keyboard = () => {
 };
 
 /** `screens`: addresses of the pictures for the display, 1600 by 1000. `bar`: the words of the menu bar over them, left and right of the notch. `pose({x, y, s, rx, ry, rz, open})` draws the laptop, x and y are those of its middle; `tip(u)` is where the upper edge of the lid is then. `wake()` tells if there is a graphics card. */
-export function laptop(st, { screens, mark, bar, paint }) {
+export function laptop(st, { screens, mark, bar, paint, signal }) {
   const cv = document.createElement("canvas"), color = linear(paint); cv.className = "lap"; cv.setAttribute("aria-hidden", "true"); st.append(cv);
   let gl = null, G = null, dead = false, w = 1, bw = 1, bh = 1, now = null, was = "", shown = 0, asked = false, told = "";
   let position = "";
@@ -297,7 +297,7 @@ export function laptop(st, { screens, mark, bar, paint }) {
   };
   const viewport = adaptiveViewport(cv, render);
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); viewport.reset(); G = null; });
-  onTheme(() => render());
+  onTheme(() => render(), signal);
   cv.addEventListener("webglcontextrestored", () => { build(); render(); });
   return {
     wake() { if (!asked) { asked = true; open(); } return !dead; },

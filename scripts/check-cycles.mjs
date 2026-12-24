@@ -87,6 +87,10 @@ export function checkProjectCycles(projectArg = "tsconfig.app.json", cwd = proce
   if (errors.length) throw new Error(ts.flattenDiagnosticMessageText(errors[0].messageText, "\n"));
 
   const files = new Set(fileNames.filter((file) => !/\.d\.[cm]?ts$/.test(file)));
+  // These native browser modules are outside the TypeScript application.
+  for (const dir of ["public/creative/js", "public/door"]) {
+    for (const file of ts.sys.readDirectory(path.resolve(cwd, dir), [".js"])) files.add(file);
+  }
   const cache = ts.createModuleResolutionCache(cwd, ts.createGetCanonicalFileName(ts.sys.useCaseSensitiveFileNames), options);
   const graph = new Map();
   for (const file of files) {

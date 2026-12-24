@@ -94,6 +94,22 @@ const plain = (p, e) => { const keep = new Uint8Array(p.length), go = (a, b) => 
 /** The town is built beside the page, in a worker; where that cannot be had, here. */
 const built = () => new Promise((ok, no) => { const w = new Worker(new URL("./town-work.js", import.meta.url), { type: "module" }); w.onmessage = (e) => { ok(e.data); w.terminate(); }; w.onerror = (e) => { e.preventDefault(); no(e); }; }).catch(async () => (await import("./town-build.js")).build());
 
+export const poses = () => ["main", "wink", "cool", "support"].map((n) => {
+  const m = new Image();
+  m.fetchPriority = "high";
+  m.src = `img/lumi-${n}.webp`;
+  return { n, m };
+});
+
+export function artwork(world, pets, scale) {
+  const signs = new Map();
+  for (const { text, ink } of world.signs) {
+    const key = text + ink;
+    signs.set(key, [key, lettering(text), ink]);
+  }
+  return paper([...signs.values()], WORDS, pets, scale, lettering);
+}
+
 /** Opens the town on a canvas. Resolves to null without WebGL 2, and where the processor would have to draw instead of a graphics card. */
 export async function town(cv) {
   const gl = cv.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
@@ -103,10 +119,10 @@ export async function town(cv) {
   // the graphics card prepares the shaders while the town is being built
   const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) }; };
   const P = { solid: make(SOLID), edge: make(EDGE), line: make(LINES), print: make(PRINT), cast: make(CAST), castp: make(CASTP), sky: make(SKY) };
-  const POSES = ["main", "wink", "cool", "support"].map((n) => { const m = new Image(); m.fetchPriority = "high"; m.src = `img/lumi-${n}.webp`; return { n, m }; });
+  const POSES = poses();
   const [world] = await Promise.all([built(), document.fonts.load(font, "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
-  const texts = [...new Map(world.signs.map((s) => [s.text + s.ink, [s.text + s.ink, lettering(s.text), s.ink]])).values()], top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  const { cv: art, cells, read } = paper(texts, WORDS, POSES, small || top < 4096 ? 0.5 : 1, lettering);
+  const top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const { cv: art, cells, read } = artwork(world, POSES, small || top < 4096 ? 0.5 : 1);
   for (const { p } of Object.values(P)) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
 
   /* ---------- Bodies ---------- */

@@ -33,7 +33,14 @@
   const cover = () => $("dialog[open],[role=dialog]");
   const colour = () => { const over = cover(); return over ? getComputedStyle(over).backgroundColor : getComputedStyle($(".nav") ?? root, "::before").backgroundColor; };
 
-  const last = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) ?? {}; } catch { return {}; } }; // else the defaults from door.css
+  const last = () => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(KEY));
+      const colour = saved?.colour;
+      const valid = typeof colour === "string" && /^(?:rgba?|oklch|color)\([^()]+\)$/.test(colour) && CSS.supports("color", colour);
+      return { portrait: saved?.portrait === true, colour: valid ? colour : null, way: saved?.way };
+    } catch { return {}; }
+  };
 
   const mark = (transition, side, portrait) => {
     root.classList.add("door", side);
@@ -59,7 +66,15 @@
     addEventListener("click", press); transition.finished.then(stop, stop);
   };
   const aim = ({ door, ...way }) => {
-    for (const name in way) root.style.setProperty(`--door-${name}`, way[name]);
+    if (!["arch", "icon", "switch"].includes(door)) return;
+    for (const name of ["shut", "open", "foot", "soft"]) {
+      const value = way[name];
+      if (typeof value !== "string") continue;
+      const valid = name === "foot" || name === "soft"
+        ? /^\d+(?:\.\d+)?px$/.test(value)
+        : /^xywh\([^()]+\)$/.test(value) && CSS.supports("clip-path", value);
+      if (valid) root.style.setProperty(`--door-${name}`, value);
+    }
     root.classList.toggle("door-arch", door === "arch");
   };
 

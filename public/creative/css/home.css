@@ -11,7 +11,7 @@ html{background:var(--hero)}.hero{height:100svh;position:relative;overflow:clip;
 .hero,.pin .st{min-height:320px}@media(min-width:640px) and (max-height:319px){.hero,.pin .st{min-height:276px}}/* a phone on its side with every bar of the browser open */
 html[data-theme=dark] .hero{background:radial-gradient(62% 74% at 50% var(--glow,66%),var(--hero-lit),var(--hero-mid) 42%,var(--hero) 78%,var(--hero-deep) 120%)}@media(max-width:1000px) and (min-height:551px){.hero{--glow:48%}}
 .name{position:absolute;left:clamp(12px,2vw,32px);right:clamp(12px,2vw,32px);top:84px;z-index:1;color:var(--word);pointer-events:none}
-.word{position:absolute;left:0;top:0;width:100%;height:.78em;font:900 min(45vw,64svh)/.78 var(--xc);text-align:center}.js .word{visibility:hidden;text-align:left}
+.word{position:absolute;left:0;top:0;width:100%;height:.78em;font:900 min(45vw,64svh)/.78 var(--xc);text-align:center}.hero[data-ready] .word{text-align:left}
 .word span{position:absolute;left:0;top:0;transform-origin:0 0;white-space:pre;will-change:transform;visibility:hidden}
 .stage{--h:min(92svh,54vw);position:absolute;z-index:3;left:50%;bottom:calc(var(--h)*-.445);height:var(--h);aspect-ratio:586/934;margin-left:calc(var(--h)*-.3137);pointer-events:none}
 .man{position:absolute;inset:0;animation:rise 1.6s var(--soft) .55s backwards}@keyframes rise{from{transform:translateY(62%)}}
@@ -86,8 +86,8 @@ footer{height:230svh;background:var(--navy);color:var(--navy-ink)}footer .st{dis
 footer h2{color:var(--navy-word);position:absolute;left:0;top:0;width:100%;height:100%;display:flex;justify-content:center;align-items:center;font:900 min(33vw,88svh)/.78 var(--xc);letter-spacing:-.02em;transform-origin:0 0;will-change:transform}footer h2 span{display:block;white-space:pre;will-change:transform}
 .rows{position:absolute!important;left:0;right:0;top:22svh;bottom:76px;z-index:2}
 /* without scripts the contacts are plain links under their heading */
-html:not(.js) footer,html:not(.js) footer .st{position:relative;height:auto;min-height:0}html:not(.js) footer h2{position:static;display:block;height:auto;padding:110px var(--edge-x) 24px;font-size:min(20vw,140px)}
-html:not(.js) .rows{position:static!important;padding:0 var(--edge-x) 110px;font-size:20px;font-weight:600}html:not(.js) .rows a{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;padding:14px 0;border-top:2px solid #fbf3e240}
+footer:not([data-ready]),footer:not([data-ready]) .st{position:relative;height:auto;min-height:0}footer:not([data-ready]) h2{position:static;display:block;height:auto;padding:110px var(--edge-x) 24px;font-size:min(20vw,140px)}
+footer:not([data-ready]) .rows{position:static!important;padding:0 var(--edge-x) 110px;font-size:20px;font-weight:600}footer:not([data-ready]) .rows a{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;padding:14px 0;border-top:2px solid #fbf3e240}
 .base{position:absolute;left:0;right:0;bottom:0;height:76px;z-index:3;align-items:center;font-size:17px;font-weight:600}
 .veil{position:fixed;inset:0;z-index:20;will-change:transform}
 /* Keep the fan and cards inside the gap between the caption and the project link. */
@@ -169,4 +169,18 @@ html:not(.js) .rows{position:static!important;padding:0 var(--edge-x) 110px;font
 .cards{perspective:1000px}
 .cards>li{rotate:y var(--tilt-y,0deg);transition:rotate .24s ease-out}
 .fan .u{transform:perspective(1500px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform .24s ease-out}
+}
+/* Missing scene code must not leave screens of empty scroll or dead buttons. */
+.hero:not([data-ready]) .big .sr{position:static;display:block;width:auto;height:auto;clip-path:none;clip:auto;white-space:normal;overflow:visible}
+.hero:not([data-ready]) .vb,.ab:not([data-ready]) .pl{display:none}
+.ab:not([data-ready]) .q{cursor:auto;color:inherit}
+main>.pin:not([data-ready]),main>.pin:not([data-ready]) .st{height:auto;min-height:0;position:relative}
+main>.pin:not([data-ready]) .st{display:grid;gap:40px;padding-block:96px 70px}
+main>.pin:not([data-ready]) :is(.cards,.cat,.fan){display:none}
+main>.pin:not([data-ready]) :is(h2,.cap){position:static;transform:none;width:100%;text-align:center}
+main>.pin:not([data-ready]) .cap{flex-direction:column;align-items:center;gap:24px}
+main>.pin:not([data-ready]) .cap>div:first-child{width:auto}
+@media(max-width:359px){
+  .hero:not([data-ready]) .pane .big{font-size:5.5vw}
+  .hero:not([data-ready]) .job span{white-space:normal}
 }

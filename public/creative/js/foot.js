@@ -3,6 +3,7 @@ import { $, calm, clamp, lerp, motion, toTop } from "./core.js";
 import { lang } from "./lang.js";
 
 $(".ftr .up").onclick = toTop;
+$(".ftr .up").hidden = false;
 
 const root = $(".nx"), word = $(".wd2", root), label = $(".lb", root);
 const letters = (text) => [...text].map((c) => { const s = document.createElement("span"); s.textContent = c; word.append(s); return s; });
@@ -108,3 +109,4 @@ if (root.classList.contains("vn")) {
     });
   }, () => { label.classList.remove("go"); setTimeout(() => label.classList.add("go"), calm ? 0 : 900); });
 }
+root.dataset.ready = "";

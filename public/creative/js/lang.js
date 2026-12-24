@@ -1,6 +1,7 @@
 // Site language. The markup is written in Russian; English replaces it by this dictionary before anything else runs.
 import { arrive, makeSwitch } from "./switch.js";
-import { makeTheme, themed } from "./theme.js";
+import { isDark, makeTheme } from "./theme.js";
+import { screenURL } from "./screens.js";
 
 const root = document.documentElement;
 export const lang = root.lang === "en" ? "en" : "ru";
@@ -29,7 +30,7 @@ const EN = {
   "Заметка уже готова": "The note is ready", "Сверху только суть. Ниже расшифровка: всё, что вы сказали, вместе с «э-э».": "Just the point on top. Below it, the transcript: everything you said, every “um” included.", "Хватит одного слова": "One word is enough", "Поиск смотрит и в расшифровку, поэтому вспоминать название не нужно.": "Search looks inside transcripts too, so there is no title to remember.", "Спросите свои заметки": "Ask your notes", "Скоро чат будет отвечать по тому, что вы наговорили.": "Coming soon: ask questions about your recordings.",
   "Быстрая обработка": "Fast processing", "Нужна подписка Premium": "Needs Premium", "Аудио уходит в облако": "Audio goes to the cloud", "Послушать название": "Hear the name",
   "или": "or", "После загрузки модели работает без сети": "Works offline once the model is downloaded", "Аудио не уходит с телефона": "Audio stays on the phone", "Подписка не нужна": "No subscription", "Пауза": "Pause", "Включить сначала": "Play again",
-  "Покрасьте страницу": "Paint the page", "В приложении можно сменить акцентный цвет. Здесь тоже.": "The app lets you change its accent colour. So does this page.", "Цвет страницы": "Page colour", "Малиновый": "Raspberry", "Красный": "Red", "Охра": "Ochre", "Зелёный": "Green", "Бирюзовый": "Teal", "Синий": "Blue", "Фиолетовый": "Purple", "Серый": "Grey", "Чёрный": "Black",
+  "В приложении можно сменить акцентный цвет.": "The app lets you change its accent colour.", "Покрасьте страницу": "Paint the page", "В приложении можно сменить акцентный цвет. Здесь тоже.": "The app lets you change its accent colour. So does this page.", "Цвет страницы": "Page colour", "Малиновый": "Raspberry", "Красный": "Red", "Охра": "Ochre", "Зелёный": "Green", "Бирюзовый": "Teal", "Синий": "Blue", "Фиолетовый": "Purple", "Серый": "Grey", "Чёрный": "Black",
   "Что внутри": "What’s inside", "Запись": "Recording", "Аудио лежит в приватной папке приложения. Если обработка сорвалась, заметку можно пересобрать из исходника.": "The audio stays in the app’s private folder. If processing fails, the note can be rebuilt from the original.", "Маршрут": "Route", "Для каждой заметки приложение выбирает, где её обрабатывать. Результат всегда одинаковый: заголовок, краткое содержание, расшифровка.": "For every note the app picks where to process it. The result is always the same: a title, a summary and a transcript.", "Модель": "Model", "Распознавание без сети есть для русского и английского: быстрые модели Zipformer или более точные GigaAM-v3 и Parakeet. Запускаются через sherpa-onnx. Загрузка продолжается с места обрыва, каждый файл сверяется по SHA-256.": "Offline recognition covers Russian and English: fast Zipformer models or the more accurate GigaAM-v3 and Parakeet, all on sherpa-onnx. A broken download picks up where it stopped, and every file is checked against SHA-256.", "Библиотека": "Library", "Room, поиск и закрепление. Интерфейс на Kotlin и Jetpack Compose.": "Room, search and pinned notes. The interface is Kotlin and Jetpack Compose.",
   "Следующий проект: Lumingo": "Next project: Lumingo",
   // Lumingo
@@ -39,6 +40,7 @@ const EN = {
   "Уровень": "Level", "Сейчас A2": "A2 now", "Срок": "Deadline", "B1 за 9 месяцев": "B1 in 9 months", "Сегодня": "Today", "Люми, проводник Lumingo": "Lumi, the Lumingo guide", "Lumingo считает часы и отвечает честно. Подвигайте Люми.": "Lumingo counts the hours and answers honestly. Drag Lumi.", "B1, 180 часов": "B1, 180 hours", "Минут в день": "Minutes a day",
   "Закажите кофе на английском": "Order a coffee in Russian", "Это одна задача из Lumingo, моего продукта для изучения языков. Пройдите её вместе с Люми.": "This is one task from Lumingo, my language-learning product. Walk through it with Lumi.",
   "Привет": "Hello", "Можно мне": "Can I get", "С этих трёх слов удобно начать заказ. Дальше назовите то, что хотите.": "One word starts the order. Say it, then name what you’d like.", "Кофе": "A coffee", "Здесь «a coffee» означает одну чашку кофе. Для двух скажите «two coffees».": "Russian has no articles, so one word is enough.", "Пожалуйста": "Please", "Добавьте это слово в конце, чтобы просьба прозвучала вежливо.": "It makes the request polite, before the coffee or after it.",
+  "Hello! Can I get a coffee, please?": "Здравствуйте! Можно кофе, пожалуйста?",
   "Теперь закажите": "Now order", "Заказ принят": "Order taken", "Нажимайте на слова по порядку.": "Tap the words in order.", "Ваш заказ": "Your order", "Собранные слова": "Words you picked up", "Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая.": "You ordered a coffee. That was today’s task, tomorrow brings the next one.", "Почти. Начните с приветствия.": "Almost. Start with a greeting.", "Ваш кофе уже на столе": "Your coffee is on the table", "Вы заказали его в прошлый раз. Следующая задача по плану: спросить про аллергии и состав. Люми ждёт вас в Lumingo.": "You ordered it last time. Next in the plan: asking about allergies and ingredients. Lumi is waiting for you in Lumingo.", "Кофе с прошлого раза. Хотите, закажите ещё один.": "This one is from last time. Order another if you like.", "Заказать ещё раз": "Order again",
   "Гостиница": "Hotel", "Пекарня": "Bakery", "Цветы": "Flowers", "Книжный магазин": "Bookshop", "Мороженое": "Ice cream", "Аптека": "Pharmacy", "Кино": "Cinema", "Кафе «Свет»": "Café Light", "Гавань Света": "Harbour of Light", "Можно жить и работать": "Enough to live and work",
 
@@ -55,13 +57,17 @@ if (lang === "en") {
   document.title = tr(document.title);
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) { const n = walk.currentNode; if (/[а-яё]/i.test(n.data)) n.data = tr(n.data); }
+  const example = document.querySelector(".town .example");
+  if (example) { example.textContent = tr(example.textContent); example.lang = "ru"; }
   for (const name of ["aria-label", "alt", "content", "data-chapter"]) for (const el of document.querySelectorAll(`[${name}]`)) el.setAttribute(name, tr(el.getAttribute(name)));
   for (const a of document.querySelectorAll('a[href*="_RU.pdf"]')) a.href = a.getAttribute("href").replace("_RU.pdf", "_EN.pdf");
   for (const a of document.querySelectorAll('a[href$="lumingo.me/ru"]')) a.href = "https://www.lumingo.me/en";
 }
+document.body.removeAttribute("lang");
 // The lazy Russian src works without JS. Keep English screens hidden until the URL is selected.
 for (const img of document.querySelectorAll("img[data-screen]")) {
-  if (lang === "en") { for (const s of img.parentNode.querySelectorAll("source[data-screen]")) s.srcset = s.dataset.screen; img.src = themed(img.dataset.screen); } else if (themed(img.getAttribute("src")) !== img.getAttribute("src")) img.src = themed(img.getAttribute("src"));
+  const url = screenURL(img.dataset.screen, lang, isDark());
+  if (img.getAttribute("src") !== url) img.src = url;
   if (!img.closest(".reel")) img.loading = "eager";
 }
 root.classList.remove("wait");
@@ -75,7 +81,7 @@ const remember = () => {
   url.searchParams.delete("lang");
   history.replaceState(history.state, "", url);
   try { localStorage.setItem("locale", next); } catch { window.name = `locale=${next};y=${scrollY / innerHeight}`; }
-  try { sessionStorage.setItem(KEY, String(scrollY / innerHeight)); if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch { /* opens at the top */ }
+  try { sessionStorage.setItem(KEY, String(scrollY / innerHeight)); } catch { /* opens at the top */ }
 };
 /** The language and the theme for `box`; `business` is the link to the other version beside them. */
 export const settings = (box, business) => {
@@ -89,5 +95,13 @@ arrive();
 {
   let y = null;
   try { y = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { y = /;y=([\d.]+)/.exec(window.name)?.[1] ?? null; window.name = window.name.replace(/;y=[\d.]+/, ""); }
-  if (y !== null) { history.scrollRestoration = "manual"; addEventListener("load", () => { scrollTo({ top: +y * innerHeight, behavior: "instant" }); history.scrollRestoration = "auto"; }); }
+  const ratio = Number(y);
+  if (!location.hash && y?.trim() && Number.isFinite(ratio) && ratio >= 0) {
+    history.scrollRestoration = "manual";
+    addEventListener("load", () => {
+      const top = ratio * innerHeight;
+      if (top <= document.documentElement.scrollHeight) scrollTo({ top, behavior: "instant" });
+      history.scrollRestoration = "auto";
+    }, { once: true });
+  }
 }

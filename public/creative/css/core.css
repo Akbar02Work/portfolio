@@ -126,3 +126,15 @@ a.btn[target="_blank"]::after{rotate:-45deg}
 ::view-transition-new(project){animation-name:project-in}
 @keyframes project-out{to{transform:translateY(-28%)}}
 @keyframes project-in{from{transform:translateY(100%)}}
+/* Use ordinary links until both enhanced controls can actually take over. */
+.nav:not([data-contacts]){color:var(--navy-ink)}
+.nav:not([data-contacts])::before{background:var(--navy)}
+.quick,.nav:not([data-menu]) .burger,.up[hidden]{display:none}
+@media(max-width:900px){
+  .nav:not([data-menu]) .quick{display:block;position:relative}
+  .quick summary{cursor:pointer;list-style:none;padding:12px 4px;white-space:nowrap;font-size:14px}
+  .quick summary::-webkit-details-marker{display:none}
+  .nav:not([data-menu]) .aka{font-size:clamp(12px,4.1vw,18px)}
+  .quick>span{position:absolute;right:0;top:100%;padding:8px;background:var(--navy);color:var(--navy-ink);border-radius:16px}
+  .quick a{display:block;padding:14px 18px}
+}

@@ -72,8 +72,17 @@
   addEventListener("pagehide", save);
   /** Opens the first page where it was left; with `section` only if that was inside it. Tells whether it did. */
   const back = (section) => {
-    const kept = store.get(key()), s = kept && sections()[kept.i]; if (!s || (section && s !== section)) return false;
-    if (kept.w === innerWidth && kept.h === innerHeight) jump(kept.y); else { const r = s.getBoundingClientRect(); jump(kept.y && scrollY + r.top + kept.p * r.height - innerHeight / 2); }
+    const kept = store.get(key());
+    if (!Number.isInteger(kept?.i) || kept.i < 0) return false;
+    const s = sections()[kept.i];
+    if (!s || (section && s !== section)) return false;
+    if (kept.w === innerWidth && kept.h === innerHeight && Number.isFinite(kept.y) && kept.y >= 0 && kept.y <= document.documentElement.scrollHeight) {
+      jump(kept.y);
+    } else {
+      if (!Number.isFinite(kept.p) || kept.p < 0 || kept.p > 1) return false;
+      const r = s.getBoundingClientRect();
+      jump(kept.y === 0 ? 0 : scrollY + r.top + kept.p * r.height - innerHeight / 2);
+    }
     return true;
   };
   window.portfolioPlace = {
@@ -88,11 +97,11 @@
   });
 
   const go = store.take(GO), type = performance.getEntriesByType("navigation")[0]?.type;
-  if (go && type === "navigate" && isHome(location.pathname)) {
-    if (go.project && location.hash === "#work") history.replaceState(history.state, "", location.pathname + location.search); // the browser would scroll to the start of the section
+  if (typeof go?.project === "string" && Object.hasOwn(PROJECT, go.project) && type === "navigate" && isHome(location.pathname) && location.hash === "#work") {
+    history.replaceState(history.state, "", location.pathname + location.search); // the browser would scroll to the start of the section
     const land = () => {
       if (touched) return;
-      const scene = go.project && document.querySelector(PROJECT[go.project] ?? "#work");
+      const scene = document.querySelector(PROJECT[go.project]);
       if (!back(scene) && scene) jump(scrollY + scene.getBoundingClientRect().top);
     };
     addEventListener("pagereveal", land, { once: true }); addEventListener("DOMContentLoaded", land, { once: true }); addEventListener("load", land, { once: true });

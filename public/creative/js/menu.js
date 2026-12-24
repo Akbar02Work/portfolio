@@ -69,3 +69,5 @@ $(".m-contact button", menu).onclick = () => {
   const timer = setTimeout(() => { const focused = document.activeElement; hide(); if (contacts.open) focused.focus({ preventScroll: true }); }, calm ? 0 : 560);
   contacts.addEventListener("close", () => { clearTimeout(timer); hide(); open.focus({ preventScroll: true }); }, { once: true });
 };
+nav.dataset.menu = "";
+$(".quick", nav).remove();

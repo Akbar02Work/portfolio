@@ -3,10 +3,11 @@
   const root = document.documentElement;
   let saved = null;
   try { saved = localStorage.getItem("locale"); } catch { /* storage is closed: the tab remembers instead */ }
-  saved ??= /^locale=(ru|en)/.exec(window.name)?.[1];
+  const locale = (v) => v === "ru" || v === "en" ? v : null;
+  saved = locale(saved) ?? /^locale=(ru|en)(?:;|$)/.exec(window.name)?.[1];
   const url = new URL(location.href);
   const english = url.pathname.endsWith("/en");
-  const asked = english ? "en" : /[?&]lang=(ru|en)\b/.exec(url.search)?.[1];
+  const asked = english ? "en" : locale(url.searchParams.get("lang"));
   if (english && url.searchParams.has("lang")) {
     url.searchParams.delete("lang");
     history.replaceState(history.state, "", url);
@@ -15,11 +16,27 @@
   let theme = "";
   try { theme = localStorage.getItem("theme-mode") ?? ""; } catch { /* as in the system */ }
   if (/^"?dark"?$/.test(theme) || (!/^"?light"?$/.test(theme) && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
-  // The colour picked on the page of AI Voice Notes (tint.js).
-  if (/\/voicenotes(\.html|\/en)?$/.test(location.pathname)) try { const [i, c, d] = JSON.parse(sessionStorage.getItem("studio-tint")) ?? []; if (i) { root.dataset.paint = i; root.style.setProperty("--c", c); root.style.setProperty("--d", d); } } catch { /* crimson */ }
   const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").slice(0, 2).toLowerCase());
-  if ((saved ?? (near ? "ru" : "en")) === "en") { root.lang = "en"; root.classList.add("wait"); setTimeout(() => root.classList.remove("wait"), 3000); }
-  try { const hello = sessionStorage.getItem("studio-hello"); if (hello) { sessionStorage.removeItem("studio-hello"); root.dataset.hello = hello; } } catch { if (window.name.endsWith(";hello")) { window.name = window.name.slice(0, -6); root.dataset.hello = saved; } }
+  root.lang = saved ?? (near ? "ru" : "en");
+  if (root.lang === "en") root.classList.add("wait");
+  let hello;
+  try {
+    hello = sessionStorage.getItem("studio-hello");
+    sessionStorage.removeItem("studio-hello");
+  } catch {
+    if (window.name.endsWith(";hello")) { window.name = window.name.slice(0, -6); hello = saved; }
+  }
+  if (hello === root.lang) root.dataset.hello = hello;
+  // Own both halves of arrival, even when the module graph never resolves.
+  if (root.classList.contains("wait") || root.dataset.hello) {
+    root.dataset.helloUntil = String(performance.now() + 3000);
+    setTimeout(() => {
+      root.classList.remove("wait");
+      delete root.dataset.hello;
+      delete root.dataset.helloUntil;
+      document.querySelector(".hello-box[data-arrival]")?.remove();
+    }, 3000);
+  }
   if (root.dataset.hello) { // the greeting is painted first, so its letters must be here first
     for (const part of root.dataset.hello === "ru" ? ["cyrillic", "latin"] : ["latin"]) {
       const l = document.createElement("link");

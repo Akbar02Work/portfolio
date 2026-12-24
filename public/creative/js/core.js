@@ -2,16 +2,9 @@
 import { tr } from "./lang.js";
 import { isDark, onTheme } from "./theme.js";
 
-export const motion = matchMedia("(prefers-reduced-motion: reduce)");
-export let calm = motion.matches;
-motion.addEventListener("change", () => {
-  calm = motion.matches;
-  if (!calm) return;
-  // CSS follows the media query itself. Finish finite Web Animations, including an interrupted exit.
-  for (const a of document.getAnimations()) {
-    if (a.constructor === Animation && a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
-  }
-});
+import { motion, calm } from "./motion.js";
+export { motion, calm };
+
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const span = (p, a, b) => clamp((p - a) / (b - a));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -20,8 +13,29 @@ export const out = (t) => 1 - (1 - t) ** 4;
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+/** Setup and the first measurement run in one task. Only a successful scene
+ * keeps its pinned layout. Restore the same element so the bar and rail keep
+ * their references. Retain the markup only for the duration of setup. */
+export function enhance(selector, setup) {
+  const section = $(selector);
+  const html = section.innerHTML, attrs = [...section.attributes].map(({ name, value }) => [name, value]);
+  const controller = new AbortController();
+  try {
+    section.dataset.ready = "";
+    setup(controller.signal);
+  } catch (error) {
+    controller.abort();
+    delete section.scene;
+    delete section.chapters;
+    for (const attr of [...section.attributes]) section.removeAttribute(attr.name);
+    for (const [name, value] of attrs) section.setAttribute(name, value);
+    section.innerHTML = html;
+    console.error("Could not initialise", selector, error);
+  }
+}
+
 /** Draw only on progress changes. Interactive scenes can kick the same loop and return true to keep it running. `soft`: ms it takes to catch up with the page, the same on 60 and 120 Hz. */
-export function scrub(el, draw, { enter = false, measure, soft = 38 } = {}) {
+export function scrub(el, draw, { enter = false, measure, soft = 38, signal } = {}) {
   let cur = 0, target = 0, raf = 0, last = 0, range = 1;
   const goal = () => {
     const r = el.getBoundingClientRect(), h = innerHeight;
@@ -35,7 +49,7 @@ export function scrub(el, draw, { enter = false, measure, soft = 38 } = {}) {
     const active = draw(cur, now);
     raf = active || cur !== target ? requestAnimationFrame(step) : 0;
   };
-  const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+  const kick = () => { if (!signal?.aborted && !raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
   addEventListener("scroll", () => {
     const next = goal();
     // Native wheel/touch inertia drives the page. Never replay skipped scenes after a jump.
@@ -44,14 +58,16 @@ export function scrub(el, draw, { enter = false, measure, soft = 38 } = {}) {
     target = next;
     if (jump || calm) cur = target;
     kick();
-  }, { passive: true });
+  }, { passive: true, signal });
   const redraw = () => {
+    if (signal?.aborted) return;
     measure?.();
     cur = target = goal();
     if (draw(cur, performance.now())) kick();
   };
-  addEventListener("resize", redraw);
-  motion.addEventListener("change", redraw);
+  signal?.addEventListener("abort", () => cancelAnimationFrame(raf));
+  addEventListener("resize", redraw, { signal });
+  motion.addEventListener("change", redraw, { signal });
   redraw();
   return { redraw, kick };
 }
@@ -61,7 +77,7 @@ const under = $$("[data-bar]");
 const bar = () => {
   const s = under.find((x) => { const r = x.getBoundingClientRect(); return r.top <= 27 && r.bottom > 27; }) ?? under[0]; if (!s) return;
   const root = document.documentElement;
-  root.toggleAttribute("data-top", scrollY < 6 || (s.matches(".story,.show.live") && s.getBoundingClientRect().bottom > innerHeight)); // the pinned story keeps the space under the bar empty and recolours itself
+  root.toggleAttribute("data-top", scrollY < 6 || (s.matches(".story[data-ready],.show.live") && s.getBoundingClientRect().bottom > innerHeight)); // the pinned story keeps the space under the bar empty and recolours itself
   const split = s.dataset.page === "split";
   const ink = isDark() && "night" in s.dataset ? "light" : s.dataset.bar, bg = s.dataset.page ?? getComputedStyle(s).backgroundColor;
   const page = bg === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.body).backgroundColor : bg;
@@ -231,7 +247,11 @@ const shut = () => {
 };
 $(".x", dlg).onclick = shut;
 dlg.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
-document.documentElement.classList.add("js");
+$(".nav").dataset.contacts = "";
+for (const b of $$("[data-contact]")) {
+  b.setAttribute("role", "button");
+  b.setAttribute("aria-haspopup", "dialog");
+}
 for (const b of $$("[data-contact]")) b.addEventListener("click", (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();

@@ -1,6 +1,8 @@
 // The theme: light, dark or the one of the system. The choice is shared with Business (src/hooks/useTheme.tsx).
 // In the dark theme the colour of a scene moves from the page into its letters (css/home.css), the app on the phones turns dark and night falls in the Lumingo town.
-const KEY = "theme-mode", root = document.documentElement, listeners = [], paints = [];
+import { screenURL } from "./screens.js";
+
+const KEY = "theme-mode", root = document.documentElement, listeners = new Set(), paints = [];
 const ICONS = {
   light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   dark: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
@@ -10,10 +12,10 @@ const NAMES = { light: "Светлая", dark: "Тёмная", system: "Сист
 const icon = (m) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[m]}</svg>`;
 
 export const isDark = () => root.dataset.theme === "dark"; // early.js has set it before the first paint
-export const onTheme = (fn) => listeners.push(fn);
-/** The address of an app screenshot in the current theme. */
-export const themed = (url) => url.replace(/(\/voicenotes\/.*screen-\d+)-(?:light|dark)\./, `$1-${isDark() ? "dark" : "light"}.`);
-
+export const onTheme = (fn, signal) => {
+  listeners.add(fn);
+  signal?.addEventListener("abort", () => listeners.delete(fn));
+};
 const system = matchMedia("(prefers-color-scheme: dark)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
 const read = () => { try { return /^"?(light|dark)"?$/.exec(localStorage.getItem(KEY) ?? "")?.[1] ?? "system"; } catch { return "system"; } };
 let mode = read();
@@ -23,7 +25,7 @@ const set = () => {
   const dark = wanted(), fresh = [];
   if (dark === isDark()) return fresh;
   root.dataset.theme = dark ? "dark" : "light";
-  for (const img of document.querySelectorAll("img[data-screen]")) { const url = themed(img.getAttribute("src")); if (url !== img.getAttribute("src")) { img.src = url; fresh.push(img); } }
+  for (const img of document.querySelectorAll("img[data-screen]")) { const url = screenURL(img.dataset.screen, root.lang, dark); if (url !== img.getAttribute("src")) { img.src = url; fresh.push(img); } }
   for (const fn of listeners) fn(dark);
   return fresh;
 };

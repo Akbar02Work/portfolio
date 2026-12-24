@@ -1,5 +1,4 @@
-import { frameBudget, phone } from "./body.js";
-import { $, $$, board, calm, clamp, ease, lerp, motion, out, scrub, span, toTop, travel } from "./core.js";
+import { $, $$, board, calm, clamp, ease, enhance, lerp, motion, out, scrub, span, toTop, travel } from "./core.js";
 import { tr } from "./lang.js";
 
 const XC = '900 100px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
@@ -22,10 +21,12 @@ const hero = $(".hero"), box = $(".name"), word = $(".word"), portrait = $(".man
 let run = 0; // cancels the verbs when the cover is out of sight
 
 /* The name fills the line: its letters grow from the baseline and lean gently towards the pointer. No letter gets wider than half as much again, a longer line leaves room on both sides. */
-const WIDEST = 1.5, L = letters(word, word.textContent).map((el) => ({ el, w: 0, a: 1, b: 1 }));
+const WIDEST = 1.5;
+let L;
 const pen = document.createElement("canvas").getContext("2d");
 let baseline = 0.7, base = 0, sum = 0, px = null, raf = 0, last = 0, t0 = 0, shift = 0, width = 0, left = 0;
 const measure = () => {
+  if (!L) return;
   const H = hero.clientHeight, tall = Math.min(H * (landscape.matches ? 0.46 : innerWidth > 1000 ? 0.64 : 0.46), innerWidth * 0.84);
   pen.font = XC;
   const face = pen.measureText("A"); // where the letters stand inside a line of .78em
@@ -89,6 +90,9 @@ const verbs = async (id) => {
 
 $(".cv").addEventListener("click", (e) => { const c = e.currentTarget; c.classList.add("go"); setTimeout(() => c.classList.remove("go"), 2400); });
 document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => {
+  if (!pen) return;
+  L = letters(word, word.textContent).map((el) => ({ el, w: 0, a: 1, b: 1 }));
+  hero.dataset.ready = "";
   measure();
   t0 = performance.now() + 60;
   if (seen) verbs(++run);
@@ -132,15 +136,18 @@ for (const cap of $$(".cap")) {
 }
 
 // A covered or offscreen scene must not keep scheduling timers and WebGL draws.
-function whileVisible(el, change) {
+function whileVisible(el, change, signal) {
   let inView = false, active;
   const sync = () => {
     const next = inView && visible();
     if (active !== next) { active = next; change(next); }
   };
-  new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: "-2px 0px" }).observe(el);
-  document.addEventListener("visibilitychange", sync);
-  new MutationObserver(sync).observe(contacts, { attributeFilter: ["open"] });
+  const view = new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: "-2px 0px" });
+  const dialog = new MutationObserver(sync);
+  view.observe(el);
+  document.addEventListener("visibilitychange", sync, { signal });
+  dialog.observe(contacts, { attributeFilter: ["open"] });
+  signal?.addEventListener("abort", () => { view.disconnect(); dialog.disconnect(); });
 }
 whileVisible(hero, (active) => {
   if (active === seen) return;
@@ -178,77 +185,81 @@ const develop = (phone) => {
 const preview = { lazy: true, frontOnly: true };
 
 /* ---------- AI Voice Notes: the title sounds by itself, one short scroll settles it ---------- */
-{
-  const sec = $(".vn"), title = $(".vn h2"), L = split(title), U = $$(".fan .u");
-  // On touch screens share one full-size phone's pixel allowance across the fan.
-  const budget = frameBudget(), maxPixels = matchMedia("(pointer:coarse)").matches ? 6.5e6 / U.length : undefined;
-  const F = U.map((u) => phone($(".phone", u), { ...preview, budget, maxPixels })), reveal = develop(U[1]);
-  let p = 0, live = false, id = 0, w = 1, tall = 1, titleY = 0, scale = 1, center = 0;
-  // The title enters a viewport before the phones. Warm one shell per idle period.
-  const pending = [F[1], F[0], F[2]];
-  let queued = false;
-  const schedule = () => {
-    if (queued || !live || !pending.length) return;
-    // On the way to the top the CSS frames suffice. If the user stops here,
-    // the same signal resumes loading without another scroll.
-    if (returnTrip && !returnTrip.aborted) {
-      returnTrip.addEventListener("abort", schedule, { once: true });
-      return;
-    }
-    queued = true;
-    const next = () => {
-      queued = false;
-      if (!live) return;
-      pending.shift().wake();
-      schedule();
+// A separate module entry waits for body.js before native fragment navigation.
+// A failed import keeps this card short without blocking the other home scenes.
+export function startFan(frameBudget, phone) {
+  enhance(".vn", (signal) => {
+    const sec = $(".vn"), title = $(".vn h2"), L = split(title), U = $$(".fan .u");
+    // On touch screens share one full-size phone's pixel allowance across the fan.
+    const budget = frameBudget(), maxPixels = matchMedia("(pointer:coarse)").matches ? 6.5e6 / U.length : undefined;
+    const F = U.map((u) => phone($(".phone", u), { ...preview, budget, maxPixels, signal })), reveal = develop(U[1]);
+    let p = 0, live = false, id = 0, w = 1, tall = 1, titleY = 0, scale = 1, center = 0;
+    // The title enters a viewport before the phones. Warm one shell per idle period.
+    const pending = [F[1], F[0], F[2]];
+    let queued = false;
+    const schedule = () => {
+      if (queued || !live || !pending.length) return;
+      // On the way to the top the CSS frames suffice. If the user stops here,
+      // the same signal resumes loading without another scroll.
+      if (returnTrip && !returnTrip.aborted) {
+        returnTrip.addEventListener("abort", schedule, { once: true });
+        return;
+      }
+      queued = true;
+      const next = () => {
+        queued = false;
+        if (!live) return;
+        pending.shift().wake();
+        schedule();
+      };
+      if (window.requestIdleCallback) requestIdleCallback(next, { timeout: 350 });
+      else setTimeout(next, 60);
     };
-    if (window.requestIdleCallback) requestIdleCallback(next, { timeout: 350 });
-    else setTimeout(next, 60);
-  };
-  const wave = (now) => {
-    const quiet = calm ? 1 : ease(span(p, 0.02, 0.24)), t = now / 1000;
-    L.forEach((s, i) => {
-      const v = 0.3 + 0.95 * Math.abs(Math.sin(t * 2.1 + i * 0.85) * Math.sin(t * 1.3 + i * 0.37));
-      s.style.transform = `scaleY(${lerp(v, 1, quiet)})`;
-    });
-    id = live && quiet < 1 && !calm ? requestAnimationFrame(wave) : 0;
-  };
-  whileVisible(sec, (active) => {
-    live = active;
-    if (live) { schedule(); id ||= requestAnimationFrame(wave); }
-    else { cancelAnimationFrame(id); id = 0; }
+    const wave = (now) => {
+      const quiet = calm ? 1 : ease(span(p, 0.02, 0.24)), t = now / 1000;
+      L.forEach((s, i) => {
+        const v = 0.3 + 0.95 * Math.abs(Math.sin(t * 2.1 + i * 0.85) * Math.sin(t * 1.3 + i * 0.37));
+        s.style.transform = `scaleY(${lerp(v, 1, quiet)})`;
+      });
+      id = live && quiet < 1 && !calm ? requestAnimationFrame(wave) : 0;
+    };
+    whileVisible(sec, (active) => {
+      live = active;
+      if (live) { schedule(); id ||= requestAnimationFrame(wave); }
+      else { cancelAnimationFrame(id); id = 0; }
+    }, signal);
+    scrub(sec, (v, now) => {
+      const moving = p < 0.24 || v < 0.24;
+      p = v;
+      if (live && moving && !calm) id ||= requestAnimationFrame(wave);
+      if (calm && moving) L.forEach((s) => s.style.removeProperty("transform"));
+      const side = landscape.matches, wide = innerWidth > 1000 && !side, lift = ease(span(p, 0.1, 0.42)), fan = out(span(p, 0.4, 0.78));
+      title.style.transform = `translateX(${side ? -lift * innerWidth * 0.28 : 0}px) translateY(${lift * titleY}px) scale(${lerp(1, scale, lift)})`;
+      // They come up half turned, showing the metal side, and open like a fan; the outer two keep a side to you.
+      F.forEach((f, i) => {
+        const k = i - 1, up = out(span(p, k ? 0.24 : 0.1, k ? 0.62 : 0.52));
+        f.pose({ x: (k * (wide ? 0.78 : 0.5) * w + (side ? innerWidth * 0.19 : wide ? 0.12 * w : 0)) * fan, y: center + (1 - up) * 1.1 * tall, s: k ? 0.86 : 1, rx: (1 - up) * 16, ry: k ? -k * lerp(4, 24, fan) : (1 - up) * -34, rz: k * 8 * fan }, now);
+      });
+      reveal(span(p, 0.6, 0.97));
+    }, { signal, measure: () => {
+      for (const f of F) f.size();
+      const r = $(".phone", U[1]), side = landscape.matches;
+      const h = r.offsetHeight;
+      w = r.offsetWidth; tall = U[1].clientHeight;
+      // Leave room for the fixed nav, then fit the title above the phones or beside them.
+      const bottom = innerWidth > 1000 || side ? tall - 20 : $(".cap", sec).offsetTop - 18;
+      const top = side ? 62 : bottom - h;
+      const font = parseFloat(getComputedStyle(title).fontSize);
+      const slack = Math.max(0, top - 74 - font * 0.78);
+      center = (top + bottom - tall) / 2 - (side ? 0 : slack * 0.25);
+      titleY = side ? 66 - tall * 0.4 : (64 + top - tall) / 2 - slack * 0.12;
+      scale = side ? 0.4 : Math.min(1, Math.max(40, top - 74) / (font * 0.78));
+    } });
   });
-  scrub(sec, (v, now) => {
-    const moving = p < 0.24 || v < 0.24;
-    p = v;
-    if (live && moving && !calm) id ||= requestAnimationFrame(wave);
-    if (calm && moving) L.forEach((s) => s.style.removeProperty("transform"));
-    const side = landscape.matches, wide = innerWidth > 1000 && !side, lift = ease(span(p, 0.1, 0.42)), fan = out(span(p, 0.4, 0.78));
-    title.style.transform = `translateX(${side ? -lift * innerWidth * 0.28 : 0}px) translateY(${lift * titleY}px) scale(${lerp(1, scale, lift)})`;
-    // They come up half turned, showing the metal side, and open like a fan; the outer two keep a side to you.
-    F.forEach((f, i) => {
-      const k = i - 1, up = out(span(p, k ? 0.24 : 0.1, k ? 0.62 : 0.52));
-      f.pose({ x: (k * (wide ? 0.78 : 0.5) * w + (side ? innerWidth * 0.19 : wide ? 0.12 * w : 0)) * fan, y: center + (1 - up) * 1.1 * tall, s: k ? 0.86 : 1, rx: (1 - up) * 16, ry: k ? -k * lerp(4, 24, fan) : (1 - up) * -34, rz: k * 8 * fan }, now);
-    });
-    reveal(span(p, 0.6, 0.97));
-  }, { measure: () => {
-    for (const f of F) f.size();
-    const r = $(".phone", U[1]), side = landscape.matches;
-    const h = r.offsetHeight;
-    w = r.offsetWidth; tall = U[1].clientHeight;
-    // Leave room for the fixed nav, then fit the title above the phones or beside them.
-    const bottom = innerWidth > 1000 || side ? tall - 20 : $(".cap", sec).offsetTop - 18;
-    const top = side ? 62 : bottom - h;
-    const font = parseFloat(getComputedStyle(title).fontSize);
-    const slack = Math.max(0, top - 74 - font * 0.78);
-    center = (top + bottom - tall) / 2 - (side ? 0 : slack * 0.25);
-    titleY = side ? 66 - tall * 0.4 : (64 + top - tall) / 2 - slack * 0.12;
-    scale = side ? 0.4 : Math.min(1, Math.max(40, top - 74) / (font * 0.78));
-  } });
 }
 
 /* ---------- Lumingo: she hops along the name, every letter answers in its own language ---------- */
-{
+enhance(".lu", (signal) => {
   const sec = $(".lu"), h2 = $(".lu h2"), L = split(h2), cat = $(".lu .cat"), img = $("img", cat), hey = $(".hi", cat), cards = $$(".cards>li"), hours = $(".hrs b"), why = $$(".why button"), todo = $(".todo"), tasks = $$("button", todo);
   let P = [], tops = [], catWidth = 0, kick = 0, p = 0, said = -1, picked = false, begun = false;
   // The first task is ticked off for you on arrival, the rest are yours.
@@ -333,14 +344,14 @@ const preview = { lazy: true, frontOnly: true };
     if (hours.textContent !== count) hours.textContent = count;
     cards[1].style.setProperty("--v", h * 0.872); cards[1].classList.toggle("on", h > 0.97);
   };
-  const { redraw } = scrub(sec, draw, { measure: build });
+  const { redraw } = scrub(sec, draw, { measure: build, signal });
   document.fonts.load("900 100px Unbounded", "Lumingo").catch(() => {}).then(redraw);
   let k = 0;
   cat.onclick = () => { greet(hey, ++k + 2); if (!calm) img.animate({ transform: ["none", "translateY(-90%) rotate(180deg)", "rotate(360deg)"] }, { duration: 700, easing: "cubic-bezier(.4,0,.3,1)" }); };
-}
+});
 
 /* ---------- Bio: a phrase opens in place and takes the section into its colour ---------- */
-{
+enhance(".ab", (signal) => {
   const ab = $(".ab"), bio = $(".bio"), Q = $$(".q");
   const opened = []; // the last one gives the colour
   /* The closed text is centred once and its top stays there: whatever opens grows downwards and the page never has to move. */
@@ -351,9 +362,13 @@ const preview = { lazy: true, frontOnly: true };
     for (const q of opened) q.nextElementSibling.hidden = false;
     ab.style.alignItems = "flex-start"; bio.style.marginTop = `${top}px`;
   };
-  center(); document.fonts.ready.then(center); addEventListener("resize", center);
+
   for (const q of Q) {
+    q.setAttribute("role", "button");
+    q.setAttribute("aria-expanded", "false");
+    q.tabIndex = 0;
     const m = q.nextElementSibling;
+    m.hidden = true;
     let i = 0;
     m.innerHTML = m.textContent.replace(/[^\s]+/g, (w) => `<i style="--i:${i++}">${w}</i>`);
     q.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); q.click(); } };
@@ -366,10 +381,13 @@ const preview = { lazy: true, frontOnly: true };
       ab.style.backgroundColor = ab.dataset.page;
     };
   }
-}
+  center();
+  document.fonts.ready.then(center);
+  addEventListener("resize", center, { signal });
+});
 
 /* ---------- Footer: the headline makes room for the contact stripes ---------- */
-{
+enhance("footer", (signal) => {
   const f = $("footer"), h2 = $("footer h2"), L = split(h2), rows = board($(".rows"));
   let wordW, H, gap, font, pad;
   const measure = () => {
@@ -382,13 +400,14 @@ const preview = { lazy: true, frontOnly: true };
     const t = ease(span(p, 0.06, 0.42)), wide = innerWidth > 1000, s = Math.min(wide ? 0.235 : 0.42, (gap - 10) / (font * 0.78)), W = innerWidth;
     h2.style.transform = `translate(${lerp(0, pad - ((W - wordW) / 2) * s, t)}px,${lerp(0, 54 + gap / 2 - (H / 2) * s, t)}px) scale(${lerp(1, s, t)})`;
     rows.forEach((r, i) => { const q = 1 - (1 - span(p, 0.26 + i * 0.07, 0.7 + i * 0.07)) ** 3; r.style.translate = `${(i % 2 ? 101 : -101) * (1 - q)}% 0`; });
-  }, { measure, soft: 60 });
+  }, { measure, soft: 60, signal });
   document.fonts.ready.then(redraw);
-  scrub(f, (p) => L.forEach((l, i) => { const t = out(span(p, 0.35 + i * 0.05, 0.7 + i * 0.05)); l.style.transform = `translateY(${(1 - t) * 60}%) scaleY(${lerp(0.15, 1, t)})`; l.style.transformOrigin = "50% 100%"; }), { enter: true, soft: 60 });
+  scrub(f, (p) => L.forEach((l, i) => { const t = out(span(p, 0.35 + i * 0.05, 0.7 + i * 0.05)); l.style.transform = `translateY(${(1 - t) * 60}%) scaleY(${lerp(0.15, 1, t)})`; l.style.transformOrigin = "50% 100%"; }), { enter: true, soft: 60, signal });
+  $(".up", f).hidden = false;
   $(".up", f).onclick = () => {
     returnTrip = toTop();
   };
-}
+});
 
 /* ---------- "About" is several scenes away: its colour rises over the page like the contact sheet and opens on the text ---------- */
 {

@@ -300,7 +300,7 @@ export function adaptiveViewport(cv, render, budget = frameBudget()) {
 }
 
 /** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. A `lazy` phone keeps its CSS body until `wake()`. `paint`: a colour of its own instead of the picked one. `mark`: a picture for the back instead of the drawn logo. */
-export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, maxPixels = 6.5e6, frontOnly = false, budget } = {}) {
+export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, maxPixels = 6.5e6, frontOnly = false, budget, signal } = {}) {
   const st = rig.parentNode, ph = $(".ph", rig), cv = document.createElement("canvas"), G = {};
   let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(paint ?? COLORS[current()][1]), fade = null;
   const link = (gl, vs, fs) => {
@@ -384,7 +384,7 @@ export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, 
   cv.addEventListener("webglcontextrestored", open);
   if (!paint) onTint((i) => {
     fade = { from: color, to: linear(COLORS[i][1]), start: performance.now() };
-  });
+  }, signal);
   return {
     wake() { if (!gl && !opening) open(); },
     size() {

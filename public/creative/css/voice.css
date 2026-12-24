@@ -16,13 +16,9 @@ h2{font-weight:600;letter-spacing:-.045em;line-height:1;font-size:clamp(40px,6.2
 .story{position:relative;overflow:clip;background-color:var(--loud);--more:calc(100lvh - 100svh);--phone:min(82svh,900px);--half:calc(var(--phone)/4.116)}
 /* Three layouts. In a landscape window the text stands beside the phone and its place is counted from the edge of the phone. In a portrait one the text lies under it. In a low landscape window (a phone on its side) the phone stays large and runs off the lower edge. voice.js asks the same question, see STACK. */
 /* The scene is laid out for the smallest window. --more is the strip that opens when the bars of a phone browser fold away: the colours and the phone go on into it. */
-.story .st{min-height:0;overflow:visible;clip-path:inset(0 0 calc(var(--more)*-1))}html:not(.js) .fr>img{visibility:visible}
-/* Without scripts the first screen stays as it is and the words of the other scenes follow it as a plain text. An absolute child of a grid is placed inside its cell. */
-html:not(.js) .story .st{position:relative;height:auto;display:grid;grid-template:100svh/minmax(0,1fr);justify-items:center;text-align:center;row-gap:28px;padding-bottom:90px;overflow:clip}html:not(.js) .st>*{grid-area:1/1/2/2}
-html:not(.js) .story .st>:is(.e1,.e2,.steps){visibility:visible;position:static;translate:none;width:min(620px,100% - 2*var(--side));color:var(--ink)}html:not(.js) .st>.e1{grid-row:2/3;margin-top:40px}html:not(.js) .st>.e2{grid-row:3/4}html:not(.js) .st>.steps{grid-row:4/5;display:grid;gap:44px;margin-top:40px}
-html:not(.js) .steps li{position:static;translate:none;width:auto}html:not(.js) .story h2{color:inherit;font-size:clamp(34px,4vw,56px)}html:not(.js) .steps p{margin:12px auto 0}html:not(.js) .go{margin-inline:auto}html:not(.js) .wo{opacity:1;translate:none}html:not(.js) .who{justify-self:stretch;text-align:left}@media(scripting:none){.hear{display:none}}@media(max-height:520px) and (min-aspect-ratio:6/5){html:not(.js) .st>.e1{margin-top:calc(24svh + 24px)}}
+.story .st{min-height:0;overflow:visible;clip-path:inset(0 0 calc(var(--more)*-1))}
 /* The first measurement builds the captions before the story can play. */
-.story:not([data-page]) :is(.end,.steps,.tint){visibility:hidden}
+.story[data-ready]:not([data-page]) :is(.end,.steps,.tint){visibility:hidden}
 .project-transition .story .st{background:var(--loud)}.nav{letter-spacing:-.02em}
 /* speech */
 .say{position:absolute;left:0;right:0;top:50%;translate:0 -58%;font-size:clamp(36px,min(6.7vw,12.5svh),112px);line-height:1.08;letter-spacing:-.045em;font-weight:500;z-index:8}.say.main{color:var(--tint)}
@@ -117,3 +113,20 @@ html:not(.js) .steps li{position:static;translate:none;width:auto}html:not(.js) 
 @media(max-width:345px){.gh.gh,.go .pf b{font-size:13px}.go .pf{padding-inline:7px;gap:5px}}
 @media(max-height:680px){
 .story{--labels-gap:48px}}
+/* Linear story, with the original screen and working project links. */
+.story:not([data-ready]) .st{display:grid;position:relative;height:auto;justify-items:center;text-align:center;gap:28px;padding:96px var(--side) 80px}
+.story:not([data-ready]) .st>:not(.who,.rig,.end,.steps,.tint,.place),.story:not([data-ready]) :is(.hear,.sws,.grab,.sb){display:none}
+.story:not([data-ready]) .st :is(.who,.end,.steps,.steps li,.tint,.place){position:static;visibility:visible;translate:none;transform:none;width:min(620px,100%);color:inherit}
+.story:not([data-ready]) .st .rig{position:relative;inset:auto;translate:none;width:min(240px,72vw);height:auto;perspective:none}
+.story:not([data-ready]) .st .place{order:1;display:grid;gap:24px;clip-path:none}
+.story:not([data-ready]) .place :is(.or,canvas,.hf,.col>.wo){display:none}
+.story:not([data-ready]) .st .place :is(.pl,.col,.t,.fs,.fc){position:static;display:block;width:auto;white-space:normal;rotate:none;transform:none;translate:none}
+.story:not([data-ready]) .place .t{font-size:26px;margin-bottom:12px}
+.story:not([data-ready]) .place .fs .fc{display:flex;font-size:16px;margin:6px auto}
+.story:not([data-ready]) .fr>img{visibility:visible;opacity:1}
+.story:not([data-ready]) .who{order:-1;justify-content:center}
+.story:not([data-ready]) .steps{display:grid;gap:32px}
+.story:not([data-ready]) h2{color:inherit;font-size:clamp(32px,5vw,54px)}
+.story:not([data-ready]) :is(.steps,.tint) p{margin:12px auto 0}
+.story:not([data-ready]) .go{margin-inline:auto}
+.story:not([data-ready]) .wo{opacity:1;translate:none}
