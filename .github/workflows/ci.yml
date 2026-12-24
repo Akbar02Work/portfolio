@@ -5,38 +5,68 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
+# Only supersede earlier PR checks. A push to main has its own release status.
+concurrency:
+  group: portfolio-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  VITE_SOURCEMAP: "true"
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
+      - run: npm ci
+      - run: npm run ci
 
-      - name: Install Business dependencies
-        run: npm ci
-
-      - name: Install Playwright Browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Full CI pipeline
-        run: npm run ci:full
-        env:
-          VITE_SOURCEMAP: "true"
-
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      # Distribute individual tests. Each runner still renders only one page at a time.
+      - run: npx playwright test --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Save Playwright failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-failures-${{ github.run_attempt }}
+          name: playwright-chromium-${{ matrix.shard }}-${{ github.run_attempt }}
           retention-days: 3
           if-no-files-found: ignore
           path: |
             test-results/**/trace.zip
             test-results/**/test-failed-*.png
             test-results/**/scene.json
+
+  portfolio-ci:
+    if: always()
+    needs: [build, chromium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every check
+        env:
+          BUILD: ${{ needs.build.result }}
+          CHROMIUM: ${{ needs.chromium.result }}
+        run: test "$BUILD" = success && test "$CHROMIUM" = success
