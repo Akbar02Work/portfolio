@@ -452,6 +452,13 @@ test("Creative Voice Notes: every scene on a phone fills the height with even ma
 
 test("Creative Voice Notes: the phone turns by hand, sideways for good, up and down only while it is held, and never fast", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
+  // This test measures the HTML phone's transform. Use its CSS body so software WebGL cannot stall the frame samples.
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = new Proxy(getContext, {
+      apply: (original, canvas, args) => args[0] === "webgl2" ? null : Reflect.apply(original, canvas, args),
+    });
+  });
   await page.goto("/creative/voicenotes");
   await expect(page.locator(".story")).toHaveAttribute("data-page", /./);
   await page.evaluate(() => scrollTo({ top: innerHeight * 8.1, behavior: "instant" }));
