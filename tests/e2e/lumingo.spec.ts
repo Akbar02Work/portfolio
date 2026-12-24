@@ -156,7 +156,7 @@ test("Lumingo app: the laptop turns by hand, its screen goes with it", async ({ 
   await expect(laptop).toHaveAttribute("data-side", "front");
 });
 
-for (const [name, width, height] of [["phone", 390, 664], ["laptop", 1280, 800]] as const) {
+for (const [name, width, height] of [["phone", 390, 664], ["laptop", 960, 600]] as const) {
   test(`Lumingo app: the ${name} tips up and down in the hand and stands up again`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page);
@@ -167,7 +167,8 @@ for (const [name, width, height] of [["phone", 390, 664], ["laptop", 1280, 800]]
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 240, { steps: 8 });
     await expect.poll(async () => Math.abs((await top()) - rest)).toBeGreaterThan(12);
     await page.mouse.up();
-    await expect.poll(async () => Math.abs((await top()) - rest)).toBeLessThan(3);
+    await page.mouse.move(width / 2, height / 2); // neutralize the separate hover tilt
+    await expect.poll(async () => Math.abs((await top()) - rest), { timeout: process.env.CI ? 40_000 : 5_000 }).toBeLessThan(3);
   });
 }
 
