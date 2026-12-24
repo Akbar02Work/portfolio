@@ -102,8 +102,14 @@ per-page startup budgets and reproducible browser measurements.
 `npm run test:e2e` builds the site and runs Playwright. The local server in
 `scripts/serve-static.mjs` reads `vercel.json` to test redirects, rewrites and
 404 responses. It emulates a subset of Vercel’s routing rules.
-For other engines, install them with `npx playwright install firefox webkit`, then
-run `npx playwright test --browser=firefox` or `--browser=webkit` after a build.
+For the additional CI checks, install `npx playwright install firefox webkit`, then
+run `npx playwright test --browser=firefox --browser=webkit --grep @compat`
+after a build. Some of the full Chromium suite uses CDP.
+
+The `portfolio-ci` job requires the build, all six Chromium shards and both
+smoke suites. It runs on pull requests and again on pushes to main. See the
+[release procedure](docs/audits/creative-lab.md#release) for the separate
+Vercel candidate check and the limits of the GitHub status.
 
 ## Configuration and release
 
