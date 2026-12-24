@@ -97,14 +97,22 @@ test("the project addresses open their cases in Business with their own link pre
 
 test("a link to Creative carries the picture and the title of its page and language", async ({ request }) => {
   for (const [path, picture, title] of [
-    ["/creative/", "og-image-ru.png", "Android-разработчик"], ["/creative/?lang=en", "og-image.png", "Android engineer"],
-    ["/creative/voicenotes", "og-voicenotes-ru.png", "AI Voice Notes"], ["/creative/voicenotes?lang=en", "og-voicenotes.png", "AI Voice Notes"],
-    ["/creative/lumingo", "og-lumingo-ru.png", "Lumingo"], ["/creative/lumingo?lang=en", "og-lumingo.png", "Lumingo"],
+    ["/creative/", "og-image-ru.png", "Android-разработчик"], ["/creative/en", "og-image.png", "Android engineer"],
+    ["/creative/voicenotes", "og-voicenotes-ru.png", "AI Voice Notes"], ["/creative/voicenotes/en", "og-voicenotes.png", "AI Voice Notes"],
+    ["/creative/lumingo", "og-lumingo-ru.png", "Lumingo"], ["/creative/lumingo/en", "og-lumingo.png", "Lumingo"],
   ]) {
     const html = await (await request.get(path)).text(), tag = (name: string) => new RegExp(`property="${name}" content="([^"]+)"`).exec(html)?.[1] ?? "";
+    const english = path.endsWith("/en");
+    expect(html).toContain(`<html lang="${english ? "en" : "ru"}">`);
+    expect(html).toContain(`rel="canonical" href="${SITE_URL}${path}"`);
+    expect(tag("og:url")).toBe(SITE_URL + path);
+    if (english) {
+      const legacy = path.replace(/\/en$/, "").replace(/^\/creative$/, "/creative/") + "?lang=en";
+      expect(await (await request.get(legacy)).text()).toBe(html);
+    }
     expect(tag("og:image"), path).toBe(`${SITE_URL}/creative/${picture}`);
     expect(tag("og:title"), path).toContain(title);
-    expect(/[а-яё]/i.test(tag("og:description")), path).toBe(!path.includes("lang=en"));
+    expect(/[а-яё]/i.test(tag("og:description")), path).toBe(!english);
     expect((await request.get(`/creative/${picture}`)).status()).toBe(200);
   }
 });

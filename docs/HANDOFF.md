@@ -101,8 +101,9 @@
   9 месяцев, на мосту Lumingo год.
 - Без JavaScript и при сбое загрузки скриптов все тексты и ссылки остаются на странице
   (`html:not(.js)` в стилях).
-- Превью ссылок своё у каждой страницы и языка. Английское отдаётся по адресу с `?lang=en`:
-  сборка кладёт рядом `en.html`, `lumingo.en.html` и `voicenotes.en.html`, правила в `vercel.json`.
+- Превью ссылок своё у каждой страницы и языка. Английские адреса — `/creative/en`,
+  `/creative/lumingo/en` и `/creative/voicenotes/en`. Старые ссылки с `?lang=en` ведут на них.
+  Сборка кладёт рядом `en.html`, `lumingo.en.html` и `voicenotes.en.html`, правила в `vercel.json`.
 
 ## Проекты и материалы
 

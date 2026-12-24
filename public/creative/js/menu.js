@@ -3,7 +3,7 @@ import { $, $$, calm } from "./core.js";
 import { settings, tr } from "./lang.js";
 
 const root = document.documentElement, open = $(".nav .burger"), nav = $(".nav"), narrow = matchMedia("(max-width:900px)");
-const here = location.pathname.replace(/\.html$/, "").split("/").pop(), about = $('.nav a[href$="#about"]').getAttribute("href");
+const here = location.pathname.replace(/(\/en|\.html)$/, "").split("/").pop(), about = $('.nav a[href$="#about"]').getAttribute("href");
 const PROJECTS = [["voicenotes", "AI Voice Notes", ""], ["lumingo", "Lumingo", '<img src="img/lumi-wink.webp" alt="" loading="lazy">']];
 
 const menu = document.createElement("dialog");
@@ -11,7 +11,7 @@ menu.className = "menu"; menu.id = "menu"; menu.setAttribute("aria-label", tr("�
 menu.innerHTML = `<header class="bar-w">${$(".aka", nav).outerHTML}<div>${$(".vs", nav).outerHTML}<button class="burger" type="button" aria-label="${tr("Закрыть меню")}">${$("svg", open).outerHTML}</button></div></header>
   <ul>
     <li class="m-work"><button type="button" aria-expanded="false"><b>${tr("Проекты")}</b><i class="plus"></i></button></li>
-    ${PROJECTS.map(([page, name, art]) => `<li class="sub m-${page}" inert><a href="${page}"${page === here ? ' aria-current="page"' : ""}><b>${name}</b>${art}</a></li>`).join("")}
+    ${PROJECTS.map(([page, name, art]) => `<li class="sub m-${page}" inert><a href="${page}${location.pathname.endsWith("/en") ? "/en" : ""}"${page === here ? ' aria-current="page"' : ""}><b>${name}</b>${art}</a></li>`).join("")}
     <li class="m-about"><a href="${about}"><b>${tr("Обо мне")}</b><img src="img/portrait.webp" alt="" loading="lazy"></a></li>
     <li class="m-contact"><button type="button" aria-haspopup="dialog"><b>${tr("Контакты")}</b></button></li>
   </ul>

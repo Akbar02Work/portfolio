@@ -69,7 +69,11 @@ root.classList.remove("wait");
 /* The switch: remembers the choice, reopens the page in the other language and returns to the same place. */
 const next = lang === "ru" ? "en" : "ru", KEY = "studio-scroll";
 const remember = () => {
-  if (/[?&]lang=/.test(location.search)) history.replaceState(null, "", location.search.replace(/([?&]lang=)\w+/, `$1${next}`) + location.hash);
+  const url = new URL(location.href);
+  url.pathname = url.pathname.replace(/\/en$/, "").replace(/\/creative$/, "/creative/");
+  if (next === "en") url.pathname = url.pathname.replace(/\/?$/, "/en");
+  url.searchParams.delete("lang");
+  history.replaceState(history.state, "", url);
   try { localStorage.setItem("locale", next); } catch { window.name = `locale=${next};y=${scrollY / innerHeight}`; }
   try { sessionStorage.setItem(KEY, String(scrollY / innerHeight)); if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch { /* opens at the top */ }
 };

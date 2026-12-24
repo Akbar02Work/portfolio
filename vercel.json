@@ -126,12 +126,6 @@
       ],
       "destination": "/creative/en",
       "permanent": false
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/creative/en",
-      "destination": "/creative/en.html"
     },
     {
       "source": "/creative/lumingo",
@@ -142,7 +136,8 @@
           "value": "en"
         }
       ],
-      "destination": "/creative/lumingo.en.html"
+      "destination": "/creative/lumingo/en",
+      "permanent": false
     },
     {
       "source": "/creative/voicenotes",
@@ -153,6 +148,21 @@
           "value": "en"
         }
       ],
+      "destination": "/creative/voicenotes/en",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/creative/en",
+      "destination": "/creative/en.html"
+    },
+    {
+      "source": "/creative/lumingo/en",
+      "destination": "/creative/lumingo.en.html"
+    },
+    {
+      "source": "/creative/voicenotes/en",
       "destination": "/creative/voicenotes.en.html"
     },
     {

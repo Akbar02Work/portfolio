@@ -71,7 +71,7 @@
   addEventListener("click", (e) => {
     const a = e.target.closest?.("a[href]"); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== "_self")) return;
     const to = new URL(a.href), here = kindOf(location.pathname); if (to.origin !== location.origin || !isHome(to.pathname)) return;
-    if (here === "creative" && kindOf(to.pathname) === here && to.hash === "#work" && !isHome(location.pathname)) store.set(GO, { project: location.pathname.replace(/\.html$/, "").split("/").pop() });
+    if (here === "creative" && kindOf(to.pathname) === here && to.hash === "#work" && !isHome(location.pathname)) store.set(GO, { project: location.pathname.replace(/(\/en|\.html)$/, "").split("/").pop() });
   });
 
   const go = store.take(GO), type = performance.getEntriesByType("navigation")[0]?.type;
