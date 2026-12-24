@@ -107,19 +107,29 @@ test("Lumingo app: Lumi sits on the edge while the device moves under her", asyn
   await scene(page, 2);
   await page.locator(".lap[data-view='2']").waitFor();
   // from one side of the page to the other: she leans, never leaves the upper edge of the lid, and comes to rest
-  const seen = await page.evaluate(() => new Promise<{ lean: number; high: number; end: number }>((done) => {
-    const el = document.querySelector<HTMLElement>(".show")!, lumi = el.querySelector<HTMLElement>(".lumi")!, room = el.offsetHeight - innerHeight, t0 = performance.now(), tops: number[] = []; let lean = 0;
+  const seen = await page.evaluate(() => new Promise<{ lean: number; high: number }>((done) => {
+    const el = document.querySelector<HTMLElement>(".show")!, lumi = el.querySelector<HTMLElement>(".lumi")!, room = el.offsetHeight - innerHeight, tops: number[] = [];
+    let lean = 0, elapsed = 0, last = performance.now(), arrival = 0;
     const skew = () => Math.abs(parseFloat(lumi.style.transform.split("skewX(")[1]));
     const frame = (now: number) => {
-      const t = Math.min(1, (now - t0) / 700); scrollTo({ top: el.offsetTop + (room * (2 + t)) / 6.4, behavior: "instant" });
+      // Match the spring's maximum time step so slow rendering still samples the full move.
+      elapsed += Math.min(32, Math.max(0, now - last)); last = now;
+      const t = Math.min(1, elapsed / 700);
+      if (!arrival) {
+        scrollTo({ top: el.offsetTop + (room * (2 + t)) / 6.4, behavior: "instant" });
+        if (t === 1) arrival = now;
+      }
       lean = Math.max(lean, skew()); tops.push(parseFloat(lumi.style.transform.split(",")[1]));
-      if (now - t0 < 2600) requestAnimationFrame(frame); else done({ lean, high: Math.min(tops[0], tops.at(-1)!) - Math.min(...tops), end: skew() });
+      if (!arrival || now - arrival < 700) requestAnimationFrame(frame);
+      else done({ lean, high: Math.min(tops[0], tops.at(-1)!) - Math.min(...tops) });
     };
     requestAnimationFrame(frame);
   }));
   expect(seen.lean).toBeGreaterThan(1); expect(seen.lean).toBeLessThan(12);
   expect(seen.high).toBeLessThan(12);
-  expect(seen.end).toBeLessThan(0.1);
+  await expect.poll(() => page.locator(".show .lumi").evaluate((el) =>
+    Math.abs(parseFloat((el as HTMLElement).style.transform.split("skewX(")[1]))
+  )).toBeLessThan(0.1);
 });
 
 test("Lumingo app: the phone turns by hand and comes back to face you", async ({ page }) => {
