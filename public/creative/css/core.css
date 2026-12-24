@@ -9,7 +9,7 @@ html.turn *{transition:none!important}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;overflow-x:clip;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .wait img[data-screen],.pending-demo .demo img[data-screen],
-.vn[data-ready] .fan img[loading=lazy],.show.live .fr img[loading=lazy]{display:none}
+.vn.reel .fan img[loading=lazy],.show.live .fr img[loading=lazy]{display:none}
 h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}img,video{display:block;max-width:100%;height:auto}
 a{color:inherit}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;letter-spacing:inherit}
 :focus-visible{outline:3px solid currentColor;outline-offset:4px}
