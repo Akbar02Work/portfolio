@@ -178,10 +178,10 @@ export async function town(cv) {
       resting = false;
       size();
     }
-    const now = performance.now(), d = now - was;
+    const now = performance.now(), d = was ? now - was : 0;
     was = now;
-    if (d > 400) { run = 0; pace = 16; return; }
-    // A very slow idle loop spends its entire budget on ambient motion.
+    // A single pause says little about motion. Repeated idle frames above
+    // 400 ms still count, or the slowest renderers never stop drawing.
     if (!going) {
       run = 0; pace = 16;
       if (d > 70 && ++slowIdle >= 6) lazy = true;
@@ -189,6 +189,7 @@ export async function town(cv) {
       return;
     }
     slowIdle = 0;
+    if (d > 400) { run = 0; pace = 16; return; }
     pace += (Math.min(d, 120) - pace) * 0.1;
     run++;
     if (run < (pace > 45 ? 8 : 20) || steady) return;
