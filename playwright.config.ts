@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   // The Linux runner renders WebGL in software. Run one browser test at a time.
   workers: ci ? 1 : undefined,
+  forbidOnly: ci,
   failOnFlakyTests: ci,
   timeout: ci ? 90_000 : 30_000,
   expect: { timeout: ci ? 15_000 : 5_000 },

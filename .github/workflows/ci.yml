@@ -29,13 +29,21 @@ jobs:
       - run: npm ci
       - run: npm run ci
 
-  chromium:
+  browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        include:
+          - { engine: chromium, shard: "1/6" }
+          - { engine: chromium, shard: "2/6" }
+          - { engine: chromium, shard: "3/6" }
+          - { engine: chromium, shard: "4/6" }
+          - { engine: chromium, shard: "5/6" }
+          - { engine: chromium, shard: "6/6" }
+          - { engine: webkit, shard: smoke }
+          - { engine: firefox, shard: smoke }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -43,15 +51,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: npm run build
       # Distribute individual tests. Each runner still renders only one page at a time.
-      - run: npx playwright test --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Run browser checks
+        env:
+          ENGINE: ${{ matrix.engine }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = smoke ]; then
+            npx playwright test --browser="$ENGINE" --grep @compat
+          else
+            npx playwright test --fully-parallel --shard="$SHARD"
+          fi
       - name: Save Playwright failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-chromium-${{ matrix.shard }}-${{ github.run_attempt }}
+          name: playwright-${{ matrix.engine }}-${{ strategy.job-index }}-${{ github.run_attempt }}
           retention-days: 3
           if-no-files-found: ignore
           path: |
@@ -61,12 +78,12 @@ jobs:
 
   portfolio-ci:
     if: always()
-    needs: [build, chromium]
+    needs: [build, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Require every check
         env:
           BUILD: ${{ needs.build.result }}
-          CHROMIUM: ${{ needs.chromium.result }}
-        run: test "$BUILD" = success && test "$CHROMIUM" = success
+          BROWSER: ${{ needs.browser.result }}
+        run: test "$BUILD" = success && test "$BROWSER" = success

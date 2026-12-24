@@ -11,6 +11,7 @@ const runs = Number(process.env.PERF_RUNS ?? 5);
 if (!Number.isSafeInteger(runs) || runs < 1) throw Error("Set PERF_RUNS to a positive integer.");
 const sha = process.env.GITHUB_SHA || execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const output = path.resolve(process.env.PERF_OUTPUT_DIR ?? "logs/performance", process.argv[2] ?? sha.slice(0, 7));
+const requireHardware = process.env.PERF_REQUIRE_HARDWARE === "1";
 const channel = process.env.PERF_CHANNEL || undefined;
 const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const desktop = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
@@ -32,7 +33,11 @@ async function measure(operation) {
     const { gpu } = await cdp.send("SystemInfo.getInfo");
     const renderer = gpu.auxAttributes?.glRenderer ?? "unknown";
     await cdp.detach();
-    const profile = { browser: browser.version(), renderer };
+    const webgl = gpu.featureStatus?.webgl;
+    if (requireHardware && (!webgl?.startsWith("enabled") || /unknown|swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer))) {
+      throw Error(`Hardware WebGL required. Got ${renderer} (${webgl})`);
+    }
+    const profile = { browser: browser.version(), renderer, webgl, requireHardware };
     if (results.environment.renderer && results.environment.renderer !== renderer) {
       throw Error("Renderer changed within the series");
     }
@@ -225,6 +230,15 @@ async function laptop(browser, origin, run) {
         };
       });
       passes.push({ run, stage, ...pass });
+    }
+    if (requireHardware) {
+      // Check the context only after sampling. A GL readback can stall a measured frame.
+      const rendered = await page.locator(".show .lap[data-view='1'][data-side='front']").evaluate((canvas) => {
+        const gl = canvas.getContext("webgl2");
+        return canvas.checkVisibility({ opacityProperty: true }) && gl && !gl.isContextLost()
+          && gl.drawingBufferWidth > 0 && gl.drawingBufferHeight > 0 && gl.getError() === gl.NO_ERROR;
+      });
+      if (!rendered) throw Error("No usable laptop WebGL frame");
     }
     await page.screenshot({ path: path.join(output, "laptop-" + run + ".png") });
     return passes;
