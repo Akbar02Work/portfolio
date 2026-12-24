@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { arb, assertAsyncProperty, assertModel, assertProperty } from "@/test/property";
+import { rememberLocale } from "@/i18n/useI18n";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { PageTransitionProvider, ViewTransitionLink } from "@/hooks/usePageTransition";
@@ -389,6 +390,8 @@ describe("B33–B34, B36–B37: Carousel, LanguageSwitch, MediaFrame, and PromoP
         })),
       ),
       () => {
+        // A completed drag in the previous generated sequence can persist Russian.
+        rememberLocale("en");
         const rendered = render(<Providers initial="/"><LanguageSwitch /></Providers>);
         const el = screen.getByRole("group", { name: /language/i });
         el.setPointerCapture = () => { throw new DOMException("NotFoundError"); };
