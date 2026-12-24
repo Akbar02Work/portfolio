@@ -401,7 +401,14 @@ test("Creative Voice Notes keeps both players silent until explicitly started", 
   expect(await calls()).toEqual([]);
   await hear.click();
   await expect(hear).toHaveAttribute("data-s", "on");
-  await hear.click();
+  // A locator retry during the hover transition can scroll the pinned story to its next scene.
+  // Press the visible control again without moving the viewport.
+  await expect(hear).toBeInViewport();
+  const { x, y, width, height } = (await hear.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(hear).toHaveAttribute("data-s", "play");
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect(await calls()).toEqual(["play speech-en.mp4", "stop"]);
   await jump(9.1);
   await expect(title).toBeVisible();
   expect(await calls()).toEqual(["play speech-en.mp4", "stop"]);
