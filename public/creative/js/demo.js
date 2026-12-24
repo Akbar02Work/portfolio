@@ -29,7 +29,7 @@ enhance(".show", (signal) => {
   let displayed = 0;
   const onDisplay = (view) => { displayed = view; syncScreen(); };
   const lap = laptop(st, { signal, onDisplay, screens: pictures.slice(0, SWAP).map((img) => screenURL(img.dataset.screen, lang, isDark(), "laptop")), mark: "img/lumi-face.webp", bar: [L("Lumingo Файл Правка Вид Окно", "Lumingo File Edit View Window").split(" "), "9:41"], paint: "#ff7a1f" });
-  const grab = add("grab"), lumi = add("lumi", `<i>${["rest", "main", "wink", "cool"].map((n) => `<img data-mood="${n}" src="img/lumi-${n}.webp" alt="" width="300" height="300">`).join("")}</i>`), body = $("i", lumi);
+  const grab = add("grab"), lumi = add("lumi", `<i>${["rest", "main", "wink", "cool"].map((n) => `<img data-mood="${n}" loading="lazy" src="img/lumi-${n}.webp" alt="" width="300" height="300">`).join("")}</i>`), body = $("i", lumi);
   lumi.setAttribute("aria-hidden", "true");
 
   /* ---------- Lumi: she sits on the edge, breathes, and leans when it moves under her ---------- */
@@ -129,11 +129,14 @@ enhance(".show", (signal) => {
       || (missing && spare.src === picture.src && spare.complete && !spare.naturalWidth);
     const useLink = failed && (missing || !pc || scene > SWAP);
     show.toggleAttribute("data-spare", missing || !!useLink);
-    spare.hidden = !missing || !!failed;
-    if (!spare.hidden && spare.src !== picture.src) spare.src = picture.src;
-    link.hidden = !useLink;
+    // The old bitmap can remain visible until the next request finishes.
+    // In that interval keep the project's link available under the new caption.
+    if (missing && !failed && spare.src !== picture.src) spare.src = picture.src;
+    spare.hidden = !missing || !spare.complete || !spare.naturalWidth || !!failed;
+    link.hidden = !useLink && !(missing && spare.hidden);
   }
   spare.addEventListener("error", syncScreen, { signal });
+  spare.addEventListener("load", syncScreen, { signal });
   for (const picture of pictures) {
     picture.addEventListener("error", syncScreen, { signal });
     picture.addEventListener("load", syncScreen, { signal });
@@ -145,12 +148,23 @@ enhance(".show", (signal) => {
     const t = calm ? Math.round(progress) : progress, n = t < 0.5 ? k : k + 1;
     return { k, swap, late, t, n, phoneIndex: Math.max(pc ? SWAP : 0, n - 1), laptopIndex: clamp(n - 1, 0, SWAP - 1) };
   };
+  // The six images share the same rectangle. Native lazy loading alone
+  // would fetch all six on a jump. Prefer the selected step, then its neighbours.
+  function prepare(index) {
+    for (const i of [index, index + 1, index - 1]) {
+      const img = pictures[i];
+      if (!img || (pc && i < SWAP)) continue;
+      if (i === index) img.fetchPriority = "high";
+      if (img.loading === "lazy") img.loading = "eager";
+    }
+  }
   let wasPC;
   const draw = (p, now) => {
     const { k, swap, late, t, n, phoneIndex, laptopIndex } = stepAt(p);
     const busy = springs(now), e = ease(t), a = POSE[k], b = POSE[k + 1], up = k ? 0 : Math.sin(t * Math.PI), mix = (n) => lerp(a[n], b[n], e);
     if (n !== scene || pc !== wasPC) {
       scene = n; wasPC = pc;
+      if (near) prepare(phoneIndex);
       face(MOODS[n]); lap.show(laptopIndex);
       pictures.forEach((m, i) => m.classList.toggle("on", i === phoneIndex));
       glass.classList.toggle("pale", n === 5);
@@ -201,7 +215,15 @@ enhance(".show", (signal) => {
   const loop = scrub(show, draw, { measure, signal });
   document.fonts.ready.then(loop.redraw); onTheme((dark) => { TONES = dark ? NIGHT : DAY; loop.redraw(); }, signal);
   for (const m of [side, desk]) m.addEventListener("change", loop.redraw, { signal });
-  const view = new IntersectionObserver(([e]) => { near = e.isIntersecting; show.classList.toggle("near", near); if (near) { loop.redraw(); loop.kick(); } }, { rootMargin: "90% 0px" });
+  const view = new IntersectionObserver(([e]) => {
+    near = e.isIntersecting;
+    show.classList.toggle("near", near);
+    if (near) {
+      loop.redraw();
+      prepare(Math.max(pc ? SWAP : 0, scene - 1));
+      loop.kick();
+    }
+  }, { rootMargin: "90% 0px" });
   view.observe(show);
   signal.addEventListener("abort", () => view.disconnect());
 

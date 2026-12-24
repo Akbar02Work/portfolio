@@ -19,6 +19,21 @@
   const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").slice(0, 2).toLowerCase());
   root.lang = saved ?? (near ? "ru" : "en");
   if (root.lang === "en") root.classList.add("wait");
+  if (document.currentScript?.hasAttribute("data-town")) {
+    // Match the lesson language and crop in lumingo.css before importing the scene.
+    const tall = matchMedia("(max-width:1000px) and (min-height:621px),(max-width:539px)").matches;
+    const poster = document.createElement("link");
+    poster.rel = "preload"; poster.as = "image"; poster.fetchPriority = "high";
+    poster.href = `img/town/${root.lang === "en" ? "ru" : "en"}/first-${tall ? "tall" : "wide"}.webp`;
+    document.head.append(poster);
+
+    // The short static layout would otherwise start a phone download.
+    // Release even if the demo fails to initialise.
+    root.classList.add("pending-demo");
+    const release = () => root.classList.remove("pending-demo");
+    document.addEventListener("DOMContentLoaded", release, { once: true });
+    setTimeout(release, 3000);
+  }
   let hello;
   try {
     hello = sessionStorage.getItem("studio-hello");

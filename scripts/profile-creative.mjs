@@ -19,9 +19,9 @@ const network = { offline: false, latency: 150, downloadThroughput: 200_000, upl
 const cpu = 4;
 const windowMs = 10_000;
 const routes = [
-  { name: "home", url: "/creative/", scene: ".word > *", targetLcp: 2500, maxKiB: 900, maxScreens: 4 },
+  { name: "home", url: "/creative/", scene: ".word > *", targetLcp: 2500, maxKiB: 450, maxScreens: 0 },
   { name: "voice", url: "/creative/voicenotes", scene: ".sws [data-tint]", targetLcp: 2628, maxKiB: 560, maxScreens: 1 },
-  { name: "town", url: "/creative/lumingo", scene: ".town:is(.ready,.plain)", targetLcp: 1500, maxKiB: 1060, maxScreens: 6 },
+  { name: "town", url: "/creative/lumingo", scene: ".town:is(.ready,.plain)", targetLcp: 1500, maxKiB: 710, maxScreens: 0 },
 ];
 
 // Each cold measurement gets a fresh browser profile. Only the warm pass

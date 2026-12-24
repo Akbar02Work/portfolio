@@ -1,7 +1,8 @@
 import { defineConfig, loadEnv, normalizePath, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import postcss from "postcss";
 import path from "path";
 import { projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
 import { projectsCatalogByLocale } from "./src/data/projectCatalog.ts";
@@ -11,6 +12,28 @@ import { messages } from "./src/i18n/messages.ts";
 import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait.ts";
 import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
 import vercelConfig from "./vercel.json" with { type: "json" };
+
+// These public styles bypass Vite's CSS pipeline. Drop explanatory comments
+// in the release copy only, before the files are fingerprinted.
+const creativeStyles = (): Plugin => {
+  let dir: string;
+  return {
+    name: "creative-release-styles",
+    apply: "build",
+    configResolved(config) { dir = path.resolve(config.root, config.build.outDir, "creative/css"); },
+    writeBundle() {
+      for (const file of readdirSync(dir)) {
+        if (!file.endsWith(".css")) continue;
+        const source = path.join(dir, file);
+        const root = postcss.parse(readFileSync(source, "utf8"), { from: source });
+        root.walkComments((comment) => {
+          if (!/^!|@license|@preserve|copyright/i.test(comment.text)) comment.remove();
+        });
+        writeFileSync(source, root.toString());
+      }
+    },
+  };
+};
 
 const creativePages = new Map([
   ["en.html", "index.html"], ["lumingo.en.html", "lumingo.html"], ["voicenotes.en.html", "voicenotes.html"],
@@ -127,6 +150,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       projectSummaryPlugin,
+      creativeStyles(),
       {
         name: "static-version-dev-routes",
         apply: "serve",

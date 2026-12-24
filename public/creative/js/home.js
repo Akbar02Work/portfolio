@@ -181,7 +181,17 @@ const develop = (phone) => {
   const [rec, note] = $$("img", phone), page = document.createElement("div");
   page.className = "pg";
   note.replaceWith(page);
-  const bands = BANDS.map(([a, b], i) => { const n = note.cloneNode(); if (i) n.alt = ""; n.style.clipPath = `inset(${a * 100}% 0 ${(1 - b) * 100}%)`; page.append(n); return n; });
+  // Cloning a detached image with a src can start a request before loading="lazy" takes effect.
+  const src = note.getAttribute("src");
+  note.removeAttribute("src");
+  const bands = BANDS.map(([a, b], i) => {
+    const n = note.cloneNode();
+    if (i) n.alt = "";
+    n.setAttribute("src", src);
+    n.style.clipPath = `inset(${a * 100}% 0 ${(1 - b) * 100}%)`;
+    page.append(n);
+    return n;
+  });
   const marks = MARKS.map(([x, y, w]) => { const m = document.createElement("i"); m.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%`; page.append(m); return m; });
   let previous;
   return (t) => {
@@ -211,6 +221,15 @@ export function startFan(frameBudget, phone) {
     let p = 0, live = false, id = 0, w = 1, tall = 1, titleY = 0, scale = 1, center = 0;
     // The title enters a viewport before the phones. Warm one shell per idle period.
     const pending = [F[1], F[0], F[2]];
+    const screens = $$(".fan img[data-screen]", sec);
+    const prepare = () => {
+      // The centre phone arrives first. A jump to the end needs its finished note instead.
+      for (const img of screens) {
+        if (U[1].contains(img) && !!img.closest(".pg") === (p > 0.6)) img.fetchPriority = "high";
+        img.loading = "eager";
+      }
+      screens.length = 0;
+    };
     let queued = false;
     const schedule = () => {
       if (queued || !live || !pending.length) return;
@@ -240,7 +259,7 @@ export function startFan(frameBudget, phone) {
     };
     whileVisible(sec, (active) => {
       live = active;
-      if (live) { schedule(); id ||= requestAnimationFrame(wave); }
+      if (live) { prepare(); schedule(); id ||= requestAnimationFrame(wave); }
       else { cancelAnimationFrame(id); id = 0; }
     }, signal);
     scrub(sec, (v, now) => {

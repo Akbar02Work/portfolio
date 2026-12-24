@@ -12,10 +12,13 @@ menu.innerHTML = `<header class="bar-w">${$(".aka", nav).outerHTML}<div>${$(".vs
   <ul>
     <li class="m-work"><button type="button" aria-expanded="false"><b>${tr("Проекты")}</b><i class="plus"></i></button></li>
     ${PROJECTS.map(([page, name, art]) => `<li class="sub m-${page}" inert><a href="${page}${location.pathname.endsWith("/en") ? "/en" : ""}"${page === here ? ' aria-current="page"' : ""}><b>${name}</b>${art}</a></li>`).join("")}
-    <li class="m-about"><a href="${about}"><b>${tr("Обо мне")}</b><img src="img/portrait.webp" alt="" loading="lazy"></a></li>
+    <li class="m-about"><a href="${about}"><b>${tr("Обо мне")}</b><img src="img/portrait-586.webp" alt="" loading="lazy"></a></li>
     <li class="m-contact"><button type="button" aria-haspopup="dialog"><b>${tr("Контакты")}</b></button></li>
   </ul>
   <div class="tools"></div>`;
+// Reuse the selected cover, even on high-density phones.
+const portrait = $(".man img");
+if (portrait?.currentSrc) $(".m-about img", menu).src = portrait.currentSrc;
 document.body.append(menu);
 settings($(".tools", menu), $(".vs a", menu));
 
