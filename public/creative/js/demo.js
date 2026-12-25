@@ -2,9 +2,7 @@
 import { $, $$, calm, clamp, ease, lerp, scrub, span, enhance, rotateGesture } from "./core.js";
 import { lang } from "./lang.js";
 import { isDark, onTheme } from "./theme.js";
-import { phone } from "./body.js";
 import { screenURL } from "./screens.js";
-import { laptop } from "./laptop.js";
 
 enhance(".show", (signal) => {
   const L = (ru, en) => (lang === "ru" ? ru : en);
@@ -25,18 +23,44 @@ enhance(".show", (signal) => {
   const rig = add("rig", `<div class="ph"><div class="gl"><div class="fr">${BAR}</div></div><div class="bk"><svg viewBox="0 0 72 72"><use href="#logo"/></svg></div></div>`);
   const glass = $(".fr", rig), pictures = texts.map((li) => $("img", li));
   glass.prepend(...pictures);
-  const shell = phone(rig, { lazy: true, maxDpr: 2, paint: "#ff7a1f", mark: "img/lumi-face.webp" });
-  let displayed = 0;
-  const onDisplay = (view) => { displayed = view; syncScreen(); };
-  const lap = laptop(st, { signal, onDisplay, onDead: () => queueMicrotask(() => loop.redraw()), screens: pictures.slice(0, SWAP).map((img) => screenURL(img.dataset.screen, lang, isDark(), "laptop")), mark: "img/lumi-face.webp", bar: [L("Lumingo Файл Правка Вид Окно", "Lumingo File Edit View Window").split(" "), "9:41"], paint: "#ff7a1f" });
-  const grab = add("grab"), lumi = add("lumi", `<i>${["rest", "main", "wink", "cool"].map((n) => `<img data-mood="${n}" loading="lazy" src="img/lumi-${n}.webp" alt="" width="300" height="300">`).join("")}</i>`), body = $("i", lumi);
+  // The layout, controls and fallback image work before either 3D renderer arrives.
+  // On resolution redraw from the current scroll position, even after a jump or rotation.
+  let shell, lap, phoneLoad, laptopLoad, failed = false, displayed = 0;
+  const loadDevices = () => {
+    phoneLoad ??= import("./body.js").then(({ phone }) => {
+      if (signal.aborted) return;
+      shell = phone(rig, { lazy: true, maxDpr: 2, paint: "#ff7a1f", mark: "img/lumi-face.webp", signal });
+      loop.redraw();
+    }, () => { /* Keep the flat HTML phone. */ });
+    if (!desk.matches) return;
+    laptopLoad ??= import("./laptop.js").then(({ laptop }) => {
+      if (signal.aborted) return;
+      lap = laptop(st, {
+        signal, mark: "img/lumi-face.webp", paint: "#ff7a1f",
+        onDisplay(view) { displayed = view; syncScreen(); },
+        onDead: () => queueMicrotask(loop.redraw),
+        screens: pictures.slice(0, SWAP).map((img) => screenURL(img.dataset.screen, lang, isDark(), "laptop")),
+        bar: [L("Lumingo Файл Правка Вид Окно", "Lumingo File Edit View Window").split(" "), "9:41"],
+      });
+      wasPC = undefined;
+      loop.redraw();
+    }, () => { failed = true; loop.redraw(); });
+  };
+  const grab = add("grab"), lumi = add("lumi", `<i>${["rest", "main", "wink", "cool"].map((n) => `<img data-mood="${n}" fetchpriority="low" alt="" width="300" height="300">`).join("")}</i>`), body = $("i", lumi);
   lumi.setAttribute("aria-hidden", "true");
 
   /* ---------- Lumi: she sits on the edge, breathes, and leans when it moves under her ---------- */
   let mood = "";
-  const face = (m) => {
-    if (m === mood) return;
-    const first = !mood; mood = m; for (const i of $$("img", lumi)) i.classList.toggle("on", i.dataset.mood === m);
+  // All moods overlap. Native lazy loading would download all four on a direct jump.
+  const face = async (m) => {
+    if (!near || m === mood) return;
+    const next = $(`[data-mood="${m}"]`, lumi);
+    mood = m;
+    if (!next.src) next.src = `img/lumi-${m}.webp`;
+    try { await next.decode(); } catch { return; }
+    if (m !== mood || signal.aborted) return;
+    const first = !$(".on", lumi);
+    for (const i of $$("img", lumi)) i.classList.toggle("on", i === next);
     if (!calm && !first) body.animate({ scale: ["1 1", "1.035 .955", "1 1"] }, { duration: 420, easing: "ease-in-out" });
   };
   const sway = { a: 0, v: 0, x: null };
@@ -56,11 +80,12 @@ enhance(".show", (signal) => {
      scene = -1, painted = "", near = false, pc = false, prev = 0, step = 0.016;
   const measure = () => {
     extra = desk.matches ? SLOW : 0; show.style.height = `${((N + REST + extra) * STEP + 1) * 100}svh`;
-    pc = desk.matches && (!near || lap.wake()); show.classList.toggle("pc", pc);
+    if (near) loadDevices();
+    pc = desk.matches && !failed && (!near || !lap || lap.wake()); show.classList.toggle("pc", pc);
     W = st.clientWidth; H = st.clientHeight; lw = lumi.offsetWidth;
-    if (pc) { pw = Math.min(W * 0.46, H * 0.8, 980); cx = W * 0.6; cy = H * 0.55; lap.size(pw); }
-    shell.size(); F = { w: rig.offsetWidth, x: rig.offsetLeft, y: rig.offsetTop }; if (!pc) { pw = F.w; cx = F.x; cy = F.y; }
-    if (near && !pc) shell.wake();
+    if (pc) { pw = Math.min(W * 0.46, H * 0.8, 980); cx = W * 0.6; cy = H * 0.55; lap?.size(pw); }
+    shell?.size(); F = { w: rig.offsetWidth, x: rig.offsetLeft, y: rig.offsetTop }; if (!pc) { pw = F.w; cx = F.x; cy = F.y; }
+    if (near && !pc) shell?.wake();
     const wide = side.matches, top = title.offsetTop + title.offsetHeight + lw * 0.86;
     tall = pw * (pc ? 0.86 : 2.058);
     const rise = Math.max(top, H * 0.56), big = pc ? 1.08 : wide ? 1.12 : clamp((H - rise) / (pw * 1.42), 0.6, 1.16); // on a phone the back is seen down to the logo, then it comes nearer
@@ -174,8 +199,8 @@ enhance(".show", (signal) => {
     const busy = springs(now), e = ease(t), a = POSE[k], b = POSE[k + 1], up = k ? 0 : Math.sin(t * Math.PI), mix = (n) => lerp(a[n], b[n], e);
     if (n !== scene || pc !== wasPC) {
       scene = n; wasPC = pc;
-      if (near) prepare(phoneIndex);
-      face(MOODS[n]); lap.show(laptopIndex);
+      if (near || (p > 0 && p < 1)) prepare(phoneIndex);
+      face(MOODS[n]); lap?.show(laptopIndex);
       pictures.forEach((m, i) => m.classList.toggle("on", i === phoneIndex));
       glass.classList.toggle("pale", n === 5);
       show.dataset.scene = n;
@@ -185,7 +210,7 @@ enhance(".show", (signal) => {
     wave.style.opacity = ease(span(t, 0.12, 0.86));
     const tone = TONES[n];
     if (tone !== painted) { painted = tone; show.style.backgroundColor = tone; show.dataset.page = tone; show.style.setProperty("--low", tone); }
-    if (pc && k >= SWAP - 1) shell.wake(); // the phone gets ready behind the scenes
+    if (pc && k >= SWAP - 1) shell?.wake(); // the phone gets ready behind the scenes
     show.classList.toggle("both", swap && t > 0.3); show.classList.toggle("late", late || (swap && t > 0.8));
     const turn = hand.at + lean.x * 9, shift = up * pw * 0.05;
     let moving = false, spot, held; // where Lumi stands; the device under the hand
@@ -193,15 +218,16 @@ enhance(".show", (signal) => {
       // The lid comes down, the closed laptop shows its back with Lumi's face and sinks out of the picture.
       const shut = swap ? ease(span(t, 0, 0.4)) : 0, sink = swap ? span(t, 0.42, 0.8) ** 2 : 0, v = swap ? { ...a } : { x: mix("x"), y: mix("y"), s: mix("s"), rx: mix("rx"), ry: mix("ry"), rz: mix("rz") };
       const pose = { x: cx + v.x, y: cy + v.y + shift + sink * H * 0.95, s: v.s * (1 - up * 0.1), rx: lerp(v.rx - lean.y * 5 - hand.tip, 34, shut), ry: v.ry * (1 - shut * 0.6) + turn, rz: v.rz * 0.5, open: lerp(103, 0, shut) };
-      lap.pose(pose, now);
-      const seat = swap ? a.seat : mix("seat"), [tx, ty] = lap.tip(Math.cos((pose.ry * Math.PI) / 180) < 0 ? -seat : seat);
+      lap?.pose(pose, now);
+      const seat = swap ? a.seat : mix("seat"), [tx, ty] = lap?.tip(Math.cos((pose.ry * Math.PI) / 180) < 0 ? -seat : seat) ?? [0, -tall / 2];
       spot = [pose.x + tx, pose.y + ty, (pose.rz * Math.PI) / 180]; held = pose; if (!swap || t < 0.5) front(pw, tall);
     }
     if (!pc || late || swap) {
       // On a computer the phone rises after the laptop has closed, back first, and turns to the reader on the way.
       const rise = swap ? ease(span(t, 0.36, 0.86)) : 1, round = swap ? 1 - ease(span(t, 0.56, 1)) : 0, from = swap ? b : a, v = (q) => (swap ? from[q] : mix(q));
       const pose = { x: v("x"), y: v("y") + (pc ? 0 : shift) + (1 - rise) * H * 1.25, s: v("s") * (1 - up * 0.1), rx: v("rx") - lean.y * 6 + up * 5 + hand.tip, ry: v("ry") + turn + round * 180, rz: v("rz") - round * 7 };
-      moving = shell.pose(pose, now);
+      if (shell) moving = shell.pose(pose, now);
+      else $(".ph", rig).style.transform = `translate(${pose.x}px,${pose.y}px) scale(${pose.s})`;
       const there = perch(pose, v("seat")), own = { ...pose, x: F.x + pose.x, y: F.y + pose.y };
       if (!swap) { spot = there; held = own; front(F.w, F.w * 2.058); } else {
         const hop = span(t, 0.4, 0.74), h = ease(hop); // she jumps over from the lid
@@ -226,13 +252,17 @@ enhance(".show", (signal) => {
   document.fonts.ready.then(loop.redraw); onTheme((dark) => { TONES = dark ? NIGHT : DAY; loop.redraw(); }, signal);
   for (const m of [side, desk]) m.addEventListener("change", loop.redraw, { signal });
   // Use spare time just ahead of the WebGL activation zone on desktop.
-  if (window.requestIdleCallback && desk.matches) {
+  if (window.requestIdleCallback) {
     let idle = 0;
     const ahead = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting || !desk.matches || idle) return;
       ahead.disconnect();
-      idle = requestIdleCallback((deadline) => {
-        if (desk.matches && deadline.timeRemaining() > 10) lap.prepare();
+      loadDevices();
+      laptopLoad.then(() => {
+        if (signal.aborted || !lap || near) return;
+        idle = requestIdleCallback((deadline) => {
+          if (desk.matches && deadline.timeRemaining() > 10) lap.prepare();
+        });
       });
     }, { rootMargin: "180% 0px" });
     ahead.observe(show);
@@ -243,6 +273,7 @@ enhance(".show", (signal) => {
   const ahead = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) return;
     ahead.disconnect();
+    loadDevices();
     if (!desk.matches && entry.boundingClientRect.top > innerHeight && !navigator.connection?.saveData) {
       pictures[0].loading = "eager";
     }
@@ -253,8 +284,8 @@ enhance(".show", (signal) => {
     near = e.isIntersecting;
     show.classList.toggle("near", near);
     if (near) {
+      wasPC = undefined; // resolve the selected screen and mood even if the step hasn't changed
       loop.redraw();
-      prepare(Math.max(pc ? SWAP : 0, scene - 1));
       loop.kick();
     }
   }, { rootMargin: "90% 0px" });

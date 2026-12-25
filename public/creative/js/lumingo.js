@@ -280,6 +280,8 @@ enhance(".town", (signal) => {
       shout.classList.toggle("on", atCafe && done);
       if (atSea && !past.minutes) keep({ minutes }); // seen once, it is built
     }
+    // A jump can outrun the visibility observer. Skip the final poster and poses offscreen.
+    if (p === 1 && root.getBoundingClientRect().bottom <= 0) return false;
     st.classList.toggle("left", s > 0.45); // the picture of the first frame belongs to the start only
     if (!world && (plain || (preview && stage > 0)) && stage >= 0) {
       paint(sceneNow());
@@ -314,7 +316,7 @@ enhance(".town", (signal) => {
     const jump = w.hop + (run - w.run) * Math.abs(Math.sin(x * 1.3));
     const y = w.y + (jump - w.hop) * 0.5 + (atCafe && joy > 0 && joy < 1 ? Math.abs(Math.sin(joy * Math.PI * 2)) * 1.1 : 0);
     const h = laid / PLANKS, pose = onSea > 0.5 ? (across ? "cool" : moving ? "main" : h < 0.8 ? "support" : "main") : atCafe ? (done ? "cool" : "main") : at >= 0 && s > HOLD[at][0] + 0.25 ? "wink" : "main";
-    if (s > 0.05) world.preparePose("wink");
+    if (s > 0.05 && s < 5.7) world.preparePose("wink");
     if (s > 4.5) world.preparePose("cool");
     if (s > 6) world.preparePose("support");
     const breath = calm ? 1 : 1 + Math.sin(time * 2.6) * 0.018 - (run - jump) * 0.09;

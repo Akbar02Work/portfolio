@@ -60,6 +60,8 @@ test("Lumingo prioritises the selected screen after a cold jump and restores it 
     await expect(image).toHaveAttribute("src", /lumingo-5-m-en\.webp$/);
   };
   await ready();
+  await expect(show.locator(".lumi img.on")).toHaveAttribute("data-mood", "wink");
+  expect(files.filter((p) => /lumi-(rest|cool|support)\.webp$/.test(p))).toEqual([]);
   await expect(image).toHaveJSProperty("fetchPriority", "high");
   expect(screens().every((p) => /lumingo-[456]-m-en\.webp$/.test(p))).toBe(true);
   await page.goto("/creative/en");
