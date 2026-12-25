@@ -88,7 +88,7 @@ export default defineConfig(({ mode }) => {
 
   const localeFields = (locale: Locale, neutralPath: string) => ({
     path: localizePath(neutralPath, locale),
-    preloadFonts: locale === "ru" ? [withRouteBase("/fonts/Geist-cyrillic.woff2"), withRouteBase("/fonts/GeistMono-cyrillic.woff2")] : undefined,
+    preloadFonts: locale === "ru" ? [withRouteBase("/fonts/Geist-cyrillic.woff2")] : undefined,
     lang: HTML_LANG[locale],
     ogLocale: OG_LOCALE[locale],
     siteName: messages[locale].seo.siteName,
