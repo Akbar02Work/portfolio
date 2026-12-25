@@ -16,6 +16,7 @@ import { ThemeMenu } from "@/components/layout/navbar/ThemeMenu";
 import { LanguageSwitch } from "@/components/layout/navbar/LanguageSwitch";
 import { BackToTop } from "@/components/BackToTop";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
+import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useReloadScroll } from "@/hooks/useReloadScroll";
 import { useActiveSection } from "@/hooks/useActiveSection";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
@@ -207,6 +208,32 @@ describe("B27–B29: Active section, ReloadScroll, BackToTop, and missing Web AP
     } finally {
       sec.remove();
       navBtn.remove();
+    }
+  });
+
+  it("a native history restore before React unmounts cannot overwrite the position of the outgoing project", () => {
+    const original = history.state;
+    const key = "scroll-project";
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={[{ pathname: "/projects/voicenotes", key }]}>{children}</MemoryRouter>
+    );
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      history.replaceState({ key }, "");
+      const project = renderHook(() => useScrollMemory("voicenotes"), { wrapper });
+      vi.stubGlobal("scrollY", 1500);
+      fireEvent.scroll(window);
+      history.replaceState({ key: "home" }, "");
+      vi.stubGlobal("scrollY", 1119);
+      fireEvent.scroll(window);
+      project.unmount();
+      history.replaceState({ key }, "");
+      scroll.mockClear();
+      renderHook(() => useScrollMemory("voicenotes"), { wrapper });
+      expect(scroll).toHaveBeenCalledWith({ top: 1500, behavior: "instant" });
+    } finally {
+      history.replaceState(original, "");
+      vi.unstubAllGlobals();
     }
   });
 
