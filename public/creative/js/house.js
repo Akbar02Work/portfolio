@@ -39,9 +39,13 @@ enhance(".inner", (signal) => {
     if (!manual && visible && !calm && !paused() && (resume === true || !root.matches(":focus-within"))) ride(now + 1);
   };
   const seen = new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) {
+      const image = $("image[data-href]", plan);
+      if (image) { image.setAttribute("href", image.dataset.href); delete image.dataset.href; }
+    }
     visible = e.intersectionRatio >= 0.45;
     sync();
-  }, { threshold: 0.45 });
+  }, { threshold: [0, 0.45] });
   const take = (n) => { manual = true; open(n); sync(); };
   toggle.onclick = () => { manual = !manual; sync(!manual); };
   root.addEventListener("focusin", sync, { signal });

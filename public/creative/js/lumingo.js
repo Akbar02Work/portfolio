@@ -314,6 +314,9 @@ enhance(".town", (signal) => {
     const jump = w.hop + (run - w.run) * Math.abs(Math.sin(x * 1.3));
     const y = w.y + (jump - w.hop) * 0.5 + (atCafe && joy > 0 && joy < 1 ? Math.abs(Math.sin(joy * Math.PI * 2)) * 1.1 : 0);
     const h = laid / PLANKS, pose = onSea > 0.5 ? (across ? "cool" : moving ? "main" : h < 0.8 ? "support" : "main") : atCafe ? (done ? "cool" : "main") : at >= 0 && s > HOLD[at][0] + 0.25 ? "wink" : "main";
+    if (s > 0.05) world.preparePose("wink");
+    if (s > 4.5) world.preparePose("cool");
+    if (s > 6) world.preparePose("support");
     const breath = calm ? 1 : 1 + Math.sin(time * 2.6) * 0.018 - (run - jump) * 0.09;
     const follow = 1 - Math.exp(-dt * 5);
     lean = calm ? [0, 0] : lean.map((v, i) => Math.abs(aim[i] - v) < 0.004 ? aim[i] : lerp(v, aim[i], follow));
@@ -398,7 +401,7 @@ enhance(".town", (signal) => {
     try {
       const { town } = await import("./town.js");
       if (current.aborted) return;
-      const next = await town(cv, current);
+      const next = await town(cv, current, loop.kick);
       if (current.aborted) return;
       if (!next) return flat();
       clearTimeout(timeout); clearTimeout(loading);

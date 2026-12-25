@@ -8,14 +8,26 @@ import { paper } from "./town-print.js";
 const ink = unit(INK).map((v) => v.toFixed(3)).join(", ");
 
 /* ---------- Matrices, column by column ---------- */
-const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const mul = (a, b, out = new Float32Array(16)) => {
+  for (let c = 0; c < 16; c += 4) for (let r = 0; r < 4; r++) {
+    out[c + r] = a[r] * b[c] + a[4 + r] * b[c + 1] + a[8 + r] * b[c + 2] + a[12 + r] * b[c + 3];
+  }
+  return out;
+};
 const look = (eye, at) => { const z = norm(eye.map((v, i) => v - at[i])), x = norm(cross([0, 1, 0], z)), y = cross(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]); };
 /** `sx`, `sy` slide the picture inside the frame without turning the camera: the scene makes room for the text. */
 const lens = (fov, aspect, sx, sy) => { const f = 1 / Math.tan((fov * Math.PI) / 360), n = 2, r = 420; return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, -sx, -sy, (r + n) / (n - r), -1, 0, 0, (2 * r * n) / (n - r), 0]); };
 const place = (x, y, z, s = 1, sy = s, turn = 0, tilt = 0) => { const c = Math.cos(turn), d = Math.sin(turn), a = Math.cos(tilt), b = Math.sin(tilt); return new Float32Array([c * a * s, b * s, -d * a * s, 0, -c * b * sy, a * sy, d * b * sy, 0, d * s, 0, c * s, 0, x, y, z, 1]); };
 const SELF = place(0, 0, 0);
 /** Whether a box can be seen through a matrix. */
-const sees = (m, lo, hi, near) => { for (let r = 0; r < 3; r++) for (const s of [1, -1]) { if (r === 2 && s < 0 && near) continue; const a = m[3] * 1 + s * m[r], b = m[7] + s * m[4 + r], c = m[11] + s * m[8 + r], d = m[15] + s * m[12 + r]; if (a * (a > 0 ? hi[0] : lo[0]) + b * (b > 0 ? hi[1] : lo[1]) + c * (c > 0 ? hi[2] : lo[2]) + d < 0) return false; } return true; };
+const sees = (m, lo, hi, near) => {
+  for (let r = 0; r < 3; r++) for (let s = 1; s >= -1; s -= 2) {
+    if (r === 2 && s < 0 && near) continue;
+    const a = m[3] + s * m[r], b = m[7] + s * m[4 + r], c = m[11] + s * m[8 + r], d = m[15] + s * m[12 + r];
+    if (a * (a > 0 ? hi[0] : lo[0]) + b * (b > 0 ? hi[1] : lo[1]) + c * (c > 0 ? hi[2] : lo[2]) + d < 0) return false;
+  }
+  return true;
+};
 
 /* ---------- Shaders ---------- */
 const NEAR = 1 / 58; // metres to a pixel of the screen: below this the small things are shown
@@ -112,7 +124,7 @@ const built = async (signal) => {
   }
 };
 
-export const poses = () => ["main", "wink", "cool", "support"].map((n) => {
+export const poses = (names = ["main", "wink", "cool", "support"]) => names.map((n) => {
   const m = new Image();
   m.fetchPriority = "high";
   m.src = `img/lumi-${n}.webp`;
@@ -129,9 +141,11 @@ export function artwork(world, pets, scale) {
 }
 
 /** Opens the town on a canvas. Resolves to null without WebGL 2, and where the processor would have to draw instead of a graphics card. */
-export async function town(cv, signal = new AbortController().signal) {
+export async function town(cv, signal = new AbortController().signal, redraw) {
   // The worker, the letters and the pictures of Lumi come while the page is still arriving. What needs this thread is done afterwards, in pieces.
-  const POSES = poses(), coming = Promise.all([built(signal), document.fonts.load("900 100px Unbounded, sans-serif", "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
+  const [main] = poses(["main"]);
+  const decode = ({ m }) => m.decode().catch(() => null);
+  const coming = Promise.all([built(signal), document.fonts.load("900 100px Unbounded, sans-serif", "AaЯя").catch(() => null), decode(main)]);
   coming.catch(() => { /* told below */ });
   await arrived;
   const pause = async () => { await breathe(); signal.throwIfAborted(); };
@@ -147,7 +161,17 @@ export async function town(cv, signal = new AbortController().signal) {
   await pause();
   if (gl.isContextLost()) return null;
   const top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  const { cv: art, cells, read } = artwork(world, POSES, small || top < 4096 ? 0.5 : 1);
+  // Reserve the same atlas cells as before. Only the main expression is visible at the start.
+  const later = ["wink", "cool", "support"];
+  const pets = [main, ...later.map((n) => ({ n, m: main.m }))];
+  if (!main.m.naturalWidth) {
+    // The atlas can stand in any available pose for a missing one.
+    pets.splice(1, later.length, ...poses(later));
+    later.length = 0;
+    await Promise.all(pets.slice(1).map(decode));
+    signal.throwIfAborted();
+  }
+  const { cv: art, cells, read } = artwork(world, pets, small || top < 4096 ? 0.5 : 1);
   await pause();
   // LINK_STATUS can stall the main thread while the driver is compiling.
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
@@ -200,8 +224,28 @@ export async function town(cv, signal = new AbortController().signal) {
   const flat = gl.createVertexArray(), none = gl.createVertexArray(), qb = new ArrayBuffer(Q.length * 24), qf = new Float32Array(qb), qi = new Int8Array(qb), qs = new Uint16Array(qb);
   Q.forEach(([p, n, own, u, v, wind], i) => { qf.set(p, i * 6); n.forEach((e, j) => (qi[i * 24 + 12 + j] = Math.round(e * 127))); qi[i * 24 + 15] = Math.round(own * 127); qs[i * 12 + 8] = Math.round(u * 65535); qs[i * 12 + 9] = Math.round(v * 65535); qi[i * 24 + 20] = Math.round(wind * 127); });
   gl.bindVertexArray(flat); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, qb, gl.STATIC_DRAW); attr(0, 3, gl.FLOAT, 0, true); attr(1, 4, gl.BYTE, 12); attr(2, 2, gl.UNSIGNED_SHORT, 16); attr(3, 1, gl.BYTE, 20);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D); art.width = art.height = 1;
+  const atlas = gl.createTexture(), aw = art.width, ah = art.height;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D); art.width = art.height = 1;
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, small ? 2 : 4);
+
+  // Patch just the new face, including in reduced motion where there may be no next frame.
+  const preparePose = (name) => {
+    const i = later.indexOf(name);
+    if (i < 0) return;
+    later.splice(i, 1);
+    const [{ m }] = poses([name]);
+    m.decode().then(() => {
+      if (signal.aborted || gl.isContextLost()) return;
+      const cell = cells.get(name), patch = document.createElement("canvas");
+      patch.width = cell.w * aw; patch.height = cell.h * ah;
+      patch.getContext("2d").drawImage(m, 0, 0, patch.width, patch.height);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, Math.round(cell.u * aw), Math.round(cell.v * ah), gl.RGBA, gl.UNSIGNED_BYTE, patch);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      cast = "";
+      redraw?.();
+    }).catch(() => { /* The original expression stays visible on failure. */ });
+  };
 
   /* ---------- Shadows ---------- */
   const fb = gl.createFramebuffer(); let D = 0, depth = null;
@@ -274,11 +318,24 @@ export async function town(cv, signal = new AbortController().signal) {
   };
   // Birds never stand still: they fly only where there is power to spare, and leave for good at the first sign of strain.
   let birds = !weak && innerWidth > 1000 && (navigator.hardwareConcurrency ?? 0) >= 8 && matchMedia("(hover:hover) and (pointer:fine)").matches;
-  const range = (list, r) => { if (!r[1]) return; const l = list[list.length - 1]; if (l && l[0] + l[1] === r[0]) l[1] += r[1]; else list.push([...r]); };
+  // Adjacent spans use the same VAO and uniforms. Stream each run directly to WebGL.
+  const scratch = new Float32Array(16);
+  let offset = 0, countInRun = 0;
+  const flush = () => {
+    if (countInRun) gl.drawElements(gl.TRIANGLES, countInRun, gl.UNSIGNED_INT, offset * 4);
+    countInRun = 0;
+  };
+  const range = ([start, length]) => {
+    if (!length) return;
+    if (start !== offset + countInRun) flush();
+    if (!countInRun) offset = start;
+    countInRun += length;
+  };
 
   return {
     size,
     get reduced() { return scale < 1; },
+    preparePose,
     /** Too slow for a picture that never stops: it should only be drawn again when something happens. */
     get lazy() { return lazy; },
     /** Too slow even for the smallest picture while the page moves. */
@@ -307,7 +364,7 @@ export async function town(cv, signal = new AbortController().signal) {
       const { loose } = bodies[0], moving = [], move = (n, m, shade = true) => {
         const p = loose.get(n);
         if (!p) return;
-        const visible = sees(mul(VP, m), p.lo, p.hi);
+        const visible = sees(mul(VP, m, scratch), p.lo, p.hi);
         if (visible || shade) moving.push({ p, mat: m, shade, visible });
       };
       planks.forEach((k, i) => { if (k > 0.01) move(`plank${i}`, place(PIER + 0.5 + i, (1 - k) * 3.2, 0, 1, 1, 0, (1 - k) * 0.6)); });
@@ -315,28 +372,36 @@ export async function town(cv, signal = new AbortController().signal) {
       if (scale < 1 || lazy) birds = false;
       stir({ move, place, time, day, birds: birds && !rest });
 
-      const drawn = (list) => {
-        for (const [offset, count] of list) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset * 4);
-      };
       /** Draws the kinds of shapes asked for, only from the parts that a matrix can see. */
       const solids = (u, kinds, m, shadow) => {
         for (const b of bodies) {
           gl.bindVertexArray(b.vao); gl.uniformMatrix4fv(u.M, false, SELF);
-          for (const k of kinds) { const list = []; for (const l of shadow ? [0] : [0, 1, 2]) for (const p of b.still) if (shadow ? sees(m, p.lo, p.hi, true) : p.seen && (!l || p.close === (l === 1))) range(list, p[k][l]); drawn(list); }
+          for (const k of kinds) {
+            for (let l = 0; l < (shadow ? 1 : 3); l++) for (const p of b.still) {
+              if (shadow ? sees(m, p.lo, p.hi, true) : p.seen && (!l || p.close === (l === 1))) range(p[k][l]);
+            }
+            flush();
+          }
         }
         gl.bindVertexArray(bodies[0].vao);
         for (const { p, mat, shade, visible } of moving) {
-          if (shadow ? !shade || !sees(mul(m, mat), p.lo, p.hi, true) : !visible) continue;
+          if (shadow ? !shade || !sees(mul(m, mat, scratch), p.lo, p.hi, true) : !visible) continue;
           gl.uniformMatrix4fv(u.M, false, mat);
           for (const k of kinds) {
-            const list = [];
-            range(list, p[k][0]);
-            if (!shadow) range(list, p[k][1]);
-            drawn(list);
+            range(p[k][0]);
+            if (!shadow) range(p[k][1]);
+            flush();
           }
         }
       };
-      for (const b of bodies) for (const p of b.still) { const d = Math.hypot(Math.max(p.lo[0] - ex, 0, ex - p.hi[0]), Math.max(p.lo[1] - ey, 0, ey - p.hi[1]), Math.max(p.lo[2] - ez, 0, ez - p.hi[2])); p.seen = sees(VP, p.min, p.max); p.close = detailPx * d < NEAR; }
+      for (const b of bodies) for (const p of b.still) {
+        p.seen = sees(VP, p.min, p.max);
+        if (!p.seen) continue;
+        const x = Math.max(p.lo[0] - ex, 0, ex - p.hi[0]);
+        const y = Math.max(p.lo[1] - ey, 0, ey - p.hi[1]);
+        const z = Math.max(p.lo[2] - ez, 0, ez - p.hi[2]);
+        p.close = detailPx * Math.hypot(x, y, z) < NEAR;
+      }
       const pc = cells.get(cat.pose), turn = Math.atan2(ex - cat.x, ez - cat.z) * 0.7, me = place(cat.x, cat.y - cat.size * 0.1, cat.z, cat.size * (2 - cat.squash), cat.size * cat.squash, turn, cat.tilt), R = [pc.u, pc.v, pc.w, pc.h];
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
 
