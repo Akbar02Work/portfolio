@@ -63,6 +63,8 @@ html[data-theme=dark] .vn{--floor:#22070f;color:#efc3d0;--ink:#7d1c40;--on:#ffd3
 html[data-theme=dark] .lu{--floor:#241005;color:#f0c6a6;--ink:#a84c10;--on:#ffeadb;--pb:#43200c;--pc:#f5a061;--lit:#ee7a26;--unlit:#4a220b;--say:#f0c6a6;--say-ink:#2b1306;--field:#0000}
 /* Three quiet neighbours of the brown page: clay, sand and mauve. The frames stay low, only what is chosen or filled speaks up. */
 html[data-theme=dark] .cards>li{--card:#371f13;--line:#8c573a;--text:#efd2bc;--over:#482a1b;--pick:#d28a5a;--pick-ink:#2b150a;--note:var(--pick);--note-ink:var(--pick-ink)}html[data-theme=dark] .cards>li:nth-child(2){--card:#3b2a18;--line:#92703f;--text:#f0dcb8;--fill:#dd8347;--pick:#d6b47c;--pick-ink:#2e200e}html[data-theme=dark] .cards>li:nth-child(3){--card:#36222b;--line:#855a6d;--text:#ead0da;--over:#472e39;--pick:#c793a9;--pick-ink:#2c1821}
+/* Measure with the inherited face until warmTitle starts the display font. */
+:is(.boot .lu, .lu[data-ready]):not(.faces) :is(h2, .hrs b, .todo>b){font-family:inherit}
 .lu h2{position:absolute;left:0;right:0;top:24svh;display:flex;justify-content:center;font:900 min(16.6vw,29svh)/1 Unbounded,sans-serif;letter-spacing:-.05em}.lu h2 span{display:block;transform-origin:50% 82%;will-change:transform}
 .cap{pointer-events:none}.cap>*{pointer-events:auto}.lu .cap>div:first-child{width:20vw}.cap .dock.dock{width:auto}.hi.fl{left:auto;right:78%;border-radius:1em 1em .2em 1em;transform-origin:100% 100%}
 .cat{position:absolute;left:0;top:0;width:min(17svh,11.5vw,180px);z-index:7;will-change:transform}

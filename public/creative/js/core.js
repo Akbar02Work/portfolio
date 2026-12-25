@@ -18,6 +18,19 @@ export const arrived = window.arrival ?? Promise.resolve();
 /** Lets the browser draw and answer between two pieces of heavy work. */
 export const breathe = () => window.scheduler?.yield?.() ?? new Promise((resolve) => { setTimeout(resolve); });
 
+// Both Lumingo teasers sit well below the first viewport. Start their display
+// face before they arrive, then measure again once the real glyphs are available.
+export function warmTitle(section, title, measure, signal) {
+  const view = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    view.disconnect();
+    section.classList.add("faces");
+    document.fonts.load("900 100px Unbounded", title.textContent).catch(() => {}).then(measure);
+  }, { rootMargin: `${innerHeight * 1.5}px 0px` });
+  view.observe(section);
+  signal?.addEventListener("abort", () => view.disconnect(), { once: true });
+}
+
 /** A sign that the font lacks sends the system looking for another font, once, for up to 35 ms. That is done here while nothing moves, one text at a time. */
 export function lookUp(font, texts) {
   const idle = window.requestIdleCallback ?? ((next) => setTimeout(next, 600)), left = [...texts], g = document.createElement("canvas").getContext("2d");

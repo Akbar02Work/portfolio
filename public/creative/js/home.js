@@ -1,4 +1,4 @@
-import { $, $$, board, calm, clamp, ease, enhance, lerp, lookUp, motion, out, scrub, span, toTop, travel, onPause, paused } from "./core.js";
+import { $, $$, board, calm, clamp, ease, enhance, lerp, lookUp, warmTitle, motion, out, scrub, span, toTop, travel, onPause, paused } from "./core.js";
 import { tr } from "./lang.js";
 
 const XC = '900 100px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
@@ -13,7 +13,7 @@ const split = (el) => { el.setAttribute("aria-label", el.textContent); return le
 const landscape = matchMedia("(min-width:540px) and (max-height:550px)");
 let returnTrip;
 const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
-lookUp('700 20px "Golos Text", sans-serif', HELLO.map(([word]) => word));
+
 const greet = (el, n) => { const [word, lang] = HELLO[n % HELLO.length]; el.innerHTML = `<bdi${/[а-яё]/i.test(word) ? ' lang="ru"' : ""}>${word}</bdi><small>${tr(lang)}</small>`; el.classList.add("on"); clearTimeout(el.off); el.off = setTimeout(() => el.classList.remove("on"), 1900); };
 
 /* ---------- Cover ---------- */
@@ -333,7 +333,7 @@ enhance(".lu", (signal) => {
   const c = document.createElement("canvas").getContext("2d");
   const build = () => {
     const fs = parseFloat(getComputedStyle(h2).fontSize), o = h2.offsetTop;
-    c.font = `900 ${fs}px Unbounded, sans-serif`;
+    c.font = `900 ${fs}px ${getComputedStyle(h2).fontFamily}`;
     tops = L.map((s) => { const m = c.measureText(s.textContent), base = (fs - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent; return [o + base - m.actualBoundingBoxAscent, m.actualBoundingBoxAscent]; });
     catWidth = cat.offsetWidth;
     P = [[-catWidth, o + fs * 0.4], ...L.map((s, i) => [s.offsetLeft + s.offsetWidth / 2, tops[i][0]])];
@@ -381,7 +381,8 @@ enhance(".lu", (signal) => {
     cards[1].style.setProperty("--v", h * 0.872); cards[1].classList.toggle("on", h > 0.97);
   };
   const { redraw } = scrub(sec, draw, { measure: build, signal });
-  document.fonts.load("900 100px Unbounded", "Lumingo").catch(() => {}).then(redraw);
+  warmTitle(sec, h2, redraw, signal);
+  lookUp(`700 20px ${getComputedStyle(hey).fontFamily}`, HELLO.map(([word]) => word));
   let k = 0;
   cat.onclick = () => { greet(hey, ++k + 2); if (!calm) img.animate({ transform: ["none", "translateY(-90%) rotate(180deg)", "rotate(360deg)"] }, { duration: 700, easing: "cubic-bezier(.4,0,.3,1)" }); };
 });

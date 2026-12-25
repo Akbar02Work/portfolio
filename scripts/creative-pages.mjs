@@ -83,22 +83,50 @@ export async function releaseCreative(dist, base = "/") {
     const missing = neighbours(code).filter((next) => !files.has(path.posix.join(path.posix.dirname(name), next)));
     if (missing.length) throw new Error(`${name} loads ${missing.join(", ")}, which the release does not have`);
   }
+  // Collect each page's Creative styles in cascade order. URLs are already
+  // relative to css/. Shared door styles stay reusable across both sites.
+  const styleLink = /<link rel="stylesheet" href="(css\/[\w-]+\.css)">/g;
+  const pagesToWrite = new Map();
+  for (const page of [...ENGLISH.keys(), ...ENGLISH.values()]) {
+    const file = path.join(creative, page);
+    const html = await readFile(file, "utf8");
+    const styles = [...html.matchAll(styleLink)].map(([, name]) => {
+      if (!files.has(name)) throw new Error(`${page}: missing ${name}`);
+      return files.get(name);
+    });
+    const bundle = `css/page-${(ENGLISH.get(page) ?? page).replace(".html", "")}.css`;
+    const css = styles.join("\n");
+    if (!css || (files.has(bundle) && files.get(bundle) !== css)) throw new Error(`${page}: inconsistent page styles`);
+    files.set(bundle, css);
+    // Put the bundle after the synchronous scripts so CSS cannot block early.js.
+    const firstDoor = '<link rel="stylesheet" href="../door/door.css">';
+    if (!html.includes(firstDoor)) throw new Error(`${page}: missing door stylesheet`);
+    pagesToWrite.set(file, html.replace(styleLink, "").replace(firstDoor, `<link rel="stylesheet" href="${bundle}">${firstDoor}`));
+  }
+  // Emit only the assembled Creative styles. Hash in the same deterministic
+  // directory order as the release verifier, independent of page traversal.
+  for (const name of files.keys()) {
+    if (name.startsWith("css/") && !name.startsWith("css/page-")) files.delete(name);
+  }
   const hash = createHash("sha256");
-  for (const [name, text] of files) hash.update(name).update("\0").update(text).update("\0");
+  for (const folder of ["js", "css", "door"]) {
+    const names = [...files.keys()].filter((name) => name.startsWith(folder + "/")).sort();
+    for (const name of names) hash.update(name).update("\0").update(files.get(name)).update("\0");
+  }
   const home = `assets/creative-${hash.digest("hex").slice(0, 10)}`;
   for (const folder of ["js", "css", "door"]) await mkdir(path.join(dist, home, folder), { recursive: true });
   await Promise.all([...files].map(([name, text]) => writeFile(path.join(dist, home, name), text)));
 
-  for (const page of [...ENGLISH.keys(), ...ENGLISH.values()]) {
-    const file = path.join(creative, page), html = await readFile(file, "utf8");
+  for (const [file, html] of pagesToWrite) {
+    const page = path.basename(file);
     const entries = [...html.matchAll(/<script\b[^>]*\bsrc="js\/([\w-]+\.js)"/g)].map((m) => m[1]).filter((name) => name !== "early.js");
-    // The modules come right after early.js. With the styles alone the browser would paint an unfinished frame
-    // and let every font of the page overtake the portrait and the scenes.
+    // Discover blocking styles and scripts before the full module graph.
     const MODULE = /<link rel="modulepreload" href="js\/([\w-]+\.js)">\s*/g, modules = new Set([...[...html.matchAll(MODULE)].map((m) => m[1]), ...graph(entries, sources)]);
     if (!/<script src="js\/early\.js"[^>]*><\/script>/.test(html)) throw new Error(`${page}: early.js is not in the head`);
+    const hints = [...modules].map((name) => `<link rel="modulepreload" href="js/${name}">`).join("");
     const next = html
       .replace(MODULE, "")
-      .replace(/<script src="js\/early\.js"[^>]*><\/script>/, (early) => early + [...modules].map((name) => `<link rel="modulepreload" href="js/${name}">`).join(""))
+      .replace("</head>", hints + "</head>")
       .replace(/\b(src|href)="(js|css)\/([\w-]+\.(?:js|css))"/g, `$1="../${home}/$2/$3"`)
       .replace(/\b(src|href)="\.\.\/door\//g, `$1="../${home}/door/`);
     if (STRAY.test(next)) throw new Error(`${page}: ${STRAY.exec(next)[0]} is not in the release`);

@@ -2,6 +2,7 @@
 .nx .lb{position:absolute;left:clamp(20px,4vw,56px);top:clamp(16px,2.6svh,28px);font-size:clamp(20px,2vw,32px);font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}.wd2{position:absolute;left:0;right:0;display:flex;justify-content:center;white-space:pre}.wd2 span{display:block;flex:none;position:relative;will-change:transform}
 /* the footer of the whole site: one colour on every page, the next project above keeps its own */
 .ftr{background:var(--navy);color:var(--navy-ink)}html[data-end]{background-color:var(--navy)}.ftr .base{height:80px;align-items:center;gap:16px;font-size:17px;font-weight:600}
+:is(.boot .lum, .lum[data-ready]):not(.faces) :is(.lb,.wd2){font-family:sans-serif}
 .lum{background:#f0761f;color:#24130a;font-family:"Golos Text",sans-serif}.lum .lb{font-family:Unbounded,sans-serif;font-weight:900;letter-spacing:-.05em}.lum .wd2{bottom:.14em;font:900 min(14.6vw,22svh)/1 Unbounded,sans-serif;letter-spacing:-.05em}.lum .wd2 span{transform-origin:50% 84%}
 .odot{position:absolute;width:.283em;height:.232em;border-radius:50%;background:currentColor;left:50%;margin-left:-.165em;will-change:transform}
 .run{position:absolute;left:0;top:0;z-index:5;width:clamp(72px,min(9vw,12.5svh),132px);will-change:transform;transform-origin:50% 100%}.run img{width:100%}

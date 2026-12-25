@@ -1,5 +1,5 @@
 // The end of a project page: the next project introduces itself in its own manner.
-import { $, calm, clamp, lerp, motion, toTop, onPause, paused } from "./core.js";
+import { $, calm, clamp, lerp, motion, toTop, warmTitle, onPause, paused } from "./core.js";
 import { lang } from "./lang.js";
 
 $(".ftr .up").onclick = toTop;
@@ -43,7 +43,7 @@ if (root.classList.contains("lum")) {
   let w, height;
   const build = () => {
     w = cat.offsetWidth; height = root.clientHeight;
-    fs = parseFloat(getComputedStyle(word).fontSize); c.font = `900 ${fs}px Unbounded, sans-serif`;
+    fs = parseFloat(getComputedStyle(word).fontSize); c.font = `900 ${fs}px ${getComputedStyle(word).fontFamily}`;
     const m0 = c.measureText("L"), base = (fs - (m0.fontBoundingBoxAscent + m0.fontBoundingBoxDescent)) / 2 + m0.fontBoundingBoxAscent;
     dot.style.top = `${base - fs * 0.85}px`;
     P = L.map((s, i) => { const h = i === 3 ? fs * 0.84 : c.measureText(s.textContent).actualBoundingBoxAscent; return [s.offsetLeft + s.offsetWidth / 2, word.offsetTop + base - h, h]; });
@@ -77,7 +77,8 @@ if (root.classList.contains("lum")) {
     cat.style.transform = `translate(${x}px,${y}px) rotate(${t < 1 && !wind ? Math.sin(q * Math.PI * 2) * -7 * lean : idle * 1.6}deg) scale(${1 + sq * 0.5},${1 - sq * 0.7})`;
   };
   const set = () => { build(); if (calm) { at = to = 6; from = 5; t = 1; frame(0, 0); } };
-  document.fonts.load("900 100px Unbounded", "Lumıngo").catch(() => {}).then(set); set();
+  warmTitle(root, word, set);
+  set();
   addEventListener("resize", set);
   motion.addEventListener("change", set);
   cat.onclick = (e) => {

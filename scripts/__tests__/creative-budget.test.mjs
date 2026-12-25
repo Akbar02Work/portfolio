@@ -19,7 +19,17 @@ for (const [page, limit] of Object.entries(limitsKiB)) {
       const html = readFileSync(new URL(`creative/${file}.html`, dist), "utf8");
       const { document } = new JSDOM(html, { url }).window;
       const entries = document.querySelectorAll("script[src], link[rel=stylesheet], link[rel=modulepreload], link[rel=preload]");
-      const paths = new Set([...entries].map((el) => {
+      // The responsive hint reuses the cover request. Budget its mobile
+      // candidate separately so the code and font caps stay unchanged.
+      const cover = document.querySelector('link[rel=preload][as=image][imagesrcset]');
+      if (page === "index") {
+        const source = document.querySelector('source[type="image/avif"]');
+        assert.equal(cover.getAttribute("imagesrcset"), source.getAttribute("srcset"));
+        assert.equal(cover.getAttribute("imagesizes"), source.getAttribute("sizes"));
+        const mobile = source.getAttribute("srcset").split(" ")[0];
+        assert.ok(readFileSync(new URL("creative/" + mobile, dist)).length <= 33 * 1024);
+      }
+      const paths = new Set([...entries].filter((el) => el !== cover).map((el) => {
         const resource = new URL(el.src || el.href);
         assert.equal(resource.origin, new URL(url).origin, resource.href);
         return resource.pathname;
