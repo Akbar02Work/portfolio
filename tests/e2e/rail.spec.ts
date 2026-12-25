@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 /** The scrollbar of both versions: public/door/rail.js. */
 const PAGES = [["/", "hair"], ["/projects/voicenotes", "hair"], ["/projects/lumingo", "hair"], ["/creative/", "string"], ["/creative/voicenotes", "string"], ["/creative/lumingo", "string"]] as const;
@@ -129,7 +129,7 @@ test("an open dialog hides the bar and the page does not jump", async ({ page })
 });
 
 test("without the script the bar of the browser stays", async ({ page }) => {
-  await page.route("**/door/rail.js", (route) => route.abort());
+  await page.route("**/door/door.js", (route) => route.abort()); // the release keeps the rail in it
   for (const path of ["/", "/creative/"]) {
     await page.goto(path);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe("thin");
@@ -175,20 +175,40 @@ test.describe("on a phone", () => {
     });
   }
 
-  test("the line can be caught while the page still glides", async ({ page }) => {
-    await page.goto("/ru");
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 600, yDistance: -3000, speed: 5000, gestureSourceType: "touch" });
-    await swipe(page, 200);
-    const hold = await grip(page), start = await top(page);
-    let held = "";
-    await Promise.all([
-      finger(page, [[hold.x, hold.y, 400], [hold.x, hold.y - 40, 60], [hold.x, hold.y - 90, 60], [hold.x, hold.y - 150, 300]]),
-      page.waitForTimeout(750).then(async () => { held = (await rail(page).getAttribute("class"))!; }),
-    ]);
-    expect(held).toContain("grab");
-    expect(await top(page)).toBeLessThan(start - 400);
-  });
+  for (const path of ["/ru", "/creative/"]) {
+    test(`the line can be caught while the page still glides: ${path}`, async ({ page }) => {
+      await page.goto(path);
+      await page.waitForFunction(() => document.documentElement.scrollHeight - innerHeight > 4000);
+      await jump(page, 0.18);
+      const cdp = await page.context().newCDPSession(page);
+      // Chromium infers fling velocity from event timestamps. A busy runner can
+      // otherwise turn a fast swipe into a stop before touchEnd.
+      const endTime = Date.now() / 1000;
+      for (let i = 0; i <= 7; i++) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: i === 0 ? "touchStart" : i === 7 ? "touchEnd" : "touchMove",
+          touchPoints: i === 7 ? [] : [{ x: 200, y: 600 - i * 40 }],
+          timestamp: endTime - (7 - i) * 0.016,
+        });
+      }
+      await page.waitForFunction((y) => scrollY > y + 1, await top(page), { timeout: 3000 });
+      const hold = await grip(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [hold] });
+      try {
+        await expect(rail(page)).toHaveClass(/rail-grab/);
+        const start = await top(page);
+        expect(start).toBeGreaterThan(400);
+        const drag = (y: number) => cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: hold.x, y }] });
+        await drag(hold.y - 150);
+        await expect.poll(() => top(page)).toBeLessThan(start - 400);
+        await drag(1);
+        await expect.poll(() => top(page)).toBe(0);
+      } finally {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+      await expect(rail(page)).not.toHaveClass(/rail-grab/);
+    });
+  }
 
   test("a tap on the line goes through to the link under it", async ({ page }) => {
     await page.goto("/creative/");

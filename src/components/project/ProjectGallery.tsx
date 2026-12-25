@@ -2,6 +2,7 @@ import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getLocalizedProject, type Project, type ProjectScreen } from "@/data/projects";
+import { deviceTabId } from "@/components/project/deviceTabId";
 import { DeviceTabs } from "@/components/project/DeviceTabs";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import type { ProjectPromo, ScreenDevice } from "@/data/projectCatalog";
@@ -40,6 +41,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
       : shown;
   }, [device, devices.length, project.promo, project.screens, project.slug, t.project.film, t.project.filmDescription]);
   const wide = screens[0]?.device === "desktop";
+  const hasTabs = devices.length > 1;
 
   const total = screens.length;
   const { scrollerRef, activeIndex, activeLoopIndex, loopCopies, middleStart, step, focusLoopIndex } = useLoopCarousel(total);
@@ -85,7 +87,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16">
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 md:mb-10">
             <GalleryHeading><LocalizedText>{(c) => (project.promo ? c.project.filmAndScreens : c.project.screens)}</LocalizedText></GalleryHeading>
-            {devices.length > 1 && <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />}
+            {hasTabs && <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />}
             <div className="flex items-center gap-4 shrink-0">
               <p className="font-mono text-caption tabular-nums text-neutral-500 dark:text-neutral-400 hidden sm:block">
                 <span className="text-gray-900 dark:text-white">{String(activeIndex + 1).padStart(2, "0")}</span>
@@ -103,7 +105,8 @@ const ProjectGallery = ({ project }: { project: Project }) => {
         </div>
       </div>
 
-      <div id={PANEL_ID} className="relative">
+      {/* The panel of the device tabs; its scroller inside takes the focus, so the panel itself does not. */}
+      <div id={PANEL_ID} className="relative" {...(hasTabs ? { role: "tabpanel", "aria-labelledby": deviceTabId(PANEL_ID, device) } : {})}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-20 bg-gradient-to-r from-background to-transparent" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-gradient-to-l from-background to-transparent" />
         <div

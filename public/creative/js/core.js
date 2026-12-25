@@ -2,16 +2,9 @@
 import { tr } from "./lang.js";
 import { isDark, onTheme } from "./theme.js";
 
-export const motion = matchMedia("(prefers-reduced-motion: reduce)");
-export let calm = motion.matches;
-motion.addEventListener("change", () => {
-  calm = motion.matches;
-  if (!calm) return;
-  // CSS follows the media query itself. Finish finite Web Animations, including an interrupted exit.
-  for (const a of document.getAnimations()) {
-    if (a.constructor === Animation && a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
-  }
-});
+import { motion, calm } from "./motion.js";
+export { motion, calm };
+
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const span = (p, a, b) => clamp((p - a) / (b - a));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -20,9 +13,94 @@ export const out = (t) => 1 - (1 - t) ** 4;
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+/** The page has arrived, no transition is moving it any more (early.js). Heavy work waits for this. */
+export const arrived = window.arrival ?? Promise.resolve();
+/** Lets the browser draw and answer between two pieces of heavy work. */
+export const breathe = () => window.scheduler?.yield?.() ?? new Promise((resolve) => { setTimeout(resolve); });
+
+// These large headings sit well below the first viewport. Start their display
+// face before they arrive, then measure again once the real glyphs are available.
+export function warmTitle(section, title, measure, signal, family = "Unbounded") {
+  const view = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    view.disconnect();
+    section.classList.add("faces");
+    document.fonts.load(`900 100px "${family}"`, title.textContent).catch(() => {}).then(measure);
+  }, { rootMargin: `${innerHeight * 1.5}px 0px` });
+  view.observe(section);
+  signal?.addEventListener("abort", () => view.disconnect(), { once: true });
+}
+
+/** A sign that the font lacks sends the system looking for another font, once, for up to 35 ms. That is done here while nothing moves, one text at a time. */
+export function lookUp(font, texts) {
+  const idle = window.requestIdleCallback ?? ((next) => setTimeout(next, 600)), left = [...texts], g = document.createElement("canvas").getContext("2d");
+  const next = () => {
+    if (!left.length) return;
+    g.font = font; g.measureText(left.shift());
+    idle(next);
+  };
+  if (document.readyState === "complete") idle(next); else addEventListener("load", () => idle(next), { once: true });
+}
+
+/** Setup and the first measurement run in one task. Only a successful scene
+ * keeps its pinned layout. Restore the same element so the bar and rail keep
+ * their references. Retain the markup only for the duration of setup. */
+export function enhance(selector, setup) {
+  const section = $(selector);
+  const html = section.innerHTML, attrs = [...section.attributes].map(({ name, value }) => [name, value]);
+  const controller = new AbortController();
+  try {
+    section.dataset.ready = "";
+    setup(controller.signal);
+  } catch (error) {
+    controller.abort();
+    delete section.scene;
+    delete section.chapters;
+    for (const attr of [...section.attributes]) section.removeAttribute(attr.name);
+    for (const [name, value] of attrs) section.setAttribute(name, value);
+    section.innerHTML = html;
+    console.error("Could not initialise", selector, error);
+  }
+}
+
+// A dialog owns the page from showModal through its closing animation.
+// Switching from menu to contacts keeps this state uninterrupted.
+export const paused = () => document.hidden || document.documentElement.hasAttribute("data-overlay");
+export function onPause(sync, signal) {
+  document.addEventListener("overlaychange", sync, { signal });
+  document.addEventListener("visibilitychange", sync, { signal });
+}
+
+// Only one pointer can own the model. A second touch may start outside the grab surface.
+export function rotateGesture(el, signal, begin, move, end) {
+  let id = null;
+  const release = (e) => {
+    if (id === null) return;
+    const active = id;
+    id = null;
+    if (el.hasPointerCapture(active)) el.releasePointerCapture(active);
+    end(e);
+  };
+  addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" && !e.isPrimary) release(e);
+  }, { capture: true, signal });
+  el.addEventListener("pointerdown", (e) => {
+    if (calm || e.button || !e.isPrimary || id !== null || begin(e) === false) return;
+    id = e.pointerId;
+    el.setPointerCapture(id);
+  }, { signal });
+  el.addEventListener("pointermove", (e) => { if (id === e.pointerId) move(e); }, { signal });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    el.addEventListener(type, (e) => { if (id === e.pointerId) release(e); }, { signal });
+  }
+  onPause(release, signal);
+  motion.addEventListener("change", release, { signal });
+  addEventListener("blur", release, { signal });
+}
+
 /** Draw only on progress changes. Interactive scenes can kick the same loop and return true to keep it running. `soft`: ms it takes to catch up with the page, the same on 60 and 120 Hz. */
-export function scrub(el, draw, { enter = false, measure, soft = 38 } = {}) {
-  let cur = 0, target = 0, raf = 0, last = 0, range = 1;
+export function scrub(el, draw, { enter = false, measure, soft = 38, signal } = {}) {
+  let cur = 0, target = 0, raf = 0, last = 0, range = 1, pending = false;
   const goal = () => {
     const r = el.getBoundingClientRect(), h = innerHeight;
     range = enter ? Math.min(r.height, h) : Math.max(1, r.height - h);
@@ -35,7 +113,10 @@ export function scrub(el, draw, { enter = false, measure, soft = 38 } = {}) {
     const active = draw(cur, now);
     raf = active || cur !== target ? requestAnimationFrame(step) : 0;
   };
-  const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+  const kick = () => {
+    if (paused()) { pending = true; return; }
+    if (!signal?.aborted && !raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+  };
   addEventListener("scroll", () => {
     const next = goal();
     // Native wheel/touch inertia drives the page. Never replay skipped scenes after a jump.
@@ -44,14 +125,23 @@ export function scrub(el, draw, { enter = false, measure, soft = 38 } = {}) {
     target = next;
     if (jump || calm) cur = target;
     kick();
-  }, { passive: true });
+  }, { passive: true, signal });
   const redraw = () => {
+    if (signal?.aborted) return;
+    if (paused()) { pending = true; return; }
+    pending = false;
     measure?.();
     cur = target = goal();
     if (draw(cur, performance.now())) kick();
   };
-  addEventListener("resize", redraw);
-  motion.addEventListener("change", redraw);
+  onPause(() => {
+    if (paused()) {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; pending = true; }
+    } else if (pending) redraw();
+  }, signal);
+  signal?.addEventListener("abort", () => cancelAnimationFrame(raf));
+  addEventListener("resize", redraw, { signal });
+  motion.addEventListener("change", redraw, { signal });
   redraw();
   return { redraw, kick };
 }
@@ -61,12 +151,14 @@ const under = $$("[data-bar]");
 const bar = () => {
   const s = under.find((x) => { const r = x.getBoundingClientRect(); return r.top <= 27 && r.bottom > 27; }) ?? under[0]; if (!s) return;
   const root = document.documentElement;
-  root.toggleAttribute("data-top", scrollY < 6 || (s.matches(".story,.show.live") && s.getBoundingClientRect().bottom > innerHeight)); // the pinned story keeps the space under the bar empty and recolours itself
+  root.toggleAttribute("data-top", scrollY < 6 || (s.matches(".story[data-ready],.show.live") && s.getBoundingClientRect().bottom > innerHeight)); // the pinned story keeps the space under the bar empty and recolours itself
   const split = s.dataset.page === "split";
   const ink = isDark() && "night" in s.dataset ? "light" : s.dataset.bar, bg = s.dataset.page ?? getComputedStyle(s).backgroundColor;
   const page = bg === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.body).backgroundColor : bg;
   if (bar.was === ink + page) return;
-  bar.was = ink + page; root.dataset.bar = ink; root.style.setProperty("--page", split ? "var(--far)" : page);
+  bar.was = ink + page;
+  if (root.dataset.bar !== ink) root.dataset.bar = ink;
+  root.style.setProperty("--page", split ? "var(--far)" : page);
 };
 addEventListener("scroll", bar, { passive: true }); addEventListener("resize", bar); onTheme(bar);
 for (const s of under) new MutationObserver(bar).observe(s, { attributeFilter: ["data-bar", "data-page"] });
@@ -223,22 +315,53 @@ dlg.innerHTML = `<header><h2 id="ct-h">${tr("На связи")}</h2><button clas
 document.body.append(dlg);
 const lines = board($("ul", dlg));
 /* The sheet rises from the bottom edge like a curtain and pushes the page up; closing plays the same move back. */
-let curtain = [], reveal = [];
+export function syncOverlay() {
+  const root = document.documentElement;
+  const active = !!$("dialog.ct[open],dialog.menu[open]");
+  root.style.overflow = active ? "hidden" : "";
+  if (root.hasAttribute("data-overlay") === active) return;
+  root.toggleAttribute("data-overlay", active);
+  document.dispatchEvent(new Event("overlaychange"));
+}
+
+let curtain = [], reveal = [], closing = false;
+const finishContacts = () => {
+  closing = false;
+  if (dlg.open) dlg.close();
+  for (const a of [...curtain, ...reveal]) {
+    a.onfinish = a.oncancel = null;
+    a.cancel();
+  }
+  curtain = []; reveal = [];
+  syncOverlay();
+};
 const shut = () => {
-  if (calm || !curtain.length) { dlg.close(); return; }
+  if (closing || !dlg.open) return;
+  if (calm || !curtain.length) return finishContacts();
+  closing = true;
   for (const a of curtain) { a.updatePlaybackRate(-5 / 3); a.play(); }
-  curtain[0].onfinish = () => dlg.close();
+  curtain[0].onfinish = curtain[0].oncancel = finishContacts;
 };
 $(".x", dlg).onclick = shut;
 dlg.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
-document.documentElement.classList.add("js");
+$(".nav").dataset.contacts = "";
+for (const b of $$("[data-contact]")) {
+  b.setAttribute("role", "button");
+  b.setAttribute("aria-haspopup", "dialog");
+  if (b.matches("a")) b.addEventListener("keydown", (e) => {
+    if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.repeat) b.click();
+  });
+}
 for (const b of $$("[data-contact]")) b.addEventListener("click", (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
+  if (dlg.open) return;
   for (const l of lines) l.classList.remove("copied");
   lines.rest();
   dlg.showModal();
-  document.documentElement.style.overflow = "hidden";
+  syncOverlay();
   if (calm) return;
   const move = { duration: 500, easing: "cubic-bezier(.65,0,.12,1)", fill: "both" };
   curtain = [
@@ -249,11 +372,7 @@ for (const b of $$("[data-contact]")) b.addEventListener("click", (e) => {
     w.animate({ translate: ["0 110%", "0 0"] }, { duration: 460, delay: 140 + i * 40, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" })
   ));
 });
-dlg.addEventListener("close", () => {
-  document.documentElement.style.overflow = "";
-  for (const a of [...curtain, ...reveal]) a.cancel();
-  curtain = []; reveal = [];
-});
+dlg.addEventListener("close", () => { if (!dlg.open) finishContacts(); });
 
 /** Carries the page to a place in one soft move. Any gesture of the visitor takes over at once. */
 export function travel(top, ms) {

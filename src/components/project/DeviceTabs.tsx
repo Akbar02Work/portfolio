@@ -1,3 +1,4 @@
+import { deviceTabId } from "./deviceTabId";
 import { Monitor, Smartphone } from "lucide-react";
 import type { ScreenDevice } from "@/data/projectCatalog";
 import { slidingIndicatorTransition, useSlidingIndicator } from "@/hooks/useSlidingIndicator";
@@ -22,15 +23,16 @@ export const DeviceTabs = ({ devices, soon, device, onSelect, panelId, className
         const label = <><Icon className="h-4 w-4 shrink-0 max-[374px]:hidden" strokeWidth={1.75} aria-hidden="true" />{t.project.devices[id]}</>;
         return (
           <button
-            key={id} type="button" role="tab" data-indicator-value={id} aria-selected={selected} aria-controls={panelId} aria-label={t.project.devices[id]} tabIndex={selected ? 0 : -1}
+            key={id} id={deviceTabId(panelId, id)} type="button" role="tab" data-indicator-value={id} aria-selected={selected} aria-controls={panelId} aria-label={t.project.devices[id]} tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(id)}
             onKeyDown={(e) => {
+              if (e.altKey || e.ctrlKey || e.metaKey) return;
               const next = e.key === "ArrowRight" ? index + 1 : e.key === "ArrowLeft" ? index - 1 + devices.length : e.key === "Home" ? 0 : e.key === "End" ? devices.length - 1 : null;
               if (next === null) return;
               e.preventDefault();
-              const target = next % devices.length;
-              onSelect(devices[target]!);
-              e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[target]?.focus({ preventScroll: true });
+              const target = devices[next % devices.length]!;
+              onSelect(target);
+              document.getElementById(deviceTabId(panelId, target))?.focus({ preventScroll: true });
             }}
             className={cn(LABEL, "relative z-10 flex-1 whitespace-nowrap font-mono text-caption text-neutral-500 transition-colors hover:text-gray-900 dark:text-neutral-400 dark:hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-volt-ink dark:focus-visible:outline-volt")}
           >

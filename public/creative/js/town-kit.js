@@ -54,18 +54,32 @@ const cut = (p) => {
 
 /* ---------- The kit ---------- */
 const KINDS = ["solid", "quiet", "edge", "line"];
+// Rectangular profiles have the same normals and triangulation at every size.
+const square = rect(0, 1, 0, 1);
+const boxProfile = { ...sides(square), triangles: cut(square) };
+
 export const kit = () => {
-  let cap = 1 << 16, n = 0, P = new Float32Array(cap * 3), A = new Int8Array(cap * 8), C = new Uint8Array(cap * 4);
+  // Write directly into the 24-byte WebGL layout. The three views share the same storage.
+  let n = 0, P, A, C;
+  const allocate = (capacity) => {
+    const buffer = new ArrayBuffer(capacity * 24);
+    const bytes = new Uint8Array(buffer);
+    if (C) bytes.set(C);
+    P = new Float32Array(buffer);
+    A = new Int8Array(buffer, 12);
+    C = bytes;
+  };
+  allocate(1 << 16);
   // m: where things stand now, three rows of a turn and then the shift
   let m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], size = 1, pen = 1, wind = null, light = 0, fine = 0, airy = false, mode = "ink", now = null, wall = null, warp = null;
   const chunks = [];
   /* A chunk is what is shown or skipped as a whole. `solid` is drawn and casts a shadow, `quiet` is only drawn, `edge` is the ink outline, `line` holds pen lines. Each has three lists: always shown, only from nearby, only from afar. */
   const chunk = (name) => ({ name, solid: [[], [], []], quiet: [[], [], []], edge: [[], [], []], line: [[], [], []], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
-  const more = () => { cap *= 2; const grown = (T, old, k) => { const a = new T(cap * k); a.set(old); return a; }; P = grown(Float32Array, P, 3); A = grown(Int8Array, A, 8); C = grown(Uint8Array, C, 4); };
   const byte = (v) => (v > 127 ? 127 : v < -127 ? -127 : Math.round(v));
   const put = (x, y, z, a, b, c, d, e, f, col, k) => {
-    if (n === cap) more(); if (warp) [x, y, z] = warp(x, y, z);
-    const i = n * 3, j = n * 8, o = n * 4, q = 127 / size, g = (pen * 127) / GROW / size;
+    if (n * 6 === P.length) allocate(n * 2);
+    if (warp) [x, y, z] = warp(x, y, z);
+    const i = n * 6, j = n * 24, o = j + 20, q = 127 / size, g = (pen * 127) / GROW / size;
     let X = m[0] * x + m[1] * y + m[2] * z + m[9], Y = m[3] * x + m[4] * y + m[5] * z + m[10], Z = m[6] * x + m[7] * y + m[8] * z + m[11], u = m[0] * d + m[1] * e + m[2] * f, v = m[3] * d + m[4] * e + m[5] * f, w = m[6] * d + m[7] * e + m[8] * f;
     if (wall && (mode === "ink" || mode === "hull")) { const [r, s] = wall, h = r[0] * X + r[1] * Y + r[2] * Z - s; if (h > -0.08 && h < 0.03) { const l = Math.max(0, 0.005 - h), k = Math.min(0, r[0] * u + r[1] * v + r[2] * w); X += r[0] * l; Y += r[1] * l; Z += r[2] * l; u -= r[0] * k; v -= r[1] * k; w -= r[2] * k; } }
     P[i] = X; P[i + 1] = Y; P[i + 2] = Z;
@@ -79,9 +93,9 @@ export const kit = () => {
   };
   /** Whatever the order of the corners, the face looks along its normal. */
   const tri = (a, b, c) => {
-    const i = a * 3, j = b * 3, k = c * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], u = P[k] - P[i], v = P[k + 1] - P[i + 1], w = P[k + 2] - P[i + 2], g = y * w - z * v, h = z * u - x * w, q = x * v - y * u;
+    const i = a * 6, j = b * 6, k = c * 6, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], u = P[k] - P[i], v = P[k + 1] - P[i + 1], w = P[k + 2] - P[i + 2], g = y * w - z * v, h = z * u - x * w, q = x * v - y * u;
     if (g * g + h * h + q * q < 1e-14) return;
-    const s = g * (A[a * 8] + A[b * 8] + A[c * 8]) + h * (A[a * 8 + 1] + A[b * 8 + 1] + A[c * 8 + 1]) + q * (A[a * 8 + 2] + A[b * 8 + 2] + A[c * 8 + 2]), l = fine;
+    const s = g * (A[a * 24] + A[b * 24] + A[c * 24]) + h * (A[a * 24 + 1] + A[b * 24 + 1] + A[c * 24 + 1]) + q * (A[a * 24 + 2] + A[b * 24 + 2] + A[c * 24 + 2]), l = fine;
     const add = (list) => { if (s >= 0) list.push(a, b, c); else list.push(a, c, b); };
     if (mode === "ink" || mode === "bare") add(now[airy ? "quiet" : "solid"][l]); else if (mode === "quiet" || mode === "line") add(now[mode][l]);
     if (mode === "ink" || mode === "hull") add(now.edge[l]);
@@ -95,8 +109,8 @@ export const kit = () => {
   const t = {
     put, four, band,
     /** An outline pulled along an axis from `a` to `b`. `smooth`: neighbouring sides that barely turn are shaded as one curve. `back`: is the far end closed. */
-    pull(axis, shape, a, b, c, { k = PLAIN, smooth = false, back = true, front = true } = {}) {
-      const p = ccw(shape), l = p.length, { N, G } = sides(p), at = lay[axis], T = cut(p);
+    pull(axis, shape, a, b, c, { k = PLAIN, smooth = false, back = true, front = true } = {}, profile) {
+      const p = profile ? shape : ccw(shape), l = p.length, { N, G } = profile ?? sides(p), at = lay[axis], T = profile?.triangles ?? cut(p);
       for (const [w, s, on] of [[a, -1, back], [b, 1, front]]) { if (!on) continue; const o = n; for (let i = 0; i < l; i++) at(p[i][0], p[i][1], w, 0, 0, s, G[i][0], G[i][1], s, c, k); for (let i = 0; i < T.length; i += 3) tri(o + T[i], o + T[i + 1], o + T[i + 2]); }
       for (let i = 0; i < l; i++) {
         const j = (i + 1) % l, q = p[i], r = p[j]; let e = N[i], f = N[i];
@@ -104,7 +118,7 @@ export const kit = () => {
         four(at(q[0], q[1], a, e[0], e[1], 0, G[i][0], G[i][1], -1, c, k), at(r[0], r[1], a, f[0], f[1], 0, G[j][0], G[j][1], -1, c, k), at(r[0], r[1], b, f[0], f[1], 0, G[j][0], G[j][1], 1, c, k), at(q[0], q[1], b, e[0], e[1], 0, G[i][0], G[i][1], 1, c, k));
       }
     },
-    box(x0, x1, y0, y1, z0, z1, c, o) { t.pull("z", rect(x0, x1, y0, y1), z0, z1, c, o); },
+    box(x0, x1, y0, y1, z0, z1, c, o) { t.pull("z", rect(x0, x1, y0, y1), z0, z1, c, o, x1 > x0 && y1 > y0 ? boxProfile : undefined); },
     /** Like `pull`, with the edges of both ends rounded by `r`: car bodies, cushions, suitcases. */
     puffy(axis, shape, a, b, r, c, { k = PLAIN, n: q = 3 } = {}) {
       const p = ccw(shape), l = p.length, { N, G } = sides(p), at = lay[axis], T = cut(p), R = [];
@@ -152,7 +166,17 @@ export const kit = () => {
       if (prof[0][0] === 0) M[0] = [0, -1];
       if (prof[l - 1][0] === 0) M[l - 1] = [0, 1];
       const ring = (i, v) => { const o = n, [r, y] = prof[i], g = M[i]; for (let j = 0; j < q; j++) { const a = from + (j / q) * TAU, X = Math.cos(a), Z = Math.sin(a), e = Math.hypot((v[0] * X) / sx, v[1], (v[0] * Z) / sz) || 1, f = Math.hypot((g[0] * X) / sx, g[1], (g[0] * Z) / sz) || 1; put(x + r * X * sx, y, z + r * Z * sz, (v[0] * X) / sx / e, v[1] / e, (v[0] * Z) / sz / e, ((g[0] * X) / sx / f) * 1.15, (g[1] / f) * 1.15, ((g[0] * Z) / sz / f) * 1.15, c, k); } return o; };
-      for (let i = 0; i + 1 < l; i++) { const a = ring(i, smooth ? M[i] : S[i]), b = ring(i + 1, smooth ? M[i + 1] : S[i]); for (let j = 0; j < q; j++) { const h = (j + 1) % q; four(a + j, a + h, b + h, b + j); } }
+      // Adjacent smooth faces share both position and normal along the common ring.
+      let previous;
+      for (let i = 0; i + 1 < l; i++) {
+        const a = smooth && i ? previous : ring(i, smooth ? M[i] : S[i]);
+        const b = ring(i + 1, smooth ? M[i + 1] : S[i]);
+        previous = b;
+        for (let j = 0; j < q; j++) {
+          const h = (j + 1) % q;
+          four(a + j, a + h, b + h, b + j);
+        }
+      }
     },
     ball(x, y, z, r, c, { sy = 1, n: q = 14, rows = 8, ...o } = {}) { t.turned(x, z, Array.from({ length: rows + 1 }, (_, i) => { const a = (i / rows - 0.5) * Math.PI; return [i % rows ? Math.cos(a) * r : 0, y + Math.sin(a) * r * sy]; }), c, { n: q, smooth: true, ...o }); },
     /** An upright post between two heights. */
@@ -166,7 +190,7 @@ export const kit = () => {
         for (let j = 0; j < q; j++) { const a = (j / q) * TAU, X = Math.cos(a), Y = Math.sin(a), e = [u[0] * X + v[0] * Y, u[1] * X + v[1] * Y, u[2] * X + v[2] * Y]; put(p[0] + e[0] * w, p[1] + e[1] * w, p[2] + e[2] * w, e[0], e[1], e[2], e[0], e[1], e[2], c, k); }
       });
       for (let i = 0; i + 1 < l + (loop ? 1 : 0); i++) for (let j = 0; j < q; j++) { const g = ((i + 1) % l) * q, h = (j + 1) % q; four(o + i * q + j, o + i * q + h, o + g + h, o + g + j); }
-      if (caps && !loop) for (const [i, s] of [[0, -1], [l - 1, 1]]) { const d = dirs[i].map((v) => v * s), f = n; for (let j = 0; j < q; j++) { const a = (o + i * q + j) * 3; const inv = t.back(P[a], P[a + 1], P[a + 2]); put(...inv, ...d, ...d, c, k); } for (let j = 1; j + 1 < q; j++) tri(f, f + j, f + j + 1); }
+      if (caps && !loop) for (const [i, s] of [[0, -1], [l - 1, 1]]) { const d = dirs[i].map((v) => v * s), f = n; for (let j = 0; j < q; j++) { const a = (o + i * q + j) * 6; const inv = t.back(P[a], P[a + 1], P[a + 2]); put(...inv, ...d, ...d, c, k); } for (let j = 1; j + 1 < q; j++) tri(f, f + j, f + j + 1); }
     },
     /** A skin over rings of points, all of one length: hulls, sails, cloth. `loop`: is every ring closed. */
     skin(rings, c, { k = PLAIN, smooth = true, loop = true, caps = false, both = false } = {}) {
@@ -211,8 +235,7 @@ export const kit = () => {
 
     /** Everything in two buffers: 24 bytes for a corner, and the lists of triangles one kind after another. */
     done() {
-      const v = new ArrayBuffer(n * 24), f = new Float32Array(v), a = new Int8Array(v), c = new Uint8Array(v);
-      for (let i = 0; i < n; i++) { f[i * 6] = P[i * 3]; f[i * 6 + 1] = P[i * 3 + 1]; f[i * 6 + 2] = P[i * 3 + 2]; for (let j = 0; j < 8; j++) a[i * 24 + 12 + j] = A[i * 8 + j]; for (let j = 0; j < 4; j++) c[i * 24 + 20 + j] = C[i * 4 + j]; }
+      const v = P.buffer.slice(0, n * 24);
       let total = 0; for (const q of chunks) for (const k of KINDS) for (const l of q[k]) total += l.length;
       const i = new Uint32Array(total); let o = 0; chunks.sort((a, b) => b.lo[2] + b.hi[2] - a.lo[2] - a.hi[2]); // near things first: what they hide is not painted at all
       const parts = chunks.map((q) => ({ name: q.name, lo: q.lo, hi: q.hi, solid: [], quiet: [], edge: [], line: [] }));

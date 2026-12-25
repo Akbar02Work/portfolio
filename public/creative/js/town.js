@@ -1,5 +1,5 @@
 // The town of the Lumingo page on a canvas (WebGL 2): paper-flat colour, ink outlines, hard shadows. What stands in it is built in town-build.js.
-import { clamp } from "./core.js";
+import { arrived, breathe, clamp } from "./core.js";
 import { GLASS, GROW, INK, LAMP, LINE, ROOM, SEA, cross, dot, kit, norm, unit } from "./town-kit.js";
 import { WORDS, lettering } from "./town-lesson.js";
 import { PIER, TABLE, orbit, stir } from "./town-plan.js";
@@ -8,14 +8,26 @@ import { paper } from "./town-print.js";
 const ink = unit(INK).map((v) => v.toFixed(3)).join(", ");
 
 /* ---------- Matrices, column by column ---------- */
-const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const mul = (a, b, out = new Float32Array(16)) => {
+  for (let c = 0; c < 16; c += 4) for (let r = 0; r < 4; r++) {
+    out[c + r] = a[r] * b[c] + a[4 + r] * b[c + 1] + a[8 + r] * b[c + 2] + a[12 + r] * b[c + 3];
+  }
+  return out;
+};
 const look = (eye, at) => { const z = norm(eye.map((v, i) => v - at[i])), x = norm(cross([0, 1, 0], z)), y = cross(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]); };
 /** `sx`, `sy` slide the picture inside the frame without turning the camera: the scene makes room for the text. */
 const lens = (fov, aspect, sx, sy) => { const f = 1 / Math.tan((fov * Math.PI) / 360), n = 2, r = 420; return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, -sx, -sy, (r + n) / (n - r), -1, 0, 0, (2 * r * n) / (n - r), 0]); };
 const place = (x, y, z, s = 1, sy = s, turn = 0, tilt = 0) => { const c = Math.cos(turn), d = Math.sin(turn), a = Math.cos(tilt), b = Math.sin(tilt); return new Float32Array([c * a * s, b * s, -d * a * s, 0, -c * b * sy, a * sy, d * b * sy, 0, d * s, 0, c * s, 0, x, y, z, 1]); };
 const SELF = place(0, 0, 0);
 /** Whether a box can be seen through a matrix. */
-const sees = (m, lo, hi, near) => { for (let r = 0; r < 3; r++) for (const s of [1, -1]) { if (r === 2 && s < 0 && near) continue; const a = m[3] * 1 + s * m[r], b = m[7] + s * m[4 + r], c = m[11] + s * m[8 + r], d = m[15] + s * m[12 + r]; if (a * (a > 0 ? hi[0] : lo[0]) + b * (b > 0 ? hi[1] : lo[1]) + c * (c > 0 ? hi[2] : lo[2]) + d < 0) return false; } return true; };
+const sees = (m, lo, hi, near) => {
+  for (let r = 0; r < 3; r++) for (let s = 1; s >= -1; s -= 2) {
+    if (r === 2 && s < 0 && near) continue;
+    const a = m[3] + s * m[r], b = m[7] + s * m[4 + r], c = m[11] + s * m[8 + r], d = m[15] + s * m[12 + r];
+    if (a * (a > 0 ? hi[0] : lo[0]) + b * (b > 0 ? hi[1] : lo[1]) + c * (c > 0 ? hi[2] : lo[2]) + d < 0) return false;
+  }
+  return true;
+};
 
 /* ---------- Shaders ---------- */
 const NEAR = 1 / 58; // metres to a pixel of the screen: below this the small things are shown
@@ -92,21 +104,85 @@ const outlines = (a, w, h) => {
 const plain = (p, e) => { const keep = new Uint8Array(p.length), go = (a, b) => { const [x, y] = p[a], [u, v] = p[b % p.length], l = Math.hypot(u - x, v - y) || 1; let m = 0, k = 0; for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i][0] - x) * (v - y) - (p[i][1] - y) * (u - x)) / l; if (d > m) { m = d; k = i; } } if (m > e) { go(a, k); keep[k] = 1; go(k, b); } }, h = p.length >> 1; keep[0] = keep[h] = 1; go(0, h); go(h, p.length); return p.filter((_, i) => keep[i]); };
 
 /** The town is built beside the page, in a worker; where that cannot be had, here. */
-const built = () => new Promise((ok, no) => { const w = new Worker(new URL("./town-work.js", import.meta.url), { type: "module" }); w.onmessage = (e) => { ok(e.data); w.terminate(); }; w.onerror = (e) => { e.preventDefault(); no(e); }; }).catch(async () => (await import("./town-build.js")).build());
+const built = async (signal) => {
+  let worker;
+  try {
+    worker = new Worker(new URL("./town-work.js", import.meta.url), { type: "module" });
+    return await new Promise((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      signal.addEventListener("abort", abort, { once: true });
+      worker.onmessage = (e) => { signal.removeEventListener("abort", abort); resolve(e.data); };
+      worker.onerror = (e) => { signal.removeEventListener("abort", abort); e.preventDefault(); reject(e); };
+    });
+  } catch {
+    signal.throwIfAborted();
+    const { build } = await import("./town-build.js");
+    signal.throwIfAborted();
+    return build();
+  } finally {
+    worker?.terminate();
+  }
+};
+
+export const poses = (names = ["main", "wink", "cool", "support"]) => names.map((n) => {
+  const m = new Image();
+  m.fetchPriority = "high";
+  m.src = `img/lumi-${n}.webp`;
+  return { n, m };
+});
+
+export function artwork(world, pets, scale) {
+  const signs = new Map();
+  for (const { text, ink } of world.signs) {
+    const key = text + ink;
+    signs.set(key, [key, lettering(text), ink]);
+  }
+  return paper([...signs.values()], WORDS, pets, scale, lettering);
+}
 
 /** Opens the town on a canvas. Resolves to null without WebGL 2, and where the processor would have to draw instead of a graphics card. */
-export async function town(cv) {
+export async function town(cv, signal = new AbortController().signal, redraw) {
+  // The worker, the letters and the pictures of Lumi come while the page is still arriving. What needs this thread is done afterwards, in pieces.
+  const [main] = poses(["main"]);
+  const decode = ({ m }) => m.decode().catch(() => null);
+  const coming = Promise.all([built(signal), document.fonts.load("900 100px Unbounded, sans-serif", "AaЯя").catch(() => null), decode(main)]);
+  coming.catch(() => { /* told below */ });
+  await arrived;
+  const pause = async () => { await breathe(); signal.throwIfAborted(); };
+  signal.throwIfAborted();
   const gl = cv.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
   const name = String(gl.getParameter(gl.RENDERER)), more = name.includes("WebGL") && gl.getExtension("WEBGL_debug_renderer_info"), weak = /intel|swiftshader|llvmpipe|basic render|mali-[4t]|mali-g[35]|adreno\D*[3-6][01]\d/i.test(more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : name);
-  const small = Math.min(innerWidth, innerHeight) < 600, font = "900 100px Unbounded, sans-serif";
+  const small = Math.min(innerWidth, innerHeight) < 600;
   // the graphics card prepares the shaders while the town is being built
-  const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) }; };
+  const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) }; };
   const P = { solid: make(SOLID), edge: make(EDGE), line: make(LINES), print: make(PRINT), cast: make(CAST), castp: make(CASTP), sky: make(SKY) };
-  const POSES = ["main", "wink", "cool", "support"].map((n) => { const m = new Image(); m.fetchPriority = "high"; m.src = `img/lumi-${n}.webp`; return { n, m }; });
-  const [world] = await Promise.all([built(), document.fonts.load(font, "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
-  const texts = [...new Map(world.signs.map((s) => [s.text + s.ink, [s.text + s.ink, lettering(s.text), s.ink]])).values()], top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  const { cv: art, cells, read } = paper(texts, WORDS, POSES, small || top < 4096 ? 0.5 : 1, lettering);
+  const [world] = await coming;
+  await pause();
+  if (gl.isContextLost()) return null;
+  const top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  // Reserve the same atlas cells as before. Only the main expression is visible at the start.
+  const later = ["wink", "cool", "support"];
+  const pets = [main, ...later.map((n) => ({ n, m: main.m }))];
+  if (!main.m.naturalWidth) {
+    // The atlas can stand in any available pose for a missing one.
+    pets.splice(1, later.length, ...poses(later));
+    later.length = 0;
+    await Promise.all(pets.slice(1).map(decode));
+    signal.throwIfAborted();
+  }
+  const { cv: art, cells, read } = artwork(world, pets, small || top < 4096 ? 0.5 : 1);
+  await pause();
+  // LINK_STATUS can stall the main thread while the driver is compiling.
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  if (parallel) {
+    const programs = Object.values(P);
+    while (programs.some(({ p }) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))) {
+      if (gl.isContextLost()) return null;
+      await new Promise((resolve) => setTimeout(resolve, 16));
+      signal.throwIfAborted();
+    }
+  }
   for (const { p } of Object.values(P)) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
 
   /* ---------- Bodies ---------- */
@@ -114,6 +190,7 @@ export async function town(cv) {
   const load = ({ v, i, parts }) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i, gl.STATIC_DRAW); attr(0, 3, gl.FLOAT, 0, true); attr(1, 4, gl.BYTE, 12); attr(2, 4, gl.BYTE, 16); attr(3, 4, gl.UNSIGNED_BYTE, 20); return { vao, still: parts.filter((p) => p.name[0] !== "@"), loose: new Map(parts.filter((p) => p.name[0] === "@").map((p) => [p.name.slice(1), p])) }; };
   const letters = kit();
   for (const w of WORDS) {
+    await pause();
     const { data, width: pw, height: ph } = read(w.id), h = w.w / cells.get(w.id).ratio, k = w.w / pw, X = (u) => w.x - w.w / 2 + (u + 0.5) * k, Y = (u) => 0.14 + h - (u + 0.5) * k; w.top = 0.14 + h; w.mid = 0.14 + h / 2;
     const loops = outlines(data, pw, ph).map((l) => plain(l, 0.3).map(([a, b]) => [X(a), Y(b)]));
     letters.chunk(w.id, () => { for (const l of loops) {
@@ -123,6 +200,7 @@ export async function town(cv) {
       const e = l.map((q, i) => [0, 1].map((s) => letters.put(q[0], q[1], z0, 0, 0, 1, G[i][0] * s, G[i][1] * s, 0, INK, LINE))); e.forEach(([a, b], i) => letters.band(a, e[(i + 1) % n][0], e[(i + 1) % n][1], b));
     } });
   }
+  await pause();
   const bodies = [load(world), load(letters.done())];
   for (const body of bodies) for (const part of body.still) {
     part.min = part.lo.map((v) => v - 0.4);
@@ -142,11 +220,32 @@ export async function town(cv) {
   count.word = Q.length; quad({ ...Z, c: [0, 0.5, 0], w: 1, h: 1 }, { u: 0, v: 0, w: 1, h: 1 });
   count.cat = Q.length; for (const s of world.prints) if (s.own < 0) quad(s, cells.get(s.name), -1);
   count.all = Q.length;
+  await pause();
   const flat = gl.createVertexArray(), none = gl.createVertexArray(), qb = new ArrayBuffer(Q.length * 24), qf = new Float32Array(qb), qi = new Int8Array(qb), qs = new Uint16Array(qb);
   Q.forEach(([p, n, own, u, v, wind], i) => { qf.set(p, i * 6); n.forEach((e, j) => (qi[i * 24 + 12 + j] = Math.round(e * 127))); qi[i * 24 + 15] = Math.round(own * 127); qs[i * 12 + 8] = Math.round(u * 65535); qs[i * 12 + 9] = Math.round(v * 65535); qi[i * 24 + 20] = Math.round(wind * 127); });
   gl.bindVertexArray(flat); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, qb, gl.STATIC_DRAW); attr(0, 3, gl.FLOAT, 0, true); attr(1, 4, gl.BYTE, 12); attr(2, 2, gl.UNSIGNED_SHORT, 16); attr(3, 1, gl.BYTE, 20);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D); art.width = art.height = 1;
+  const atlas = gl.createTexture(), aw = art.width, ah = art.height;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D); art.width = art.height = 1;
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, small ? 2 : 4);
+
+  // Patch just the new face, including in reduced motion where there may be no next frame.
+  const preparePose = (name) => {
+    const i = later.indexOf(name);
+    if (i < 0) return;
+    later.splice(i, 1);
+    const [{ m }] = poses([name]);
+    m.decode().then(() => {
+      if (signal.aborted || gl.isContextLost()) return;
+      const cell = cells.get(name), patch = document.createElement("canvas");
+      patch.width = cell.w * aw; patch.height = cell.h * ah;
+      patch.getContext("2d").drawImage(m, 0, 0, patch.width, patch.height);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, Math.round(cell.u * aw), Math.round(cell.v * ah), gl.RGBA, gl.UNSIGNED_BYTE, patch);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      cast = "";
+      redraw?.();
+    }).catch(() => { /* The original expression stays visible on failure. */ });
+  };
 
   /* ---------- Shadows ---------- */
   const fb = gl.createFramebuffer(); let D = 0, depth = null;
@@ -155,14 +254,15 @@ export async function town(cv) {
 
   let W = 1, H = 1, dots = 2, detailDots = 2, VP = SELF, cast = "", SUN = null, odd = false;
   /* The picture is as fine as the machine can draw in time: one that cannot keep up gets a smaller picture, not a slow one. A screen that never shows more than 30 frames a second (a phone that saves its battery) is not a slow machine: there a smaller picture changes nothing, so the full one comes back. */
-  const LEAST = 0.5; let slowIdle = 0, scale = weak ? 0.75 : 1, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
+  // One that is still late then gets fewer dots than the page has (`rough`), and if that does not help either, it is `tired`: the page shows its pictures instead.
+  const LEAST = 0.5; let rough = false, tired = false, slowIdle = 0, scale = weak ? 0.75 : 1, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
   const size = (quality = scale) => {
     W = cv.clientWidth; H = cv.clientHeight;
     const area = Math.max(1, W * H), floor = Math.min(1, Math.sqrt(1.5e6 / area));
     // Keep detail selection stable when the frame budget changes mid-pan.
     const density = Math.min(Math.max(devicePixelRatio || 1, 1.25), 2, Math.sqrt(6.5e6 / area));
     detailDots = Math.max(floor, density * (weak ? 0.75 : 1));
-    dots = Math.max(floor, density * quality);
+    dots = rough ? Math.max(0.55, density * quality * 0.65) : Math.max(floor, density * quality);
     const width = Math.round(W * dots), height = Math.round(H * dots);
     if (cv.width !== width) cv.width = width;
     if (cv.height !== height) cv.height = height;
@@ -178,10 +278,10 @@ export async function town(cv) {
       resting = false;
       size();
     }
-    const now = performance.now(), d = now - was;
+    const now = performance.now(), d = was ? now - was : 0;
     was = now;
-    if (d > 400) { run = 0; pace = 16; return; }
-    // A very slow idle loop spends its entire budget on ambient motion.
+    // A single pause says little about motion. Repeated idle frames above
+    // 400 ms still count, or the slowest renderers never stop drawing.
     if (!going) {
       run = 0; pace = 16;
       if (d > 70 && ++slowIdle >= 6) lazy = true;
@@ -189,6 +289,7 @@ export async function town(cv) {
       return;
     }
     slowIdle = 0;
+    if (d > 400) { run = 0; pace = 16; return; }
     pace += (Math.min(d, 120) - pace) * 0.1;
     run++;
     if (run < (pace > 45 ? 8 : 20) || steady) return;
@@ -199,25 +300,46 @@ export async function town(cv) {
         tried ??= { pace, scale, D };
         const factor = clamp(Math.sqrt(15 / pace), 0.5, 0.75);
         resize(Math.max(LEAST, scale * factor), pace > 45 ? 1024 : 2048);
-      } else lazy = pace > 45;
+      } else if (!rough && pace > 30) {
+        rough = true; resize(scale, 1024);
+      } else {
+        lazy = pace > 45;
+        tired = pace > 70;
+      }
     } else if (pace < 17.6 && run > 120) {
       lazy = false;
       if (scale < 1 && rises && run > 240) {
         rises--; tried = null;
         const next = Math.min(1, scale * 1.25);
+        rough = false;
         resize(next, next === 1 ? FULL : 2048);
       }
     }
   };
   // Birds never stand still: they fly only where there is power to spare, and leave for good at the first sign of strain.
   let birds = !weak && innerWidth > 1000 && (navigator.hardwareConcurrency ?? 0) >= 8 && matchMedia("(hover:hover) and (pointer:fine)").matches;
-  const range = (list, r) => { if (!r[1]) return; const l = list[list.length - 1]; if (l && l[0] + l[1] === r[0]) l[1] += r[1]; else list.push([...r]); };
+  // Adjacent spans use the same VAO and uniforms. Stream each run directly to WebGL.
+  const scratch = new Float32Array(16);
+  let offset = 0, countInRun = 0;
+  const flush = () => {
+    if (countInRun) gl.drawElements(gl.TRIANGLES, countInRun, gl.UNSIGNED_INT, offset * 4);
+    countInRun = 0;
+  };
+  const range = ([start, length]) => {
+    if (!length) return;
+    if (start !== offset + countInRun) flush();
+    if (!countInRun) offset = start;
+    countInRun += length;
+  };
 
   return {
     size,
     get reduced() { return scale < 1; },
+    preparePose,
     /** Too slow for a picture that never stops: it should only be drawn again when something happens. */
     get lazy() { return lazy; },
+    /** Too slow even for the smallest picture while the page moves. */
+    get tired() { return tired; },
     /** Where a point of the town is on the screen, in CSS pixels. */
     project([x, y, z]) { const c = [0, 1, 3].map((r) => VP[r] * x + VP[4 + r] * y + VP[8 + r] * z + VP[12 + r]); return [(c[0] / c[2] / 2 + 0.5) * W, (0.5 - c[1] / c[2] / 2) * H, c[2]]; },
     /** The place over a sign, for its translation. */
@@ -242,7 +364,7 @@ export async function town(cv) {
       const { loose } = bodies[0], moving = [], move = (n, m, shade = true) => {
         const p = loose.get(n);
         if (!p) return;
-        const visible = sees(mul(VP, m), p.lo, p.hi);
+        const visible = sees(mul(VP, m, scratch), p.lo, p.hi);
         if (visible || shade) moving.push({ p, mat: m, shade, visible });
       };
       planks.forEach((k, i) => { if (k > 0.01) move(`plank${i}`, place(PIER + 0.5 + i, (1 - k) * 3.2, 0, 1, 1, 0, (1 - k) * 0.6)); });
@@ -250,34 +372,42 @@ export async function town(cv) {
       if (scale < 1 || lazy) birds = false;
       stir({ move, place, time, day, birds: birds && !rest });
 
-      const drawn = (list) => {
-        for (const [offset, count] of list) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset * 4);
-      };
       /** Draws the kinds of shapes asked for, only from the parts that a matrix can see. */
       const solids = (u, kinds, m, shadow) => {
         for (const b of bodies) {
           gl.bindVertexArray(b.vao); gl.uniformMatrix4fv(u.M, false, SELF);
-          for (const k of kinds) { const list = []; for (const l of shadow ? [0] : [0, 1, 2]) for (const p of b.still) if (shadow ? sees(m, p.lo, p.hi, true) : p.seen && (!l || p.close === (l === 1))) range(list, p[k][l]); drawn(list); }
+          for (const k of kinds) {
+            for (let l = 0; l < (shadow ? 1 : 3); l++) for (const p of b.still) {
+              if (shadow ? sees(m, p.lo, p.hi, true) : p.seen && (!l || p.close === (l === 1))) range(p[k][l]);
+            }
+            flush();
+          }
         }
         gl.bindVertexArray(bodies[0].vao);
         for (const { p, mat, shade, visible } of moving) {
-          if (shadow ? !shade || !sees(mul(m, mat), p.lo, p.hi, true) : !visible) continue;
+          if (shadow ? !shade || !sees(mul(m, mat, scratch), p.lo, p.hi, true) : !visible) continue;
           gl.uniformMatrix4fv(u.M, false, mat);
           for (const k of kinds) {
-            const list = [];
-            range(list, p[k][0]);
-            if (!shadow) range(list, p[k][1]);
-            drawn(list);
+            range(p[k][0]);
+            if (!shadow) range(p[k][1]);
+            flush();
           }
         }
       };
-      for (const b of bodies) for (const p of b.still) { const d = Math.hypot(Math.max(p.lo[0] - ex, 0, ex - p.hi[0]), Math.max(p.lo[1] - ey, 0, ey - p.hi[1]), Math.max(p.lo[2] - ez, 0, ez - p.hi[2])); p.seen = sees(VP, p.min, p.max); p.close = detailPx * d < NEAR; }
+      for (const b of bodies) for (const p of b.still) {
+        p.seen = sees(VP, p.min, p.max);
+        if (!p.seen) continue;
+        const x = Math.max(p.lo[0] - ex, 0, ex - p.hi[0]);
+        const y = Math.max(p.lo[1] - ey, 0, ey - p.hi[1]);
+        const z = Math.max(p.lo[2] - ez, 0, ez - p.hi[2]);
+        p.close = detailPx * Math.hypot(x, y, z) < NEAR;
+      }
       const pc = cells.get(cat.pose), turn = Math.atan2(ex - cat.x, ez - cat.z) * 0.7, me = place(cat.x, cat.y - cat.size * 0.1, cat.z, cat.size * (2 - cat.squash), cat.size * cat.squash, turn, cat.tilt), R = [pc.u, pc.v, pc.w, pc.h];
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
 
       /* the shadows are drawn again only when the sun, the camera or something that casts one has moved */
-      // Breathing only changes the sprite silhouette slightly. Refresh ambient shadows at 4 Hz.
-      const key = [day, reach, c[0], cat.x, cat.y, cat.z, cat.pose, cat.tilt, turn, cup, ...planks, Math.floor(time * 4)].join();
+      // Breathing only changes the sprite silhouette slightly. Reuse ambient shadows for half a second at rest. Changes to the camera and actors still invalidate them.
+      const key = [day, reach, c[0], cat.x, cat.y, cat.z, cat.pose, cat.tilt, turn, cup, ...planks, Math.floor(time * (going ? 4 : 2))].join();
       let u;
       odd = !odd; const wait = going && cast && scale < 1 && odd && SUN.x === c[0] && SUN.catX === cat.x && SUN.catY === cat.y; // on a slow machine every other frame makes do with the shadows of the one before
       if (key !== cast && wait) SP = SUN.m;

@@ -1,7 +1,8 @@
 import { defineConfig, loadEnv, normalizePath, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import postcss from "postcss";
 import path from "path";
 import { projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
 import { projectsCatalogByLocale } from "./src/data/projectCatalog.ts";
@@ -10,18 +11,41 @@ import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } fr
 import { messages } from "./src/i18n/messages.ts";
 import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait.ts";
 import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
+import { ENGLISH, englishPage, releaseCreative } from "./scripts/creative-pages.mjs";
 import vercelConfig from "./vercel.json" with { type: "json" };
 
+// These public styles bypass Vite's CSS pipeline. Drop explanatory comments
+// in the release copy only, before the files are fingerprinted.
+const creativeStyles = (): Plugin => {
+  let dir: string;
+  return {
+    name: "creative-release-styles",
+    apply: "build",
+    configResolved(config) { dir = path.resolve(config.root, config.build.outDir, "creative/css"); },
+    writeBundle() {
+      for (const file of readdirSync(dir)) {
+        if (!file.endsWith(".css")) continue;
+        const source = path.join(dir, file);
+        const root = postcss.parse(readFileSync(source, "utf8"), { from: source });
+        root.walkComments((comment) => {
+          if (!/^!|@license|@preserve|copyright/i.test(comment.text)) comment.remove();
+        });
+        writeFileSync(source, root.toString());
+      }
+    },
+  };
+};
+
 function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
-  // Rules with a condition choose the English link preview, see creativePreviews. Without them the page still opens in English.
-  const isCreativePath = (rule: { source: string; has?: unknown }) => !rule.has && (rule.source === "/creative" || rule.source.startsWith("/creative/"));
+  const isCreativePath = (rule: { source: string }) => rule.source === "/creative" || rule.source.startsWith("/creative/");
   const withBase = (route: string) => `${server.config.base}${route.slice(1)}`;
-  const redirects = new Map(vercelConfig.redirects.filter(isCreativePath).map((rule) => [withBase(rule.source), rule]));
+  const redirects = vercelConfig.redirects.filter(isCreativePath);
   const rewrites = new Map(vercelConfig.rewrites.filter(isCreativePath).map((rule) => [withBase(rule.source), rule]));
 
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    const redirect = redirects.get(url.pathname);
+    const redirect = redirects.find((rule) => withBase(rule.source) === url.pathname &&
+      (!rule.has || rule.has.every(({ key, value }) => url.searchParams.get(key) === value)));
     if (redirect) {
       res.writeHead(redirect.permanent ? 308 : 307, { Location: withBase(redirect.destination) + url.search });
       res.end();
@@ -29,26 +53,25 @@ function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
     }
 
     const rewrite = rewrites.get(url.pathname);
+    const page = rewrite && ENGLISH.get(path.basename(rewrite.destination));
+    if (page && "moduleGraph" in server) {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(englishPage(readFileSync(path.join(server.config.publicDir, "creative", page), "utf8"), page));
+      return;
+    }
     if (rewrite) req.url = withBase(rewrite.destination) + url.search;
     next();
   });
 }
 
-/** A link with ?lang=en shows an English card: the same page with the `data-en` values in its head. */
-const creativePreviews = (): Plugin => {
-  let out = "";
+const creativeRelease = (): Plugin => {
+  let dist = "", base = "/";
   return {
-    name: "creative-previews",
+    name: "creative-release",
     apply: "build",
-    configResolved(config) { out = path.resolve(config.root, config.build.outDir, "creative"); },
-    closeBundle() {
-      for (const [page, english] of [["index", "en"], ["voicenotes", "voicenotes.en"], ["lumingo", "lumingo.en"]]) {
-        const html = readFileSync(path.join(out, `${page}.html`), "utf8");
-        writeFileSync(path.join(out, `${english}.html`), html
-          .replace(/<title data-en="([^"]*)">[^<]*/, "<title>$1")
-          .replace(/(content|href)="[^"]*" data-en="([^"]*)"/g, '$1="$2"'));
-      }
-    },
+    configResolved(config) { dist = path.resolve(config.root, config.build.outDir); base = config.base; },
+    // After the pages of Business are written: they share the door.
+    closeBundle: { order: "post", sequential: true, async handler() { await releaseCreative(dist, base); } },
   };
 };
 
@@ -65,7 +88,7 @@ export default defineConfig(({ mode }) => {
 
   const localeFields = (locale: Locale, neutralPath: string) => ({
     path: localizePath(neutralPath, locale),
-    preloadFonts: locale === "ru" ? [withRouteBase("/fonts/Geist-cyrillic.woff2"), withRouteBase("/fonts/GeistMono-cyrillic.woff2")] : undefined,
+    preloadFonts: locale === "ru" ? [withRouteBase("/fonts/Geist-cyrillic.woff2")] : undefined,
     lang: HTML_LANG[locale],
     ogLocale: OG_LOCALE[locale],
     siteName: messages[locale].seo.siteName,
@@ -109,6 +132,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       projectSummaryPlugin,
+      creativeStyles(),
       {
         name: "static-version-dev-routes",
         apply: "serve",
@@ -135,12 +159,12 @@ export default defineConfig(({ mode }) => {
           });
         },
       },
-      creativePreviews(),
       prerenderRoutes({
         siteUrl: SITE_URL,
         routes,
         app: { entry: "src/entry-server.tsx", plugins: [react(), projectSummaryPlugin] },
       }),
+      creativeRelease(),
       ...(process.env.ANALYZE === "true" ? [visualizer({ filename: "dist/stats.html", gzipSize: true, brotliSize: true, open: false, template: "treemap" })] : []),
     ],
     resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },

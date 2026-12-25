@@ -160,11 +160,15 @@
     hit.addEventListener("pointermove", (e) => { if (grab && e.pointerType !== "touch") pullTo(e); });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(type, (e) => { if (e.pointerType !== "touch") release(); });
     /* A finger is followed by its touches: when it lands on a page that still glides, the browser takes the pointer away, but not these. A swipe that starts here belongs to the page. */
+    addEventListener("touchstart", (e) => {
+      if (e.touches.length > 1) { clearTimeout(hold); if (grab) release(); }
+    }, { passive: true });
     hit.addEventListener("touchstart", (e) => {
       held = false; clearTimeout(hold); spot = e.touches[0];
       if (e.touches.length === 1) hold = setTimeout(() => { take(spot); navigator.vibrate?.(8); }, HOLD); else release();
     }, { passive: true });
     hit.addEventListener("touchmove", (e) => {
+      if (e.touches.length !== 1) { release(); return; }
       const at = e.touches[0];
       if (grab) { if (e.cancelable) e.preventDefault(); pullTo(at); } else if (Math.hypot(at.clientX - spot.clientX, at.clientY - spot.clientY) > 8) clearTimeout(hold);
     }, { passive: false });

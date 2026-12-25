@@ -136,6 +136,18 @@ describe("B10–B12: Trailing slashes, withBase, and project route builders", ()
     for (const path of ["/", "/ru", "/projects/unknown", "/nowhere", "/ru/projects/"]) expect(getCreativeUrl(path)).toMatch(/\/creative\/$/);
   });
 
+  it("English leads to the English address of Creative; Russian keeps the plain one", () => {
+    for (const path of ["/", "/ru", "/projects/unknown"]) {
+      expect(getCreativeUrl(path, "en")).toMatch(/\/creative\/en$/);
+      expect(getCreativeUrl(path, "ru")).toMatch(/\/creative\/$/);
+    }
+    for (const slug of ["voicenotes", "lumingo"]) for (const path of [`/projects/${slug}`, `/ru/projects/${slug}/`]) {
+      expect(getCreativeUrl(path, "en")).toMatch(new RegExp(`/creative/${slug}/en$`));
+      expect(getCreativeUrl(path, "ru")).toMatch(new RegExp(`/creative/${slug}$`));
+    }
+    expect(getCreativeUrl("/", "en")).not.toContain("?");
+  });
+
   it("B11: withBase never double-prefixes schemes or emits protocol-relative URLs", () => {
     assertProperty(arb.oneOf(safeSegmentArb, arb.map(safeSegmentArb, (s) => `/${s}`), arb.map(safeSegmentArb, (s) => `///${s}`)), (p) => {
       const out = withBase(p);
