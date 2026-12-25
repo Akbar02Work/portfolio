@@ -611,11 +611,11 @@ test("Creative footers hold only the credit and a soft ride to the top", async (
     await expect(page.locator(".skip")).toHaveCount(0);
     await expect(page.locator("footer .base > *")).toHaveText(["Designed & built by Akbar", "To top"]);
     await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-    const from = await page.evaluate(() => scrollY);
+    // The page notes the way itself: on a slow renderer the ride can end between two questions from here.
+    const way = await page.evaluateHandle(() => { const from = scrollY, between: number[] = []; addEventListener("scroll", () => { if (scrollY > 0 && scrollY < from - 50) between.push(scrollY); }); return between; });
     await page.getByRole("button", { name: "To top" }).click();
-    await expect.poll(() => page.evaluate(() => scrollY), { intervals: [50] }).toBeLessThan(from - 50);
-    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0); // it rides, not jumps
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    expect(await way.evaluate((between) => between.length)).toBeGreaterThan(0); // it rides, not jumps
   }
 });
 
