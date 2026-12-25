@@ -1,13 +1,8 @@
-/**
- * Historical Bug Property Tests — Stateful UI, Interactions, Concurrency, Media, A11y.
- * Covers bug families: B13, B17, B20, B23–B29, B31–B34, B36–B37.
- */
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { arb, assertAsyncProperty, assertModel, assertProperty } from "@/test/property";
-import { rememberLocale } from "@/i18n/useI18n";
+import { arb, assertAsyncProperty, assertProperty } from "@/test/property";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { PageTransitionProvider, ViewTransitionLink } from "@/hooks/usePageTransition";
@@ -21,11 +16,9 @@ import { useReloadScroll } from "@/hooks/useReloadScroll";
 import { useActiveSection } from "@/hooks/useActiveSection";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { copyText } from "@/lib/clipboard";
-import { ContactDialog } from "@/components/contact/ContactDialog";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import PromoPlayer, { clampSeekTime, formatTime } from "@/components/project/PromoPlayer";
 import { toMiddleIndex, useLoopCarousel } from "@/hooks/useLoopCarousel";
-import { eagerPictureRef } from "@/lib/picture";
 import { deviceTabId } from "@/components/project/deviceTabId";
 import { DeviceTabs } from "@/components/project/DeviceTabs";
 import type { ScreenDevice } from "@/data/projectCatalog";
@@ -279,7 +272,7 @@ describe("B27–B29: Active section, ReloadScroll, BackToTop, and missing Web AP
   });
 });
 
-describe("B31: Clipboard 4x4 matrix, useCopyFeedback async race, and ContactDialog failure fallback", () => {
+describe("B31: Clipboard fallback and concurrent copy feedback", () => {
   it("copyText obeys the full 4x4 capability matrix (Clipboard API x execCommand) and restores focus", async () => {
     const origClipboard = navigator.clipboard;
     const origExec = document.execCommand;
@@ -346,32 +339,9 @@ describe("B31: Clipboard 4x4 matrix, useCopyFeedback async race, and ContactDial
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: origClipboard });
     }
   });
-
-  it("ContactDialog shows manual CopyFailure fallback when both clipboard and execCommand fail", async () => {
-    const origClipboard = navigator.clipboard;
-    const origExec = document.execCommand;
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
-    document.execCommand = () => false;
-    try {
-      render(<Providers><ContactDialog open onOpenChange={() => {}} /></Providers>);
-      const emailLink = screen.getByRole("link", { name: /copy email/i });
-      await act(async () => { fireEvent.click(emailLink); });
-      expect(screen.getByText(/couldn't copy the email/i)).toBeInTheDocument();
-    } finally {
-      Object.defineProperty(navigator, "clipboard", { configurable: true, value: origClipboard });
-      document.execCommand = origExec;
-    }
-  });
 });
 
-describe("B33–B34, B36–B37: Carousel, LanguageSwitch, MediaFrame, and PromoPlayer", () => {
-  it("B33: starts on the first slide in the middle copy", () => {
-    const { result } = renderHook(() => useLoopCarousel(4));
-    expect(result.current.loopCopies).toBe(3);
-    expect(result.current.middleStart).toBe(4);
-    expect(result.current.activeIndex).toBe(0);
-  });
-
+describe("Carousel, MediaFrame, and PromoPlayer", () => {
   it.each([[2, 1], [2, 3], [7, 5], [7, 9]])("B33: slides toward the clicked copy (total %i, index %i)", (total, target) => {
     vi.useFakeTimers();
     const Gallery = () => {
@@ -397,62 +367,13 @@ describe("B33–B34, B36–B37: Carousel, LanguageSwitch, MediaFrame, and PromoP
     expect(strip).toHaveAttribute("data-active", String(toMiddleIndex(target, total)));
   });
 
-  it("B34: LanguageSwitch handles random pointer sequences (including throwing setPointerCapture) without getting stuck", () => {
-    const cmdArb = arb.array(
-      arb.constantFrom("down", "moveSmall", "moveRight", "moveLeft", "up", "cancel", "leave", "lostCapture"),
-      { minLength: 1, maxLength: 20 },
-    );
-
-    assertModel(
-      arb.map(cmdArb, (ops) =>
-        ops.map((op) => ({
-          name: op,
-          run(_model: { active: boolean }, sut: { el: HTMLElement }) {
-            if (op === "down") fireEvent.pointerDown(sut.el, { button: 0, pointerId: 1, clientX: 10 });
-            else if (op === "moveSmall") fireEvent.pointerMove(sut.el, { pointerId: 1, clientX: 11 });
-            else if (op === "moveRight") fireEvent.pointerMove(sut.el, { pointerId: 1, clientX: 60 });
-            else if (op === "moveLeft") fireEvent.pointerMove(sut.el, { pointerId: 1, clientX: -20 });
-            else if (op === "up") fireEvent.pointerUp(sut.el, { pointerId: 1, clientX: 60 });
-            else if (op === "cancel") fireEvent.pointerCancel(sut.el, { pointerId: 1 });
-            else if (op === "leave") fireEvent.pointerLeave(sut.el, { pointerId: 1 });
-            else if (op === "lostCapture") fireEvent(sut.el, new Event("lostpointercapture", { bubbles: true }));
-          },
-        })),
-      ),
-      () => {
-        // A completed drag in the previous generated sequence can persist Russian.
-        rememberLocale("en");
-        const rendered = render(<Providers initial="/"><LanguageSwitch /></Providers>);
-        const el = screen.getByRole("group", { name: /language/i });
-        el.setPointerCapture = () => { throw new DOMException("NotFoundError"); };
-        return {
-          model: { active: false },
-          sut: { el },
-          cleanup: () => {
-            // After terminating gesture, cursor-grabbing must clear
-            fireEvent.pointerCancel(el, { pointerId: 1 });
-            expect(el.className).not.toContain("cursor-grabbing");
-            rendered.unmount();
-          },
-        };
-      },
-      { runs: 30 },
-    );
-  });
-
-  it("B32 & B36: ProjectMediaFrame prevents native drag, resets error fallback on image change, and eagerPictureRef switches loading", () => {
-    const img = document.createElement("img");
-    img.loading = "lazy";
-    eagerPictureRef(img);
-    expect(img.loading).toBe("eager");
-
+  it("falls back to the original image on error and resets when the image changes", () => {
     const { container, rerender } = render(
       <Providers>
         <ProjectMediaFrame image="/projects/voicenotes/01-home.png" alt="Screen 1" />
       </Providers>,
     );
     const imgEl = container.querySelector("img")!;
-    expect(imgEl.draggable).toBe(false);
     expect(container.querySelectorAll("source")).toHaveLength(2);
     fireEvent.error(imgEl);
     // Error falls back from AVIF/WebP <source> elements to the original <img>

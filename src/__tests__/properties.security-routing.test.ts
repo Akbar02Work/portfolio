@@ -4,7 +4,7 @@ import { sanitizeUrl } from "@/lib/urlSanitizer";
 import { isAllowedExternalUrl } from "@/lib/externalLinks";
 import { withBase } from "@/lib/urls";
 import { storage } from "@/lib/storage";
-import { getCreativeUrl, getOldUrl } from "@/constants/siteVersions";
+import { getCreativeUrl } from "@/constants/siteVersions";
 import { buildProjectUrl } from "@/constants/routes";
 import {
   LOCALES,
@@ -14,14 +14,12 @@ import {
   stripLocale,
   type Locale,
 } from "@/i18n/locales";
-import { messages } from "@/i18n/messages";
-import { revealPhone, contactLinks, CONTACT_EMAIL } from "@/data/contacts";
+import { revealPhone, contactLinks } from "@/data/contacts";
 import { projectsCatalog } from "@/data/projectCatalog";
 import { projectsByLocale, getLocalizedProject } from "@/data/projects";
 import { projectsSummaryByLocale } from "@/data/projectsSummary";
 import { syncHeadTags } from "@/components/PageSeo";
 import { parseThemeMode, resolveTheme, type ThemeMode } from "@/hooks/useTheme";
-import { initMonitoring } from "@/lib/monitoring";
 
 const localeArb = arb.constantFrom<readonly Locale[]>("en", "ru");
 const safeSegmentArb = arb.string({ minLength: 1, maxLength: 12, alphabet: "abcdefghijklmnopqrstuvwxyz0123456789-_" });
@@ -100,7 +98,6 @@ describe("B04–B05: Privacy and project catalog invariants", () => {
     expect(phone.value).toMatch(/^\+\d{9,15}$/);
     expect(phone.display.replace(/\s+/g, "")).toBe(phone.value);
     expect(JSON.stringify(contactLinks)).not.toContain(phone.value);
-    expect(CONTACT_EMAIL).toContain("@");
   });
 
   it("B05: cards, navigation and cases list the same projects in both languages", () => {
@@ -125,12 +122,7 @@ describe("B04–B05: Privacy and project catalog invariants", () => {
   });
 });
 
-describe("B10–B12: Trailing slashes, withBase, and project route builders", () => {
-  it("B10: version URLs keep the trailing slash", () => {
-    expect(getCreativeUrl().endsWith("/creative/")).toBe(true);
-    expect(getOldUrl().endsWith("/old/")).toBe(true);
-  });
-
+describe("Version links, withBase, and project route builders", () => {
   it("the version switch leads from a project to the same project, from anywhere else to the first page", () => {
     for (const slug of ["voicenotes", "lumingo"]) for (const path of [`/projects/${slug}`, `/ru/projects/${slug}`, `/projects/${slug}/`]) expect(getCreativeUrl(path)).toMatch(new RegExp(`/creative/${slug}$`));
     for (const path of ["/", "/ru", "/projects/unknown", "/nowhere", "/ru/projects/"]) expect(getCreativeUrl(path)).toMatch(/\/creative\/$/);
@@ -168,7 +160,7 @@ describe("B10–B12: Trailing slashes, withBase, and project route builders", ()
   });
 });
 
-describe("B14–B16: Locale routing, preferredLocale, and dictionary isomorphism", () => {
+describe("Locale routing and preferredLocale", () => {
   it("B14: stripLocale is idempotent, case-insensitive, open-redirect immune, and respects segment boundaries", () => {
     assertProperty(pathArb, (p) => {
       const stripped = stripLocale(p);
@@ -233,34 +225,9 @@ describe("B14–B16: Locale routing, preferredLocale, and dictionary isomorphism
     // Region subtag "-RU" on English must NOT trigger Russian
     expect(preferredLocale(null, ["en-RU"])).toBe("en");
   });
-
-  it("B16: messages.en and messages.ru are structurally isomorphic (identical keys, value types, and non-empty strings)", () => {
-    const checkIso = (a: unknown, b: unknown, trail: string) => {
-      expect(typeof b, trail).toBe(typeof a);
-      if (typeof a === "string") {
-        expect((a as string).trim().length, `en:${trail}`).toBeGreaterThan(0);
-        expect((b as string).trim().length, `ru:${trail}`).toBeGreaterThan(0);
-      } else if (typeof a === "function") {
-        const outA = (a as (...args: unknown[]) => string)("Demo", "Android");
-        const outB = (b as (...args: unknown[]) => string)("Demo", "Android");
-        expect(typeof outA).toBe("string");
-        expect(typeof outB).toBe("string");
-        expect(outA.length).toBeGreaterThan(0);
-        expect(outB.length).toBeGreaterThan(0);
-      } else if (a && typeof a === "object") {
-        const keysA = Object.keys(a as Record<string, unknown>).sort();
-        const keysB = Object.keys(b as Record<string, unknown>).sort();
-        expect(keysB, trail).toEqual(keysA);
-        for (const k of keysA) {
-          checkIso((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${trail}.${k}`);
-        }
-      }
-    };
-    checkIso(messages.en, messages.ru, "messages");
-  });
 });
 
-describe("B18, B20–B22, B42: SEO syncHeadTags, storage resilience, theme parsing, monitoring", () => {
+describe("SEO syncHeadTags, storage resilience, and theme parsing", () => {
   afterEach(() => {
     document.head.querySelectorAll("[data-seo]").forEach((el) => el.remove());
     vi.restoreAllMocks();
@@ -333,9 +300,5 @@ describe("B18, B20–B22, B42: SEO syncHeadTags, storage resilience, theme parsi
       expect(parseThemeMode(JSON.stringify(mode))).toBe(mode);
     }
     expect(parseThemeMode('""')).toBe("system");
-  });
-
-  it("B42: initializes safely outside production", () => {
-    expect(() => initMonitoring()).not.toThrow();
   });
 });

@@ -250,31 +250,3 @@ export async function assertAsyncProperty<T>(
     }
   }
 }
-
-interface ModelCommand<Model, Sut> {
-  name: string;
-  check?(model: Model): boolean;
-  run(model: Model, sut: Sut): void;
-}
-
-export function assertModel<Model, Sut>(
-  commandsArb: Arbitrary<ModelCommand<Model, Sut>[]>,
-  setup: () => { model: Model; sut: Sut; cleanup?: () => void },
-  options: PropertyOptions = {},
-): void {
-  assertProperty(
-    commandsArb,
-    (commands) => {
-      const { model, sut, cleanup } = setup();
-      try {
-        for (const cmd of commands) {
-          if (cmd.check && !cmd.check(model)) continue;
-          cmd.run(model, sut);
-        }
-      } finally {
-        cleanup?.();
-      }
-    },
-    options,
-  );
-}

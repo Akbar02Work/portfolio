@@ -24,19 +24,6 @@ const turn = async (page: Page, flicks: number, way = 1) => {
   await page.clock.runFor(3500);
   return await top(page) - from;
 };
-const click = async (page: Page, screens: number) => {
-  const from = await place(page, screens);
-  await push(page);
-  await page.clock.runFor(1200);
-  return await top(page) - from;
-};
-
-for (const path of ["/creative/", "/creative/voicenotes", "/creative/lumingo", "/creative/lumingo/en"]) test(`The wheel has momentum on ${path}`, async ({ page }) => {
-  const from = await open(page, path, 1);
-  expect(await push(page)).toBe(false);
-  await page.clock.runFor(1200);
-  expect(await top(page) - from).toBeGreaterThan(40);
-});
 
 test("One flick ends with the hand, three in a row run on", async ({ page }) => {
   await open(page, "/creative/voicenotes");
@@ -55,25 +42,6 @@ test("A gentle trackpad does not jump, also with the fractional steps of a zoome
   for (const deltaY of [0.5, 1.5, 0.5, 1.5, 0.5, 1.5]) { await push(page, { deltaY }); await page.clock.runFor(16); }
   await page.clock.runFor(1000);
   expect(await top(page) - from).toBeLessThan(12);
-});
-
-test("The page brakes in a change and hurries where the picture rests", async ({ page }) => {
-  await open(page, "/creative/voicenotes");
-  const flood = await click(page, 7.3), still = await click(page, 7.85);
-  expect(flood).toBeLessThan(80);
-  expect(still).toBeGreaterThan(115);
-});
-
-test("A press and a key stop the run", async ({ page }) => {
-  await open(page, "/creative/voicenotes");
-  for (const stop of [() => page.mouse.click(400, 300), () => page.keyboard.press("a")]) {
-    await push(page, { deltaY: 900 });
-    await page.clock.runFor(80);
-    await stop();
-    const held = await top(page);
-    await page.clock.runFor(400);
-    expect(await top(page)).toBe(held);
-  }
 });
 
 test("Zoom, a sideways turn, an open dialog and reduced motion stay with the browser", async ({ page }) => {

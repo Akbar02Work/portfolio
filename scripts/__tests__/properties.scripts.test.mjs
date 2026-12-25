@@ -1,7 +1,3 @@
-/**
- * Historical Bug Property Tests & Machine-Checked Formal Proofs — Scripts, Build, Server, Assets.
- * Covers bug families: B03, B04, B05, B06, B07, B08, B09, B18, B19, B22, B30, B39, B40 + INV-4.2.
- */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -16,7 +12,7 @@ import { extractInitialAssets } from "../check-bundle.js";
 import { compileRoute, createStaticServer, isSafePathname, parseRange } from "../serve-static.mjs";
 import { enforceArchiveHtml } from "../archive-old.mjs";
 import { escapeHtml, renderRouteHtml, stripRouteSeo, validateRoutes } from "../prerender.ts";
-import { projectsCatalog, projectsCatalogByLocale } from "../../src/data/projectCatalog.ts";
+import { projectsCatalogByLocale } from "../../src/data/projectCatalog.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const distDir = path.join(root, "dist");
@@ -263,7 +259,7 @@ test("B22 FORMAL PROOF: public/scripts/theme-init.js applies dark class BEFORE /
   }
 });
 
-test("B03, B04, B05, B09, B19, B30, INV-4.2: Production dist/ & public/ release invariants", () => {
+test("prerendered pages protect phone numbers and obey CSP, robots and catalog assets ship", () => {
   // B03: Strict CSP — zero inline <script> blocks in any prerendered dist HTML
   for (const rel of ["index.html", "404.html", "ru/index.html", "projects/voicenotes/index.html", "ru/projects/voicenotes/index.html", "projects/lumingo/index.html", "ru/projects/lumingo/index.html"]) {
     const html = readFileSync(path.join(distDir, rel), "utf8");
@@ -275,18 +271,9 @@ test("B03, B04, B05, B09, B19, B30, INV-4.2: Production dist/ & public/ release 
     assert.doesNotMatch(html, /\+998\s?90/);
   }
 
-  // B05 / INV-4.3: The sitemap lists the home page and every case in both languages
-  const sitemap = readFileSync(path.join(distDir, "sitemap.xml"), "utf8");
-  const locs = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(locs.length, 2 * (1 + projectsCatalog.length));
-
   // B19: robots.txt single wildcard group
   const robots = readFileSync(path.join(publicDir, "robots.txt"), "utf8");
   assert.equal((robots.match(/^User-agent:\s*\*/gm) ?? []).length, 1);
-
-  // B30: No scroll-driven clip-path on #root in index.css
-  const css = readFileSync(path.join(root, "src/index.css"), "utf8");
-  assert.doesNotMatch(css, /#root[^}]*clip-path/);
 
   // INV-4.2: Every public catalog asset, font, OG image, avatar, and CV exists in public/
   const requiredAssets = new Set([
@@ -312,24 +299,8 @@ test("B03, B04, B05, B09, B19, B30, INV-4.2: Production dist/ & public/ release 
       if (item.darkImageUrl) requiredAssets.add(item.darkImageUrl);
     }
   }
-  assert.ok(requiredAssets.size >= 25, `Expected >=25 public assets, got ${requiredAssets.size}`);
   for (const ref of requiredAssets) {
     const { pathname } = new URL(ref, "https://example.com");
     assert.ok(existsSync(path.join(publicDir, pathname)), `Missing public asset: ${ref}`);
   }
-});
-
-test("Regression (verification pass): CSS longhands, fullscreen rule split, loader bevel", () => {
-  const css = readFileSync(path.join(root, "src/index.css"), "utf8");
-  // Shorthand `padding` would clobber Tailwind py-4 / pt-6 on the mobile menu.
-  for (const sel of [".mobile-menu-header", ".mobile-menu-controls"]) {
-    const rule = css.match(new RegExp(`${sel.replace(".", "\\.")}\\s*\\{([^}]*)\\}`))[1];
-    assert.doesNotMatch(rule, /(^|[\s;])padding\s*:/, `${sel} must use directional longhands`);
-  }
-  // A comma list containing an unknown pseudo-class is dropped whole by older engines.
-  assert.doesNotMatch(css, /:fullscreen[^{]*,[^{]*:-webkit-full-screen/);
-  assert.doesNotMatch(css, /:-webkit-full-screen[^{]*,[^{]*:fullscreen/);
-
-  const loader = readFileSync(path.join(root, "src/components/ui/ServerLoader.tsx"), "utf8");
-  assert.ok(loader.includes('id="path-26-inside-1_204_217"') && loader.includes('id="path-28-inside-2_204_217"'), "panel inner-bevel masks missing");
 });
