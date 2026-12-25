@@ -1,0 +1,94 @@
+/** Creative is written by hand and served as it is in development. For a release the build adds two things:
+ *  the English pages, with their text in English from the first byte, and a folder for the code that is named by its content, so that a browser may keep it for good. */
+import { createHash } from "node:crypto";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { JSDOM } from "jsdom";
+import { minify } from "vite";
+import { translate, untranslated } from "../public/creative/js/en.js";
+
+export const ENGLISH = new Map([
+  ["en.html", "index.html"], ["lumingo.en.html", "lumingo.html"], ["voicenotes.en.html", "voicenotes.html"],
+]);
+
+/** The English page made of the Russian one. */
+export function englishPage(html, page) {
+  const dom = new JSDOM(html), { document } = dom.window;
+  document.documentElement.lang = "en";
+  for (const el of document.querySelectorAll("[data-en]")) {
+    const text = el.getAttribute("data-en");
+    el.removeAttribute("data-en");
+    if (el.localName === "title") el.textContent = text;
+    else el.setAttribute(el.localName === "link" ? "href" : "content", text);
+  }
+  untranslated.clear();
+  translate(document);
+  if (untranslated.size) throw new Error(`No English in public/creative/js/en.js for ${page}: ${[...untranslated].join(" | ")}`);
+  for (const a of document.querySelectorAll("a[href]")) {
+    const href = a.getAttribute("href");
+    if (/^(lumingo|voicenotes)$/.test(href)) a.setAttribute("href", `${href}/en`);
+    else if (/^\.\/(#|$)/.test(href)) a.setAttribute("href", `en${href.slice(2)}`);
+    else if (/^\.\.\/ru(\/|$)/.test(href)) a.setAttribute("href", href.replace(/^\.\.\/ru\/?/, "../"));
+  }
+  if (page !== "index.html") { // the address is one step deeper, everything still loads relative to /creative/
+    const base = document.createElement("base"); base.setAttribute("href", "../"); document.head.prepend(base);
+    for (const use of document.querySelectorAll('use[href="#logo"]')) use.setAttribute("href", `${page.replace(".html", "/en")}#logo`);
+  }
+  return dom.serialize();
+}
+
+const imports = (code) => [...code.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([\w-]+\.js)["']/g)].map((m) => m[1]);
+/** Everything a page imports at once, so that no module waits for another one to name it. */
+export function graph(entries, sources) {
+  const seen = new Set(), visit = (name) => { if (seen.has(name) || !sources.has(name)) return; seen.add(name); imports(sources.get(name)).forEach(visit); };
+  entries.forEach(visit);
+  return seen;
+}
+
+/** Moves the styles from /creative/css or /door to a folder of the same depth under /assets: what they point at stays where it is. */
+export const moveStyle = (css, from) => css.replace(/url\((["']?)(?!data:|#|\/|https?:)([^"')]+)\1\)/g, (_, quote, url) => `url(${quote}../../..${path.posix.join(from, url)}${quote})`);
+
+export async function releaseCreative(dist, base = "/") {
+  const creative = path.join(dist, "creative");
+  for (const [english, page] of ENGLISH) await writeFile(path.join(creative, english), englishPage(await readFile(path.join(creative, page), "utf8"), page));
+
+  const files = new Map(), sources = new Map();
+  for (const [folder, from] of [["js", "creative/js"], ["css", "creative/css"], ["door", "door"]]) {
+    const names = (await readdir(path.join(dist, from))).filter((name) => /\.(js|css)$/.test(name)).sort();
+    for (const name of names) {
+      const source = await readFile(path.join(dist, from, name), "utf8");
+      if (folder === "js") sources.set(name, source);
+      if (name.endsWith(".css")) { files.set(`${folder}/${name}`, moveStyle(source, `/${from}`)); continue; }
+      const { code, errors } = await minify(name, source, { module: folder === "js" && name !== "early.js" });
+      if (errors?.length) throw new Error(`${from}/${name}: ${errors[0].message}`);
+      files.set(`${folder}/${name}`, code);
+    }
+  }
+  const hash = createHash("sha256");
+  for (const [name, text] of files) hash.update(name).update("\0").update(text).update("\0");
+  const home = `assets/creative-${hash.digest("hex").slice(0, 10)}`;
+  for (const folder of ["js", "css", "door"]) await mkdir(path.join(dist, home, folder), { recursive: true });
+  await Promise.all([...files].map(([name, text]) => writeFile(path.join(dist, home, name), text)));
+
+  for (const page of [...ENGLISH.keys(), ...ENGLISH.values()]) {
+    const file = path.join(creative, page), html = await readFile(file, "utf8");
+    const entries = [...html.matchAll(/<script\b[^>]*\bsrc="js\/([\w-]+\.js)"/g)].map((m) => m[1]).filter((name) => name !== "early.js");
+    // The modules come right after early.js. With the styles alone the browser would paint an unfinished frame
+    // and let every font of the page overtake the portrait and the scenes.
+    const MODULE = /<link rel="modulepreload" href="js\/([\w-]+\.js)">\s*/g, modules = new Set([...[...html.matchAll(MODULE)].map((m) => m[1]), ...graph(entries, sources)]);
+    if (!/<script src="js\/early\.js"[^>]*><\/script>/.test(html)) throw new Error(`${page}: early.js is not in the head`);
+    await writeFile(file, html
+      .replace(MODULE, "")
+      .replace(/<script src="js\/early\.js"[^>]*><\/script>/, (early) => early + [...modules].map((name) => `<link rel="modulepreload" href="js/${name}">`).join(""))
+      .replace(/\b(src|href)="(js|css)\/([\w-]+\.(?:js|css))"/g, `$1="../${home}/$2/$3"`)
+      .replace(/\b(src|href)="\.\.\/door\//g, `$1="../${home}/door/`));
+  }
+  // Business loads the shared door from the same folder: whoever crosses over has it already.
+  const pages = (await readdir(dist, { recursive: true })).filter((name) => name.endsWith(".html") && !/^(old|creative)[\\/]/.test(name));
+  for (const name of pages) {
+    const file = path.join(dist, name), html = await readFile(file, "utf8"), next = html.replaceAll(`"${base}door/`, `"${base}${home}/door/`);
+    if (next !== html) await writeFile(file, next);
+  }
+  for (const folder of [path.join(creative, "js"), path.join(creative, "css"), path.join(dist, "door")]) await rm(folder, { recursive: true });
+  return home;
+}

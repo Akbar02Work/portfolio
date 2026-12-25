@@ -11,6 +11,7 @@ import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } fr
 import { messages } from "./src/i18n/messages.ts";
 import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait.ts";
 import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
+import { ENGLISH, englishPage, releaseCreative } from "./scripts/creative-pages.mjs";
 import vercelConfig from "./vercel.json" with { type: "json" };
 
 // These public styles bypass Vite's CSS pipeline. Drop explanatory comments
@@ -35,22 +36,6 @@ const creativeStyles = (): Plugin => {
   };
 };
 
-const creativePages = new Map([
-  ["en.html", "index.html"], ["lumingo.en.html", "lumingo.html"], ["voicenotes.en.html", "voicenotes.html"],
-]);
-
-function englishCreativePage(dir: string, page: string) {
-  // Nested project URLs still load their assets relative to /creative/.
-  const base = page === "index.html" ? "" : '<base href="../">';
-  return readFileSync(path.join(dir, page), "utf8")
-    .replace('<html lang="ru"><head>', '<html lang="en"><head>' + base)
-    .replace(/<title data-en="([^"]*)">[^<]*/, "<title>$1")
-    .replace(/(content|href)="[^"]*" data-en="([^"]*)"/g, '$1="$2"')
-    .replace('href="#logo"', 'href="voicenotes/en#logo"')
-    .replace(/href="(lumingo|voicenotes)"/g, 'href="$1/en"')
-    .replace(/href="\.\/(?=#|")/g, 'href="en');
-}
-
 function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
   const isCreativePath = (rule: { source: string }) => rule.source === "/creative" || rule.source.startsWith("/creative/");
   const withBase = (route: string) => `${server.config.base}${route.slice(1)}`;
@@ -68,10 +53,10 @@ function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
     }
 
     const rewrite = rewrites.get(url.pathname);
-    const page = rewrite && creativePages.get(path.basename(rewrite.destination));
+    const page = rewrite && ENGLISH.get(path.basename(rewrite.destination));
     if (page && "moduleGraph" in server) {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      res.end(englishCreativePage(path.join(server.config.publicDir, "creative"), page));
+      res.end(englishPage(readFileSync(path.join(server.config.publicDir, "creative", page), "utf8"), page));
       return;
     }
     if (rewrite) req.url = withBase(rewrite.destination) + url.search;
@@ -79,17 +64,14 @@ function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
   });
 }
 
-const creativePreviews = (): Plugin => {
-  let out = "";
+const creativeRelease = (): Plugin => {
+  let dist = "", base = "/";
   return {
-    name: "creative-previews",
+    name: "creative-release",
     apply: "build",
-    configResolved(config) { out = path.resolve(config.root, config.build.outDir, "creative"); },
-    closeBundle() {
-      for (const [english, page] of creativePages) {
-        writeFileSync(path.join(out, english), englishCreativePage(out, page));
-      }
-    },
+    configResolved(config) { dist = path.resolve(config.root, config.build.outDir); base = config.base; },
+    // After the pages of Business are written: they share the door.
+    closeBundle: { order: "post", sequential: true, async handler() { await releaseCreative(dist, base); } },
   };
 };
 
@@ -177,12 +159,12 @@ export default defineConfig(({ mode }) => {
           });
         },
       },
-      creativePreviews(),
       prerenderRoutes({
         siteUrl: SITE_URL,
         routes,
         app: { entry: "src/entry-server.tsx", plugins: [react(), projectSummaryPlugin] },
       }),
+      creativeRelease(),
       ...(process.env.ANALYZE === "true" ? [visualizer({ filename: "dist/stats.html", gzipSize: true, brotliSize: true, open: false, template: "treemap" })] : []),
     ],
     resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },

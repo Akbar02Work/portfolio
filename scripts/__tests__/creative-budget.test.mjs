@@ -7,7 +7,8 @@ import { JSDOM } from "jsdom";
 // Only explicit entry points. The browser lab also counts imports, worker
 // requests, CSS backgrounds, responsive images and media actually requested.
 const dist = new URL("../../dist/", import.meta.url);
-const limitsKiB = { index: 100, voicenotes: 82, lumingo: 128 };
+// Voice Notes names its text font (25 KiB in English), so that the first words do not move when it comes.
+const limitsKiB = { index: 100, voicenotes: 108, lumingo: 128 };
 
 for (const [page, limit] of Object.entries(limitsKiB)) {
   test(`Creative ${page} keeps its declared startup resources within ${limit} KiB`, () => {

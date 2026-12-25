@@ -96,7 +96,7 @@ for (const locale of ["ru", "en"]) {
     const path = "/creative/voicenotes" + (locale === "en" ? "/en" : "");
     await page.goto(path);
     const sample = await page.evaluate(async () => {
-      const { STORY } = await import(new URL("js/app.js", document.baseURI).href);
+      const { STORY } = await import(new URL("app.js", document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
       const kept = (STORY.words as string[][]).filter((w) => w[2] === "k").map((w) => w[3] ?? w[0]);
       return [STORY.raw, kept.join(" ")];
     });

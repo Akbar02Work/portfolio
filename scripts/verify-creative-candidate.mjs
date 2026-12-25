@@ -75,7 +75,7 @@ export function creativeFiles() {
       for (const el of document.querySelectorAll("script[src], link[rel=stylesheet], link[rel=modulepreload]")) {
         const url = new URL(el.src || el.href);
         assert.equal(url.origin, origin);
-        assert.match(url.pathname, /^\/(?:creative\/(?:css|js)|door)\/[\w.-]+\.(?:js|css)$/);
+        assert.match(url.pathname, /^\/assets\/creative-[0-9a-f]{10}\/(?:css|js|door)\/[\w.-]+\.(?:js|css)$/);
         files.set(url.pathname, readFileSync("dist" + url.pathname, "utf8"));
       }
     }

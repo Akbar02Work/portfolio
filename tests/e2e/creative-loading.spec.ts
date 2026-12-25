@@ -12,7 +12,7 @@ test("Creative loads the current fan theme on approach and reuses the portrait i
   await expect(page.locator(".m-about img")).toHaveJSProperty("complete", true);
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog.menu")).toBeHidden();
-  expect(files.filter((p) => p.includes("/portrait"))).toHaveLength(1);
+  expect(files.filter((p) => p.includes("/portrait"))).toEqual(["/creative/img/portrait-780.avif"]);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(screens()).toEqual([]);
@@ -50,4 +50,17 @@ test("Lumingo prioritises the selected screen after a cold jump and restores it 
   await page.goto("/creative/en");
   await page.goBack();
   await ready();
+});
+
+test("reaching for a project fetches what its page is drawn with", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/creative/voicenotes/en");
+  const wanted = await page.evaluate(async () => {
+    const html = new DOMParser().parseFromString(await (await fetch("/creative/lumingo/en")).text(), "text/html");
+    return [...html.querySelectorAll("link:is([rel=stylesheet],[rel=modulepreload]),script[src]")].map((el) => new URL(el.getAttribute("src") ?? el.getAttribute("href")!, new URL("/creative/", location.href)).pathname);
+  });
+  await page.locator(".nx>a[aria-label]").dispatchEvent("pointerover");
+  const fetched = () => page.evaluate(() => [...document.querySelectorAll<HTMLLinkElement>("link[rel=prefetch]")].map((l) => new URL(l.href).pathname));
+  await expect.poll(fetched).toEqual(expect.arrayContaining(wanted));
+  for (const path of await fetched()) expect((await page.request.get(path)).status(), path).toBe(200);
 });

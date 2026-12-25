@@ -49,7 +49,9 @@ test("a later candidate wins even when the older check finishes last", () => {
 test("six built pages and their scripts and styles must match, even on HTTP 200", () => {
   const files = creativeFiles();
   assert.equal([...files.keys()].filter((p) => !/\.(css|js)$/.test(p)).length, 6);
-  assert.ok(files.has("/creative/js/core.js") && files.has("/door/door.css"));
+  for (const name of ["js/core.js", "door/door.css"]) {
+    assert.ok([...files.keys()].some((path) => /^\/assets\/creative-[0-9a-f]{10}\//.test(path) && path.endsWith(name)), name);
+  }
   const path = "/creative/lumingo/en", html = files.get(path);
   const status = "\n__candidate_status__";
   verifyResponse(path, html, html + status + "200 text/html; charset=utf-8");

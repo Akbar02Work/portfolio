@@ -48,7 +48,9 @@ test.describe("native Creative navigation", () => {
       const home = "/creative/" + (english ? "en" : "");
       for (const path of pages) {
         await page.goto("/creative/" + path + (english ? (path ? "/en" : "en") : ""));
-        await expect(page.locator("body")).toHaveAttribute("lang", "ru");
+        await expect(page.locator("html")).toHaveAttribute("lang", english ? "en" : "ru");
+        if (english) await expect(page.locator("body")).not.toHaveAttribute("lang");
+        else await expect(page.locator("body")).toHaveAttribute("lang", "ru");
         await staticContent(page, path);
         await page.locator(".quick summary").click();
         const contact = page.locator(".quick [data-contact]");
@@ -212,7 +214,7 @@ for (const path of pages) {
       await expect(page.locator(`.nav .lng[data-on="${lang}"]`)).toBeVisible();
       expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe(dest + suffix);
       expect(await page.locator(".nav .aka").evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname)).toBe(lang === "en" ? "/creative/en" : "/creative/");
-      expect(await page.evaluate(() => new URL("js/core.js", document.baseURI).pathname)).toBe("/creative/js/core.js");
+      expect(await page.evaluate(() => new URL("img/portrait.webp", document.baseURI).pathname)).toBe("/creative/img/portrait.webp");
       if (index < 2) await page.locator(".nav .lng").click();
     }
   });
@@ -224,8 +226,8 @@ for (const language of ["ru", "en"]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/creative/voicenotes" + part);
     const result = await page.evaluate(async (locale) => {
-      const { STORY } = await import(new URL("js/app.js", document.baseURI).href);
-      const { PRINT, STEP } = await import(new URL("js/trace.js", document.baseURI).href);
+      const { STORY } = await import(new URL("app.js", document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
+      const { PRINT, STEP } = await import(new URL("trace.js", document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
       const durations = await Promise.all([[locale, STORY.voice], ["name", "audio/name.mp4"]].map(async ([name, src]) => {
         const media = document.createElement("audio");
         media.preload = "metadata";
@@ -263,7 +265,7 @@ for (const language of ["ru", "en"]) {
     await expect(page.locator("#m")).toHaveValue("25");
     await expect(page.locator(".again")).toHaveText(language === "en" ? "Order again" : "Заказать ещё раз");
     const result = await page.evaluate(async () => {
-      const load = (name: string) => import(new URL(`js/${name}.js`, document.baseURI).href);
+      const load = (name: string) => import(new URL(`${name}.js`, document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
       const [{ build }, { poses, artwork }, { missing }, { orders }] = await Promise.all([
         load("town-build"), load("town"), load("lang"), load("town-lesson"),
       ]);

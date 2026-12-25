@@ -119,22 +119,28 @@
     go();
   });
 
-  // Fetch what the other page is drawn with as soon as someone reaches for the door.
-  const EVENTS = ["pointerover", "pointerdown", "focusin"], DOORS = "[data-version-switch] a,.vs a,.door-link,[data-hidden-version]";
+  // Fetch what the other page is drawn with as soon as someone reaches for the door, and in Creative for the next page.
+  const EVENTS = ["pointerover", "pointerdown", "focusin"], DOORS = "[data-version-switch] a,.vs a,.door-link,[data-hidden-version]", warmed = new Set([location.pathname]);
   const warm = async (e) => {
-    const href = e.target.closest?.(DOORS)?.href;
-    if (!href || isCreative(href) === here) return;
-    for (const type of EVENTS) removeEventListener(type, warm);
+    const link = e.target.closest?.("a[href],[data-hidden-version]"), href = link?.href;
+    if (!href || link.origin !== location.origin || warmed.has(link.pathname) || navigator.connection?.saveData) return;
+    if (isCreative(href) === here ? !here : !link.matches(DOORS)) return;
+    warmed.add(link.pathname);
     try {
       const page = new DOMParser().parseFromString(await (await fetch(href)).text(), "text/html");
+      const base = new URL(page.querySelector("base")?.getAttribute("href") ?? "", href), full = (url) => new URL(url, base).href;
       for (const el of page.querySelectorAll('link:is([rel=stylesheet],[rel=modulepreload],[as=font]),script[src]')) {
         const l = document.createElement("link");
-        l.rel = "prefetch"; l.href = new URL(el.getAttribute(el.localName === "script" ? "src" : "href"), href).href;
+        l.rel = "prefetch"; l.href = full(el.getAttribute(el.localName === "script" ? "src" : "href"));
         if (el.getAttribute("as") === "font") { l.as = "font"; l.crossOrigin = ""; }
         document.head.append(l);
       }
-      const hero = page.querySelector("img[fetchpriority=high]"), set = hero?.getAttribute("srcset");
-      if (set) { const img = new Image(); img.sizes = hero.sizes; img.srcset = set.replace(/[^\s,]+(?=\s+\d+w)/g, (u) => new URL(u, href).href); }
+      const hero = page.querySelector("img[fetchpriority=high]"), shown = hero?.closest("picture") ?? hero;
+      if (hero?.srcset) { // the browser picks the same file here as it will there
+        hero.removeAttribute("src");
+        for (const el of [hero, ...shown.querySelectorAll("source")]) el.srcset = el.getAttribute("srcset").replace(/[^\s,]+(?=\s+\d+w)/g, full);
+        warm.portrait = document.importNode(shown, true);
+      }
     } catch { /* it loads on the way then */ }
   };
   for (const type of EVENTS) addEventListener(type, warm, { passive: true });

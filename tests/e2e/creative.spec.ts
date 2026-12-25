@@ -38,7 +38,7 @@ for (const locale of ["ru", "en"] as const) {
               scrollTo({ top: y, behavior: "instant" });
               await new Promise((r) => { setTimeout(r, 60); });
             }
-            const lang = await import(new URL("js/lang.js", location.href).href);
+            const lang = await import(new URL("lang.js", document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
             return { missing: lang.missing(), sideways: document.documentElement.scrollWidth - innerWidth };
           })).toEqual({ missing: [], sideways: 0 });
           expect(problems).toEqual([]);
@@ -290,6 +290,27 @@ test("Creative home keeps the controls reachable on short and narrow screens", a
     await page.locator("footer").evaluate((el) => el.scrollIntoView({ block: "end", behavior: "instant" }));
     await expect(page.locator("footer .rows")).toBeInViewport({ ratio: 0.99 });
     await expect(page.locator("footer .up")).toBeInViewport({ ratio: 0.99 });
+  }
+});
+
+test("Creative home on a phone: the words about each product stay readable while the phones and the cards pass behind them", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("locale", "ru")); // the longer words
+  await page.goto("/creative/");
+  for (const [width, height] of [[402, 706], [390, 664], [375, 553], [320, 568], [768, 1024], [844, 390], [568, 320]]) {
+    await resizeAndSettle(page, width, height);
+    for (const scene of [".vn", ".lu"]) for (const at of [0.45, 1]) {
+      await page.locator(scene).evaluate((el, k) => scrollTo({ top: el.offsetTop + (el.offsetHeight - innerHeight) * k, behavior: "instant" }), at);
+      await expect(page.locator(`${scene} .cap p`)).toBeInViewport({ ratio: 1 });
+      // the name is still on its way and the stickers are still falling when the scene opens
+      await expect.poll(() => page.locator(scene).evaluate((el) => {
+        const cap = el.querySelector(".cap")!, words = cap.querySelector("p")!.getBoundingClientRect(), shade = getComputedStyle(cap, "::before");
+        return {
+          soon: [...cap.querySelectorAll(".tiles i")].every((i) => i.getBoundingClientRect().top >= words.bottom - 1),
+          name: !el.matches(".lu") || el.querySelector("h2")!.getBoundingClientRect().bottom <= words.top + 1,
+          shade: shade.backgroundImage.includes(getComputedStyle(el).backgroundColor) === (innerWidth < 540 || innerHeight > 550), sideways: document.documentElement.scrollWidth - innerWidth,
+        };
+      }), { message: `${scene} ${width}x${height} at ${at}` }).toEqual({ soon: true, name: true, shade: true, sideways: 0 });
+    }
   }
 });
 

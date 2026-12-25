@@ -1,6 +1,13 @@
-// Runs before the page is painted: picks the language and keeps the text hidden until it is translated.
+// Runs before the page is painted: picks the language, holds the plain layout back while the scenes start and moves one page into the next.
 {
   const root = document.documentElement;
+  const translated = root.lang === "en"; // the build has written this page in English
+  // The page is painted as its scenes begin. The plain layout is for a scene that did not start:
+  // by DOMContentLoaded every module has run or failed, and on a very slow line nobody waits longer than three seconds.
+  const settle = () => root.classList.remove("boot", "wait");
+  root.classList.add("boot");
+  document.addEventListener("DOMContentLoaded", settle, { once: true });
+  setTimeout(settle, 3000);
   let saved = null;
   try { saved = localStorage.getItem("locale"); } catch { /* storage is closed: the tab remembers instead */ }
   const locale = (v) => v === "ru" || v === "en" ? v : null;
@@ -18,7 +25,7 @@
   if (/^"?dark"?$/.test(theme) || (!/^"?light"?$/.test(theme) && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
   const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").slice(0, 2).toLowerCase());
   root.lang = saved ?? (near ? "ru" : "en");
-  if (root.lang === "en") root.classList.add("wait");
+  if (root.lang === "en" && !translated) root.classList.add("wait");
   if (document.currentScript?.hasAttribute("data-town")) {
     // Match the lesson language and crop in lumingo.css before importing the scene.
     const tall = matchMedia("(max-width:1000px) and (min-height:621px),(max-width:539px)").matches;
@@ -61,30 +68,36 @@
   }
 }
 
-// Let the selected cover grow into the project's first scene. Ordinary links and history still work without View Transitions.
-const projectTransition = (transition, element) => {
-  if (!element || !transition) return;
+// Settles when the page has arrived: at once, or when the transition that brought it is over.
+// Whatever keeps the processor busy waits for this, so nothing stops the picture halfway.
+window.arrival = "onpagereveal" in window ? new Promise((resolve) => {
+  addEventListener("pagereveal", ({ viewTransition }) => {
+    if (viewTransition) viewTransition.finished.then(resolve, resolve);
+    else resolve();
+  }, { once: true });
+}) : Promise.resolve();
+
+// The project comes up over the page it was chosen on, see core.css. Ordinary links and history still work without View Transitions.
+{
   const root = document.documentElement;
-  root.classList.add("project-transition");
-  element.style.viewTransitionName = "project";
-  transition.finished.then(() => {
-    element.style.viewTransitionName = "";
-    root.classList.remove("project-transition");
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const rise = ({ finished }) => {
+    const clean = () => root.classList.remove("project-transition");
+    root.classList.add("project-transition");
+    finished.then(clean, clean);
+  };
+  addEventListener("pageswap", ({ viewTransition, activation }) => {
+    if (!viewTransition || activation?.navigationType !== "push" || document.querySelector("dialog[open]") || calm()) return;
+    const chosen = [...document.links].some((a) => {
+      if (a.href !== activation.entry.url || a.closest("[inert]") || !a.closest(".pin .st,.nx")) return false;
+      const { top, bottom } = a.getBoundingClientRect();
+      return bottom > 0 && top < innerHeight;
+    });
+    if (chosen) rise(viewTransition);
   });
-};
-addEventListener("pageswap", (e) => {
-  if (!e.viewTransition || e.activation?.navigationType !== "push" || document.querySelector("dialog[open]") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const link = [...document.links].find((a) => {
-    if (a.href !== e.activation.entry.url || a.closest("[inert]")) return false;
-    const rect = a.getBoundingClientRect();
-    return rect.bottom > 0 && rect.top < innerHeight;
+  addEventListener("pagereveal", ({ viewTransition }) => {
+    const { navigationType, from } = window.navigation?.activation ?? {};
+    if (!viewTransition || navigationType !== "push" || !from?.url || calm()) return;
+    if (/^\/creative\/((voicenotes|lumingo)(\/en)?|en)?$/.test(new URL(from.url).pathname) && document.querySelector(".story,.town")) rise(viewTransition);
   });
-  projectTransition(e.viewTransition, link?.closest(".hero,.pin .st,.nx"));
-});
-addEventListener("pagereveal", (e) => {
-  const source = window.navigation?.activation;
-  if (!e.viewTransition || source?.navigationType !== "push" || !source.from?.url || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (/^\/creative\/((voicenotes|lumingo)(\/en)?|en)?$/.test(new URL(source.from.url).pathname)) {
-    projectTransition(e.viewTransition, document.querySelector(".story .st,.town .st"));
-  }
-});
+}

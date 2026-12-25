@@ -37,7 +37,7 @@ for (const locale of ["ru-RU", "en-US"]) {
         await expect(page.locator(".chip").first()).toHaveAttribute("lang", englishLesson ? "en" : "ru");
         for (const s of [0, 1.6, 2.9, 4, 5.2, 6.7, 8.2, 9.2]) { await at(page, s); await page.waitForTimeout(120); }
         expect(await page.evaluate(async () => {
-          const lang = await import(new URL("js/lang.js", location.href).href);
+          const lang = await import(new URL("lang.js", document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
           return { missing: lang.missing(), sideways: document.documentElement.scrollWidth - innerWidth };
         })).toEqual({ missing: [], sideways: 0 });
         expect(problems).toEqual([]);
@@ -90,6 +90,50 @@ test("Lumingo town remembers its guest: the coffee, the bridge and the next task
   await expect(page.locator(".tray .chip:enabled")).toHaveCount(4);
   await order(page, ["hola", "quisiera", "cafe", "favor"]);
   await expect(page.locator(".order")).toHaveClass(/done/);
+});
+
+for (const [width, height] of [[1280, 800], [402, 706], [320, 568], [844, 390], [568, 320]]) {
+  test(`Lumingo town: the logo after the order fits its card and leads to the app at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await expect(page.locator(".brand")).toBeHidden();
+    await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
+    const fits = async () => {
+      await expect(page.locator(".brand .wm")).toHaveAttribute("href", "https://www.lumingo.me/en");
+      await expect(page.locator(".brand .wm b")).toHaveCSS("transform", "none"); // the name has slid out
+      expect(await page.locator(".ask").evaluate((card) => {
+        const box = (q: string) => document.querySelector(q)!.getBoundingClientRect(), { top, bottom, right } = card.getBoundingClientRect();
+        const name = card.querySelector<HTMLElement>(".wm span")!;
+        return { whole: name.scrollWidth <= name.clientWidth, inside: box(".wm").right <= right, bar: top >= box(".nav").bottom - 1, line: bottom <= box(".line").top, tap: Math.min(box(".disc").width, box(".wm").height) >= 44 };
+      })).toEqual({ whole: true, inside: true, bar: true, line: true, tap: true });
+    };
+    await fits();
+    // There is no recording of the name yet: the sign winks and does not promise a sound.
+    const sign = page.locator(".brand .disc");
+    if (await sign.getAttribute("data-sound") === "") {
+      await expect(sign).toHaveAccessibleName("Lumi, jump");
+      await sign.click(); await expect(sign).toHaveClass(/wink/); await expect(sign).not.toHaveClass(/wink/);
+    }
+    await page.reload(); await ready(page); await at(page, 6.7);
+    await expect(page.locator(".again")).toBeVisible(); await fits();
+    await page.locator(".again").click();
+    await expect(page.locator(".brand")).toBeHidden();
+  });
+}
+
+test("Lumingo town: a recording of the name plays, stops on a second press and fades out when the page moves on", async ({ page }) => {
+  await page.route("**/creative/lumingo", async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/data-sound="[^"]*"/, 'data-sound="audio/name.mp4"') }); });
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () { this.dispatchEvent(new Event("play")); Object.defineProperty(this, "paused", { value: false, configurable: true }); return Promise.resolve(); };
+    HTMLMediaElement.prototype.pause = function () { Object.defineProperty(this, "paused", { value: true, configurable: true }); };
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page); await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
+  const sign = page.locator(".brand .disc");
+  await expect(sign).toHaveAccessibleName("Hear the name");
+  await sign.click(); await expect(sign).toHaveAccessibleName("Stop reading the name");
+  await sign.click(); await expect(sign).toHaveAccessibleName("Hear the name");
+  await sign.click(); await at(page, 8.8); await expect(sign).toHaveAttribute("aria-label", "Hear the name");
 });
 
 test("Lumingo town: word cards carry a meaning, and nothing on the page is read aloud", async ({ page }) => {
@@ -335,7 +379,7 @@ test("Lumingo town keeps the lesson and controls apart after rotation", async ({
 
 test("Lumingo town: the sun crosses the sky and sets, then the moon rises", async ({ page }) => {
   await open(page);
-  const path = await page.evaluate(async () => { const { orbit } = await import(/* @vite-ignore */ `${location.origin}/creative/js/town-plan.js`); return [true, false].map((tall) => Array.from({ length: 101 }, (_, i) => orbit(i / 100, tall))); });
+  const path = await page.evaluate(async () => { const { orbit } = await import(/* @vite-ignore */ new URL("town-plan.js", document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href); return [true, false].map((tall) => Array.from({ length: 101 }, (_, i) => orbit(i / 100, tall))); });
   for (const way of path) {
     for (let i = 1; i <= 100; i++) expect(Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1])).toBeGreaterThan(0.002); // it never stands still
     expect(way[60][0]).toBeGreaterThan(way[0][0]);
@@ -390,6 +434,7 @@ test("Lumingo app ignores a delayed screen and switches devices on the same step
   await scene(page, 3);
   await expect(page.locator(".lap")).toHaveAttribute("data-view", "3");
   release();
+  await page.waitForTimeout(200); // the place is written down 120 ms after the last scroll (public/door/place.js)
   await resizeAndSettle(page, 390, 844);
   await expect(page.locator(".show")).toHaveAttribute("data-scene", "3");
   await expect(page.locator(".fr > img.on")).toHaveAttribute("src", /lumingo-3-m(-en)?\.webp$/);

@@ -62,11 +62,14 @@ icons use a static A2W mark.
 `npm run preview` serves the result with Vite. Release checks use
 `scripts/serve-static.mjs` to test production 404 responses and headers.
 
-Edit Creative directly in `public/creative/`. Its markup is Russian; `js/lang.js`
+Edit Creative directly in `public/creative/`. Its markup is Russian; `js/en.js`
 holds the English text, so every new Russian string needs an entry there. Site-wide
 CSP forbids inline scripts. A link may name the language: `?lang=en` or `?lang=ru`.
-The build writes English copies of the three page heads (`data-en` attributes) for
-link previews, and `vercel.json` serves them for `?lang=en`.
+The build writes English copies of the three pages (`scripts/creative-pages.mjs`)
+and stops at a string without a translation; `vercel.json` serves them at `/creative/en`,
+`/creative/voicenotes/en` and `/creative/lumingo/en`. It also minifies the scripts of
+Creative and `public/door/` and moves them with the styles to `assets/creative-<hash>/`,
+which browsers keep for a year.
 
 `public/door/` is shared by both versions: `door.js` draws the transition between
 them, `place.js` keeps the reader’s place when the window changes its width and on
