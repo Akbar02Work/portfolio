@@ -135,6 +135,9 @@ test("Lumingo town: a recording of the name plays, stops on a second press and f
   await open(page); await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
   const sign = page.locator(".brand .disc");
   await expect(sign).toHaveAccessibleName("Hear the name");
+  // A click during the scale-in can auto-scroll the pinned scene out of the café.
+  await expect(sign).toHaveCSS("scale", "1");
+  await expect(sign).toBeInViewport({ ratio: 1 });
   await sign.click(); await expect(sign).toHaveAccessibleName("Stop reading the name");
   await sign.click(); await expect(sign).toHaveAccessibleName("Hear the name");
   await sign.click(); await at(page, 8.8); await expect(sign).toHaveAttribute("aria-label", "Hear the name");
