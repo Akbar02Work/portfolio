@@ -3,9 +3,11 @@ import { expect, test, type Page } from "./fixtures";
 type Seen = { name: string; clips: string[]; parts: string[]; sheet: string | null; waited: boolean };
 /** Keeps what the transition was given: the outlines of the wave, the parts that travel and the colour the page dissolves into. */
 const watch = (page: Page) => page.addInitScript(() => {
+  addEventListener("pageswap", (e) => { if ((e as Event & { viewTransition?: ViewTransition }).viewTransition) sessionStorage.setItem("begun", "yes"); });
   addEventListener("pagereveal", (e) => {
-    const { viewTransition } = e as Event & { viewTransition?: ViewTransition };
-    if (!viewTransition) return;
+    const { viewTransition } = e as Event & { viewTransition?: ViewTransition }, begun = sessionStorage.getItem("begun");
+    sessionStorage.removeItem("begun");
+    if (!viewTransition) { if (begun) sessionStorage.setItem("dropped", "yes"); return; }
     let waited = false;
     const look = () => {
       if (document.documentElement.classList.contains("door-wait")) { waited = true; requestAnimationFrame(look); return; }
@@ -17,8 +19,18 @@ const watch = (page: Page) => page.addInitScript(() => {
     viewTransition.ready.then(() => requestAnimationFrame(look), () => sessionStorage.setItem("seen", JSON.stringify({ skipped: true })));
   });
 });
+const dropped = (page: Page) => page.evaluate(() => sessionStorage.getItem("dropped") !== null).catch(() => false);
+/** A test of the crossing. On a busy machine Chrome now and then begins the transition on the old page and drops it before the new one shows,
+ *  which then opens plainly. Only that is tried again: a transition that was not begun, or went wrong, fails at once. */
+const crossing = (title: string, body: (page: Page) => Promise<void>) => test(title, async ({ page }) => {
+  await watch(page);
+  for (let left = 3; ; left--) {
+    try { await body(page); return; } catch (error) { if (left === 1 || !await dropped(page)) throw error; }
+  }
+});
 const seen = async (page: Page) => {
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("seen"))).not.toBeNull();
+  await expect.poll(async () => await dropped(page) || await page.evaluate(() => sessionStorage.getItem("seen") !== null)).toBe(true);
+  if (await dropped(page)) throw new Error("The browser dropped the transition");
   return page.evaluate(() => { const v = JSON.parse(sessionStorage.getItem("seen")!); sessionStorage.removeItem("seen"); return v; }) as Promise<Seen>;
 };
 /** Opens a page from outside, so that only the switch makes a transition. */
@@ -48,9 +60,8 @@ test("the switch opens the same page of the other version, in the same language"
   }
 });
 
-test("the wave spreads from the arch, the portrait travels with it and Back returns the same way", async ({ page }) => {
+crossing("the wave spreads from the arch, the portrait travels with it and Back returns the same way", async (page) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await watch(page);
   await start(page, "/ru");
   const arch = await middleOf(page, "[data-door-arch]");
 
@@ -77,9 +88,8 @@ test("the wave spreads from the arch, the portrait travels with it and Back retu
 });
 
 for (const [slug, colour] of [["voicenotes", /197,? 44,? 94/], ["lumingo", /./]] as const) {
-  test(`on a project the door is its icon: ${slug}`, async ({ page }) => {
+  crossing(`on a project the door is its icon: ${slug}`, async (page) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await watch(page);
     await start(page, `/ru/projects/${slug}`);
     const icon = await middleOf(page, "[data-door-icon]");
     await page.locator(SWITCH).click();
@@ -102,9 +112,8 @@ for (const [slug, colour] of [["voicenotes", /197,? 44,? 94/], ["lumingo", /./]]
   });
 }
 
-test("a scene of Creative dissolves into its own colour, which draws together into the arch at the top of the page", async ({ page }) => {
+crossing("a scene of Creative dissolves into its own colour, which draws together into the arch at the top of the page", async (page) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await watch(page);
   await start(page, "/creative/");
   await page.locator(".pin.vn").evaluate((el) => { scrollTo({ top: scrollY + el.getBoundingClientRect().top + 600, behavior: "instant" }); return new Promise((r) => { setTimeout(r, 600); }); });
   await page.locator(SWITCH).click();
@@ -119,9 +128,8 @@ test("a scene of Creative dissolves into its own colour, which draws together in
   await settled(page);
 });
 
-test("without the arch and the icon on the screen the wave starts at the switch and leaves the portrait at home", async ({ page }) => {
+crossing("without the arch and the icon on the screen the wave starts at the switch and leaves the portrait at home", async (page) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await watch(page);
   for (const path of ["/ru", "/ru/projects/voicenotes"]) {
     await start(page, path);
     const source = page.locator(path === "/ru" ? "[data-door-arch]" : "[data-door-icon]");
@@ -139,9 +147,8 @@ test("without the arch and the icon on the screen the wave starts at the switch 
   }
 });
 
-test("from the hidden versions the dialog closes first and the wave is the usual one", async ({ page }) => {
+crossing("from the hidden versions the dialog closes first and the wave is the usual one", async (page) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await watch(page);
   await start(page, "/ru");
   const arch = await middleOf(page, "[data-door-arch]");
   await page.locator(".site-navbar a").first().click({ clickCount: 3 });
@@ -157,7 +164,7 @@ test("from the hidden versions the dialog closes first and the wave is the usual
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("a press during the transition ends it and is not lost", async ({ page }) => {
+crossing("a press during the transition ends it and is not lost", async (page) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await start(page, "/ru");
   await page.route("**/door/door.css", async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace("--door-time:.9s", "--door-time:9s") }); });
@@ -170,9 +177,8 @@ test("a press during the transition ends it and is not lost", async ({ page }) =
   await expect(page).toHaveURL(/\/ru$/, { timeout: 4000 });
 });
 
-test("the colour waits until a slow project page is drawn", async ({ page }) => {
+crossing("the colour waits until a slow project page is drawn", async (page) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await watch(page);
   await start(page, "/creative/voicenotes");
   await page.route("**/assets/ProjectDetail-*.js", async (route) => { await new Promise((r) => { setTimeout(r, 700); }); await route.continue(); });
   await page.locator(SWITCH).click();
