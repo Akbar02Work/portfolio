@@ -7,7 +7,7 @@ html[data-rail]{scrollbar-width:none}html[data-rail]::-webkit-scrollbar{display:
 .rail>*{position:absolute;top:0}
 /* on a phone it starts under the header: the menu button stands at the same edge */
 @media(max-width:900px),(pointer:coarse){.rail{top:calc(66px + env(safe-area-inset-top,0px))}}
-.rail-strip{right:0;top:-6px;bottom:-6px;width:12px}.rail-hit{right:0;width:24px;cursor:grab;touch-action:pan-y}.rail.rail-grab .rail-hit{cursor:grabbing}
+.rail-strip{right:0;top:-6px;bottom:-6px;width:12px}.rail-hit{right:0;width:24px;cursor:grab;touch-action:pan-y pinch-zoom}.rail.rail-grab .rail-hit{cursor:grabbing}
 .rail.rail-near :is(.rail-strip,.rail-hit),.rail.rail-grab .rail-hit,.rail.rail-on.rail-touch .rail-hit{pointer-events:auto}.rail.rail-touch .rail-hit{width:28px}
 .rail-tag{right:0;width:0;height:0}
 .rail-name{position:absolute;top:0;right:18px;white-space:pre;opacity:0;visibility:hidden;pointer-events:none}

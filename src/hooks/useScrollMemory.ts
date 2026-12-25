@@ -4,7 +4,7 @@ import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 declare global {
   interface Window {
     /** public/door/place.js, shared with Creative. */
-    portfolioPlace?: { back: (sectionId: string) => boolean };
+    portfolioPlace?: { readonly restoring: boolean; back: (sectionId: string) => boolean };
   }
 }
 
@@ -20,9 +20,16 @@ export const useScrollMemory = (page?: string) => {
     if (type === "POP") {
       if (kept !== undefined) window.scrollTo({ top: kept, behavior: "instant" });
     } else if (page !== undefined && kept === undefined) window.scrollTo(0, 0);
-    const note = () => { places.set(key, window.scrollY); };
-    window.addEventListener("scroll", note, { passive: true });
-    return () => window.removeEventListener("scroll", note);
     // A change of language keeps the page and the place.
   }, [page]);
+
+  useIsomorphicLayoutEffect(() => {
+    // During a POP the browser may restore the incoming scroll position before
+    // React unmounts the outgoing route. Never write it into the outgoing entry.
+    const note = () => {
+      if ((window.history.state?.key ?? "default") === key) places.set(key, window.scrollY);
+    };
+    window.addEventListener("scroll", note, { passive: true });
+    return () => window.removeEventListener("scroll", note);
+  }, [key]);
 };

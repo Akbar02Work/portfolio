@@ -1,5 +1,5 @@
 // Lumingo's 13-inch MacBook Air M4, lit by the same studio as the phone (WebGL 2).
-import { clamp } from "./core.js";
+import { breathe, clamp, lookUp } from "./core.js";
 import { STUDIO, adaptiveViewport, linear } from "./body.js";
 import { isDark, onTheme } from "./theme.js";
 
@@ -33,7 +33,10 @@ const KEYS = ROWS.flatMap((row, r) => {
   });
 });
 
+const CAPS = (weight, px) => `${weight} ${px}px -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif`;
+
 /* ---------- The mesh ---------- */
+let geometry; // a context that is opened again takes the ready one
 const mesh = () => {
   const V = [], I = [], Q = Math.PI / 2;
   const put = (p, n, mat, lid) => V.push(...p, ...n, mat, lid) / 8 - 1;
@@ -184,7 +187,7 @@ const functionIcon = (g, key, x, y) => {
 };
 const keyboard = () => {
   const W = WELL[2] - WELL[0], H = WELL[3] - WELL[1], c = document.createElement("canvas"), g = c.getContext("2d"), k = 2048 / W; c.width = 2048; c.height = Math.round(H * k); g.fillStyle = "#fff";
-  const face = (px, w = 500) => { g.font = `${w} ${px}px -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif`; };
+  const face = (px, w = 500) => { g.font = CAPS(w, px); };
   const rounded = (x, y, w, h, r, color) => {
     g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = color; g.fill();
   };
@@ -226,7 +229,8 @@ const keyboard = () => {
 };
 
 /** `screens`: addresses of the pictures for the display, 1600 by 1000. `bar`: the words of the menu bar over them, left and right of the notch. `pose({x, y, s, rx, ry, rz, open})` draws the laptop, x and y are those of its middle; `tip(u)` is where the upper edge of the lid is then. `wake()` tells if there is a graphics card. */
-export function laptop(st, { screens, mark, bar, paint }) {
+export function laptop(st, { screens, mark, bar, paint, signal, onDisplay, onDead }) {
+  lookUp(CAPS(500, 34), "⌘⌃⌥");
   const cv = document.createElement("canvas"), color = linear(paint); cv.className = "lap"; cv.setAttribute("aria-hidden", "true"); st.append(cv);
   let gl = null, G = null, dead = false, w = 1, bw = 1, bh = 1, now = null, was = "", shown = 0, asked = false, told = "";
   let position = "";
@@ -237,11 +241,15 @@ export function laptop(st, { screens, mark, bar, paint }) {
     if (G.an) gl.texParameterf(gl.TEXTURE_2D, G.an.TEXTURE_MAX_ANISOTROPY_EXT, unit === 1 ? 8 : 4);
     return t;
   };
-  const program = (vs, fs) => {
+  const link = (vs, fs) => {
     const p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
-    return { p, u: new Proxy({}, { get: (c, k) => (c[k] ??= gl.getUniformLocation(p, k)) }) };
+    gl.linkProgram(p);
+    return p;
+  };
+  const program = (p) => {
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
+    return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) };
   };
   const load = async (src) => { const im = new Image(); im.src = src; await im.decode(); return im; };
   /** A picture of the web version under the menu bar of the system. */
@@ -250,28 +258,48 @@ export function laptop(st, { screens, mark, bar, paint }) {
     g.fillStyle = "#1f1a14"; g.textAlign = "left"; g.textBaseline = "middle"; let x = 26; bar[0].forEach((t, i) => { g.font = `${i ? 500 : 700} 19px "Golos Text",sans-serif`; g.fillText(t, x, 21); x += g.measureText(t).width + 26; });
     g.font = '600 19px "Golos Text",sans-serif'; g.textAlign = "right"; g.fillText(bar[1], 1574, 21); return c;
   };
-  const build = () => {
-    G = { an: gl.getExtension("EXT_texture_filter_anisotropic"), body: program(VERT, FRAG), shade: program(SVERT, SFRAG), vao: gl.createVertexArray(), none: gl.createVertexArray(), view: [] };
-    const m = mesh(); G.count = m.i.length; gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);
-    [[3, 0], [3, 12], [2, 24]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, o); });
-    const clear = document.createElement("canvas"); clear.width = clear.height = 1; G.mark = texture(clear, 0); G.keys = texture(keyboard(), 1); G.view.blank = texture(clear, 2); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const mine = G; // a lost context starts over with a new one
-    load(mark).then((im) => { if (mine !== G) return; G.mark = texture(im, 0); render(); }).catch(() => {});
-    (async () => { // one picture at a time, the one on the screen first
-      await document.fonts.load('700 19px "Golos Text"', bar[0].join("")).catch(() => {});
-      const staging = document.createElement("canvas"); staging.width = 1600; staging.height = 1040;
-      for (const i of [...screens.keys()].sort((a, b) => Math.abs(a - shown) - Math.abs(b - shown))) {
-        try {
-          const im = await load(screens[i]); if (mine !== G) return;
-          G.view[i] = texture(desktop(staging, im), 2);
-          if (i === shown) render();
-        } catch { /* the display stays dark */ }
-      }
-      cv.dataset.ready = "";
-    })();
+  // It is built a screen ahead, while the page moves: in pieces, with the shaders compiled in the background. The phone screenshot stands in until then.
+  let turn = 0;
+  const build = async () => {
+    const mine = ++turn, late = () => mine !== turn || signal.aborted || gl.isContextLost();
+    const programs = [link(VERT, FRAG), link(SVERT, SFRAG)], parallel = gl.getExtension("KHR_parallel_shader_compile");
+    await breathe();
+    if (late()) return;
+    geometry ??= mesh();
+    await breathe();
+    if (late()) return;
+    const letters = keyboard();
+    await breathe();
+    while (!late() && parallel && !programs.every((p) => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))) await new Promise((r) => { setTimeout(r, 30); });
+    if (late()) return;
+    fill(...programs.map(program), letters);
+    render();
   };
+  const fill = (body, shade, letters) => {
+    G = { an: gl.getExtension("EXT_texture_filter_anisotropic"), body, shade, vao: gl.createVertexArray(), none: gl.createVertexArray(), view: [] };
+    const m = geometry; G.count = m.i.length; gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);
+    [[3, 0], [3, 12], [2, 24]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, o); });
+    const clear = document.createElement("canvas"); clear.width = clear.height = 1; G.mark = texture(clear, 0); G.keys = texture(letters, 1); G.view.blank = texture(clear, 2); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const mine = G; // a lost context starts over with a new one
+    load(mark).then((im) => { if (mine !== G || signal.aborted || gl.isContextLost()) return; G.mark = texture(im, 0); render(); }).catch(() => {});
+    // A slow screen must not block the other two. Only the synchronous upload uses the shared canvas.
+    const staging = document.createElement("canvas");
+    staging.width = 1600; staging.height = 1040;
+    const fonts = document.fonts.load('700 19px "Golos Text"', bar[0].join("")).catch(() => {});
+    screens.forEach(async (src, i) => {
+      try {
+        const [im] = await Promise.all([load(src), fonts]);
+        if (mine !== G || signal.aborted || gl.isContextLost()) return;
+        await breathe();
+        if (mine !== G || gl.isContextLost()) return;
+        G.view[i] = texture(desktop(staging, im), 2);
+        if (i === shown) render();
+      } catch { /* The matching phone screenshot remains visible. */ }
+    });
+  };
+  const fail = (e) => { console.warn(e); G = gl = null; dead = true; onDead(); }; // the page goes on with the phone
   const open = () => {
-    try { gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" }); if (!gl) { dead = true; return; } build(); render(); } catch (e) { console.warn(e); gl = null; dead = true; }
+    try { gl = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" }); if (!gl) { dead = true; return; } build().catch(fail); } catch (e) { fail(e); }
   };
   const ORIGIN = [0, 0.27, 0.2], space = ({ s, rx, ry, rz, open }) => {
     const r = Math.PI / 180, [cx, sx, cy, sy, cz, sz, ca, sa] = [rx, ry, rz, open].flatMap((v) => [Math.cos(v * r), Math.sin(v * r)]);
@@ -279,14 +307,22 @@ export function laptop(st, { screens, mark, bar, paint }) {
     return { Q: [...turn(1, 0, 0), ...turn(0, 1, 0), ...turn(0, 0, 1)], A: [ca, sa, s, lift], put: (x, y, z) => { const p = turn(x - ORIGIN[0], y - ORIGIN[1], z - ORIGIN[2]).map((v) => v * s), q = 1 - p[2] / EYE; return [(p[0] / q) * w, (-p[1] / q) * w]; }, lid: (u, v, d) => [u, v * sa - d * ca + PIVOT[0] + lift, v * ca + d * sa + PIVOT[1]] };
   };
   const render = (time) => {
-    if (!gl || !now || gl.isContextLost()) return;
+    if (!gl || !G || !now || signal.aborted || gl.isContextLost()) return;
     const [vw, vh] = viewport.draw(gl, position, time);
     const same = ({ p, u }) => { gl.useProgram(p); gl.uniformMatrix3fv(u.Q, false, now.Q); gl.uniform3fv(u.O, ORIGIN); gl.uniform4fv(u.A, now.A); gl.uniform2f(u.S, bw / 2 / w, bh / 2 / w); return u; };
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
     const u = same(G.body); gl.uniform3fv(u.tint, color); gl.uniform1f(u.lit, G.view[shown] ? 1 : 0); gl.uniform3fv(u.eve, isDark() ? [0.965, 0.92, 0.865] : [1, 1, 1]); // the evening tone of the display, the same as on the phone (css/demo.css)
     [["mark", G.mark], ["keys", G.keys], ["view", G.view[shown] ?? G.view.blank]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[n], i); });
-    const state = `${G.view[shown] ? shown + 1 : 0} ${now.Q[8] < 0 ? "back" : "front"}`; if (state !== told) { told = state; [cv.dataset.view, cv.dataset.side] = state.split(" "); } // which picture is on the display and which side is seen
     gl.bindVertexArray(G.vao); gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);
+    const view = G.view[shown] ? shown + 1 : 0, side = now.Q[8] < 0 ? "back" : "front";
+    const state = `${view} ${side}`;
+    if (state !== told) {
+      told = state;
+      cv.dataset.view = view;
+      cv.dataset.side = side;
+      cv.toggleAttribute("data-ready", !!view);
+      onDisplay(view);
+    }
     // Draw the shadow last, behind the model. Depth rejection skips covered pixels.
     gl.disable(gl.CULL_FACE);
     if (now.Q[5] > 0) {
@@ -296,10 +332,20 @@ export function laptop(st, { screens, mark, bar, paint }) {
     }
   };
   const viewport = adaptiveViewport(cv, render);
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); viewport.reset(); G = null; });
-  onTheme(() => render());
-  cv.addEventListener("webglcontextrestored", () => { build(); render(); });
+  cv.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    viewport.reset();
+    G = null; was = told = "";
+    delete cv.dataset.view; delete cv.dataset.side; delete cv.dataset.ready;
+    onDisplay(0);
+  }, { signal });
+  onTheme(() => render(), signal);
+  cv.addEventListener("webglcontextrestored", () => {
+    build().catch((e) => { G = null; console.warn(e); });
+  }, { signal });
   return {
+    // Only CPU geometry. No context, textures or screen downloads yet.
+    prepare() { if (!asked && !signal.aborted) geometry ??= mesh(); },
     wake() { if (!asked) { asked = true; open(); } return !dead; },
     size(width) {
       w = width; bw = Math.ceil(w * 1.7); bh = Math.ceil(w * 1.6);

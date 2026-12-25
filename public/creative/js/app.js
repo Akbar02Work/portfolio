@@ -29,79 +29,82 @@ export const STORY = {
   },
 }[lang];
 
-const X = STORY, U = X.ui, mm = (t) => `0:${String(Math.floor(t)).padStart(2, "0")}`;
-const kept = X.words.filter((w) => w[2] === "k").map((w) => w[3] ?? w[0]), text = kept.join(" "), meta = `${X.time} · ${mm(X.length)}`;
-const ico = (d, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
-const I = {
-  find: ico('<circle cx="10" cy="10" r="6"/><path d="m14.500 14.500 5.500 5.500"/>'), dots: ico('<path d="M12 5.500h.01M12 12h.01M12 18.500h.01" stroke-width="4"/>'), back: ico('<path d="M20 12H4.500M11 5l-7 7 7 7"/>'),
-  mic: ico('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>'), copy: ico('<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M5 16V5a2 2 0 0 1 2-2h9"/>'),
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>', star: ico('<path d="M10 4c.9 5 2.600 6.800 7.500 7.700C12.600 12.600 10.900 14.400 10 19.400 9.100 14.400 7.400 12.600 2.500 11.700 7.400 10.800 9.100 9 10 4zM19 3v4M17 5h4M19 17v4M17 19h4"/>'), lines: ico('<path d="M4 7h16M4 12h16M4 17h10"/>'), send: ico('<path d="M12 19V5M6 11l6-6 6 6" stroke-width="2.600"/>'),
-};
-// The keyboard, laid out like the ones people type on: letters, shift and erase, then symbols, comma, space, full stop and enter. The key being typed goes down.
-const KEYS = { ru: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"], en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"] }[lang];
-const cap = (c) => `<b data-k="${c}">${c}</b>`, SHIFT = ico('<path d="M12 4 4 12.500h4V19h8v-6.500h4z"/>'), ERASE = ico('<path d="M8.500 5.500H21v13H8.500L3 12zM12 9.500l5 5M17 9.500l-5 5"/>'), ENTER = ico('<path d="M20 6v4a3 3 0 0 1-3 3H4.500M9 8l-5 5 5 5"/>');
-const keyboard = `<div class="kb">${KEYS.map((row, i) => { const caps = [...row].map(cap).join(""); return `<div>${i === 2 ? `<u class="sh">${SHIFT}</u>${caps}<u class="er">${ERASE}</u>` : caps}</div>`; }).join("")}<div><u class="sy">#1?</u>${cap(",")}<b class="sp" data-k=" "><span>${{ ru: "Русский", en: "English" }[lang]}</span></b>${cap(".")}<u class="en">${ENTER}</u></div></div>`;
-const press = (root, c) => { const k = c?.toLowerCase(); for (const b of $$(".kb b", root)) b.classList.toggle("dn", b.dataset.k === k); };
-const card = (title, body, small, cls = "") => `<div class="cd ${cls}"><b>${title}</b><p>${body}</p><small>${small}</small><i>${I.play}</i></div>`;
-const BARS = 46, wave = print(lang, BARS);
+export function createApp(signal) {
+  const X = STORY, U = X.ui, mm = (t) => `0:${String(Math.floor(t)).padStart(2, "0")}`;
+  const kept = X.words.filter((w) => w[2] === "k").map((w) => w[3] ?? w[0]), text = kept.join(" "), meta = `${X.time} · ${mm(X.length)}`;
+  const ico = (d, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+  const I = {
+    find: ico('<circle cx="10" cy="10" r="6"/><path d="m14.500 14.500 5.500 5.500"/>'), dots: ico('<path d="M12 5.500h.01M12 12h.01M12 18.500h.01" stroke-width="4"/>'), back: ico('<path d="M20 12H4.500M11 5l-7 7 7 7"/>'),
+    mic: ico('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>'), copy: ico('<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M5 16V5a2 2 0 0 1 2-2h9"/>'),
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>', star: ico('<path d="M10 4c.9 5 2.600 6.800 7.500 7.700C12.600 12.600 10.900 14.400 10 19.400 9.100 14.400 7.400 12.600 2.500 11.700 7.400 10.800 9.100 9 10 4zM19 3v4M17 5h4M19 17v4M17 19h4"/>'), lines: ico('<path d="M4 7h16M4 12h16M4 17h10"/>'), send: ico('<path d="M12 19V5M6 11l6-6 6 6" stroke-width="2.600"/>'),
+  };
+  // The keyboard, laid out like the ones people type on: letters, shift and erase, then symbols, comma, space, full stop and enter. The key being typed goes down.
+  const KEYS = { ru: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"], en: ["qwertyuiop", "asdfghjkl", "zxcvbnm"] }[lang];
+  const cap = (c) => `<b data-k="${c}">${c}</b>`, SHIFT = ico('<path d="M12 4 4 12.500h4V19h8v-6.500h4z"/>'), ERASE = ico('<path d="M8.500 5.500H21v13H8.500L3 12zM12 9.500l5 5M17 9.500l-5 5"/>'), ENTER = ico('<path d="M20 6v4a3 3 0 0 1-3 3H4.500M9 8l-5 5 5 5"/>');
+  const keyboard = `<div class="kb">${KEYS.map((row, i) => { const caps = [...row].map(cap).join(""); return `<div>${i === 2 ? `<u class="sh">${SHIFT}</u>${caps}<u class="er">${ERASE}</u>` : caps}</div>`; }).join("")}<div><u class="sy">#1?</u>${cap(",")}<b class="sp" data-k=" "><span>${{ ru: "Русский", en: "English" }[lang]}</span></b>${cap(".")}<u class="en">${ENTER}</u></div></div>`;
+  const press = (root, c) => { const k = c?.toLowerCase(); for (const b of $$(".kb b", root)) b.classList.toggle("dn", b.dataset.k === k); };
+  const card = (title, body, small, cls = "") => `<div class="cd ${cls}"><b>${title}</b><p>${body}</p><small>${small}</small><i>${I.play}</i></div>`;
+  const BARS = 46, wave = print(lang, BARS);
 
-const host = $(".fr"), view = (name, html) => { const d = document.createElement("div"); d.className = `app ${name}`; d.setAttribute("aria-hidden", "true"); d.innerHTML = html; host.prepend(d); return d; };
-const chat = view("chat", `<div class="top">${I.back}<span>${U.chat}</span></div><div class="chip"><i>${I.mic}</i><b>${X.title}</b><span>${mm(X.length)}</span></div>
-  <div class="me">${X.ask}</div><div class="ai"><i>${I.star}</i><div><em><u></u><u></u><u></u></em><p>${X.reply.split(" ").map((w) => `<span>${w}</span>`).join(" ")}</p></div></div>
-  <div class="ed"><span></span><i>${I.send}</i></div>${keyboard}`);
-const find = view("find", `<div class="top">${I.back}<div class="q">${I.find}<span></span></div></div><div class="cds">${[...X.rest, [X.title, text, meta]].map(([a, b, c], i) => card(a, b, c, i === 3 ? "mine" : "")).join("")}</div>${keyboard}`);
-const note = view("note", `<div class="top">${I.back}<span>${U.today}, ${X.time}</span><em>${I.dots}</em></div><h4>${X.title}</h4>
-  <div class="pr"><i>${I.play}</i><div><div class="wv">${wave.map((h) => `<u style="--h:${h.toFixed(2)}"></u>`).join("")}</div><small><span></span><span>0${mm(X.length)}</span></small></div></div>
-  <div class="hd4">${I.star}<b>${U.sum}</b><i>${I.copy}</i></div><p class="sum">${text}</p><small class="ck">${U.check}</small><div class="hd4">${I.lines}<b>${U.text}</b><i>${I.copy}</i></div><p class="raw">${X.raw}</p>`);
-const list = view("list on", `<div class="top"><em>${I.find}${I.dots}</em></div><h4>${U.notes}</h4><div class="day"><b>${U.today}</b><span>${U.count}</span></div>
-  <div class="cds">${card(X.title, kept.map((w) => `<span>${w}</span>`).join(" "), meta, "mine")}${X.rest.map((r) => card(...r)).join("")}</div><div class="ft"><small>${U.mode}</small><div>${I.mic}<b>${U.rec}</b></div></div>`);
+  const host = $(".fr"), view = (name, html) => { const d = document.createElement("div"); d.className = `app ${name}`; d.setAttribute("aria-hidden", "true"); d.innerHTML = html; host.prepend(d); return d; };
+  const chat = view("chat", `<div class="top">${I.back}<span>${U.chat}</span></div><div class="chip"><i>${I.mic}</i><b>${X.title}</b><span>${mm(X.length)}</span></div>
+    <div class="me">${X.ask}</div><div class="ai"><i>${I.star}</i><div><em><u></u><u></u><u></u></em><p>${X.reply.split(" ").map((w) => `<span>${w}</span>`).join(" ")}</p></div></div>
+    <div class="ed"><span></span><i>${I.send}</i></div>${keyboard}`);
+  const find = view("find", `<div class="top">${I.back}<div class="q">${I.find}<span></span></div></div><div class="cds">${[...X.rest, [X.title, text, meta]].map(([a, b, c], i) => card(a, b, c, i === 3 ? "mine" : "")).join("")}</div>${keyboard}`);
+  const note = view("note", `<div class="top">${I.back}<span>${U.today}, ${X.time}</span><em>${I.dots}</em></div><h4>${X.title}</h4>
+    <div class="pr"><i>${I.play}</i><div><div class="wv">${wave.map((h) => `<u style="--h:${h.toFixed(2)}"></u>`).join("")}</div><small><span></span><span>0${mm(X.length)}</span></small></div></div>
+    <div class="hd4">${I.star}<b>${U.sum}</b><i>${I.copy}</i></div><p class="sum">${text}</p><small class="ck">${U.check}</small><div class="hd4">${I.lines}<b>${U.text}</b><i>${I.copy}</i></div><p class="raw">${X.raw}</p>`);
+  const list = view("list on", `<div class="top"><em>${I.find}${I.dots}</em></div><h4>${U.notes}</h4><div class="day"><b>${U.today}</b><span>${U.count}</span></div>
+    <div class="cds">${card(X.title, kept.map((w) => `<span>${w}</span>`).join(" "), meta, "mine")}${X.rest.map((r) => card(...r)).join("")}</div><div class="ft"><small>${U.mode}</small><div>${I.mic}<b>${U.rec}</b></div></div>`);
 
-export const screens = [list, note, find, chat, $(".fr > img")];
-export const mine = { words: $$(".mine p span", list), title: $(".mine b", list), list };
+  const screens = [list, note, find, chat, $(".fr > img")];
+  const mine = { words: $$(".mine p span", list), title: $(".mine b", list), list };
 
-/* ---------- What each screen does while the page scrolls past it, v = 0..1 ---------- */
-const played = $$(".wv u", note), clock = $("small span", note);
-const readNote = (v) => {
-  const t = span(v, 0.05, 1) * 0.86, bars = Math.ceil(t * BARS), time = `0${mm(t * X.length)}`;
-  if (bars !== readNote.bars) {
-    readNote.bars = bars;
-    played.forEach((b, i) => b.classList.toggle("on", i < bars));
-  }
-  if (clock.textContent !== time) clock.textContent = time;
-};
+  /* ---------- What each screen does while the page scrolls past it, v = 0..1 ---------- */
+  const played = $$(".wv u", note), clock = $("small span", note);
+  const readNote = (v) => {
+    const t = span(v, 0.05, 1) * 0.86, bars = Math.ceil(t * BARS), time = `0${mm(t * X.length)}`;
+    if (bars !== readNote.bars) {
+      readNote.bars = bars;
+      played.forEach((b, i) => b.classList.toggle("on", i < bars));
+    }
+    if (clock.textContent !== time) clock.textContent = time;
+  };
 
-const field = $(".q span", find), rows = $$(".cd", find).map((el) => ({ el, b: $("b", el), p: $("p", el), at: [$("b", el).textContent, $("p", el).textContent] }));
-let typed = -1;
-const mark = (s, q) => { const i = q ? s.toLowerCase().indexOf(q) : -1; return i < 0 ? s : `${s.slice(0, i)}<mark>${s.slice(i, i + q.length)}</mark>${s.slice(i + q.length)}`; };
-const search = (v) => {
-  find.classList.toggle("dn", v > 0.66);
-  const n = Math.round(span(v, 0.12, 0.5) * X.find.length);
-  const key = v < 0.56 && n ? X.find[n - 1] : "";
-  if (key !== search.key) { search.key = key; press(find, key); }
-  if (n === typed) return;
-  typed = n;
-  const q = X.find.slice(0, n); field.textContent = q || U.hint; field.classList.toggle("no", !q);
-  let k = 0;
-  for (const r of rows) { // the app looks through titles, summaries and transcripts
-    const hit = !q || r.at.some((s) => s.toLowerCase().includes(q));
-    r.el.classList.toggle("out", !hit); if (hit) r.el.style.setProperty("--i", k++);
-    r.b.innerHTML = mark(r.at[0], q); r.p.innerHTML = mark(r.at[1], q);
-  }
-};
+  const field = $(".q span", find), rows = $$(".cd", find).map((el) => ({ el, b: $("b", el), p: $("p", el), at: [$("b", el).textContent, $("p", el).textContent] }));
+  let typed = -1;
+  const mark = (s, q) => { const i = q ? s.toLowerCase().indexOf(q) : -1; return i < 0 ? s : `${s.slice(0, i)}<mark>${s.slice(i, i + q.length)}</mark>${s.slice(i + q.length)}`; };
+  const search = (v) => {
+    find.classList.toggle("dn", v > 0.66);
+    const n = Math.round(span(v, 0.12, 0.5) * X.find.length);
+    const key = v < 0.56 && n ? X.find[n - 1] : "";
+    if (key !== search.key) { search.key = key; press(find, key); }
+    if (n === typed) return;
+    typed = n;
+    const q = X.find.slice(0, n); field.textContent = q || U.hint; field.classList.toggle("no", !q);
+    let k = 0;
+    for (const r of rows) { // the app looks through titles, summaries and transcripts
+      const hit = !q || r.at.some((s) => s.toLowerCase().includes(q));
+      r.el.classList.toggle("out", !hit); if (hit) r.el.style.setProperty("--i", k++);
+      r.b.innerHTML = mark(r.at[0], q); r.p.innerHTML = mark(r.at[1], q);
+    }
+  };
 
-const edit = $(".ed span", chat), said = $$(".ai p span", chat);
-const talkTo = (v) => {
-  const sent = v > 0.4, n = sent ? 0 : Math.round(span(v, 0.08, 0.36) * X.ask.length);
-  if (n !== talkTo.typed) {
-    talkTo.typed = n;
-    edit.textContent = n ? X.ask.slice(0, n) : U.ask;
-    edit.classList.toggle("no", !n); chat.classList.toggle("ty", n > 0); press(chat, X.ask[n - 1]);
-  }
-  chat.classList.toggle("dn", sent);
-  chat.classList.toggle("sent", sent); chat.classList.toggle("wait", v > 0.47 && v < 0.6);
-  const m = Math.round(clamp((v - 0.6) / 0.28) * said.length); chat.classList.toggle("told", m > 0); said.forEach((w, i) => w.classList.toggle("on", i < m));
-};
-export const play = [null, readNote, search, talkTo];
-play.forEach((fn) => fn?.(0));
+  const edit = $(".ed span", chat), said = $$(".ai p span", chat);
+  const talkTo = (v) => {
+    const sent = v > 0.4, n = sent ? 0 : Math.round(span(v, 0.08, 0.36) * X.ask.length);
+    if (n !== talkTo.typed) {
+      talkTo.typed = n;
+      edit.textContent = n ? X.ask.slice(0, n) : U.ask;
+      edit.classList.toggle("no", !n); chat.classList.toggle("ty", n > 0); press(chat, X.ask[n - 1]);
+    }
+    chat.classList.toggle("dn", sent);
+    chat.classList.toggle("sent", sent); chat.classList.toggle("wait", v > 0.47 && v < 0.6);
+    const m = Math.round(clamp((v - 0.6) / 0.28) * said.length); chat.classList.toggle("told", m > 0); said.forEach((w, i) => w.classList.toggle("on", i < m));
+  };
+  const play = [null, readNote, search, talkTo];
+  play.forEach((fn) => fn?.(0));
 
-const body = $(".ph"); dress(body, current()); onTint((i) => dress(body, i)); onTheme(() => dress(body, current()));
+  const body = $(".ph"); dress(body, current()); onTint((i) => dress(body, i), signal); onTheme(() => dress(body, current()), signal);
+  return { mine, play, screens };
+}

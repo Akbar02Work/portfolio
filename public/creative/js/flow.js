@@ -60,7 +60,8 @@ const read = (e, d, gap) => {
   dense = gap < 28 ? dense + 1 : gap > 200 ? 0 : Math.max(0, dense - 2);
   if (e.deltaMode) return "mouse";
   if (dense > 4 || e.deltaX) return "pad";
-  return gap > 200 ? (Number.isInteger(d) && Math.abs(d) < 30 ? "pad" : "mouse") : hand;
+  // The slowest click of a mouse is just over 4 px on macOS. A zoomed page makes the steps of a trackpad fractional.
+  return gap > 200 ? (Math.abs(d) < (Number.isInteger(d) ? 30 : 4) ? "pad" : "mouse") : hand;
 };
 const own = (e) => e.composedPath().some((el) => el instanceof Element && el !== document.body && el !== document.documentElement && el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY));
 addEventListener("wheel", (e) => {

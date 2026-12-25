@@ -90,6 +90,13 @@
     }
   ],
   "redirects": [
+    { "source": "/signal-lab", "destination": "/creative/", "permanent": false },
+    { "source": "/signal-lab/", "destination": "/creative/", "permanent": false },
+    { "source": "/old/easter", "destination": "/old/", "permanent": false },
+    { "source": "/old/easter/", "destination": "/old/", "permanent": false },
+    { "source": "/creative/en/", "destination": "/creative/en", "permanent": false },
+    { "source": "/creative/lumingo/en/", "destination": "/creative/lumingo/en", "permanent": false },
+    { "source": "/creative/voicenotes/en/", "destination": "/creative/voicenotes/en", "permanent": false },
     {
       "source": "/old",
       "destination": "/old/",

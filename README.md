@@ -62,11 +62,16 @@ icons use a static A2W mark.
 `npm run preview` serves the result with Vite. Release checks use
 `scripts/serve-static.mjs` to test production 404 responses and headers.
 
-Edit Creative directly in `public/creative/`. Its markup is Russian; `js/lang.js`
+Edit Creative directly in `public/creative/`. Its markup is Russian; `js/en.js`
 holds the English text, so every new Russian string needs an entry there. Site-wide
 CSP forbids inline scripts. A link may name the language: `?lang=en` or `?lang=ru`.
-The build writes English copies of the three page heads (`data-en` attributes) for
-link previews, and `vercel.json` serves them for `?lang=en`.
+The build writes English copies of the three pages (`scripts/creative-pages.mjs`)
+and stops at a string without a translation; `vercel.json` serves them at `/creative/en`,
+`/creative/voicenotes/en` and `/creative/lumingo/en`. It also minifies the scripts of
+Creative and `public/door/` and moves them with the styles to `assets/creative-<hash>/`,
+which browsers can cache for a year. The build checks local module and worker paths
+and relative CSS resources. If a tab misses an old town module after a new release,
+the lesson continues with still pictures.
 
 `public/door/` is shared by both versions: `door.js` draws the transition between
 them, `place.js` keeps the reader’s place when the window changes its width and on
@@ -96,12 +101,20 @@ npm run ci:full
 `npm run ci` checks lint, import cycles, TypeScript, unit tests, the production
 build, script tests and the 150 KiB gzip limit for initial Business JS/CSS.
 `npm run ci:full` also runs Chromium E2E.
+The [Creative lab](docs/audits/creative-lab.md) covers first-failure diagnostics,
+per-page startup budgets and reproducible browser measurements.
 
 `npm run test:e2e` builds the site and runs Playwright. The local server in
 `scripts/serve-static.mjs` reads `vercel.json` to test redirects, rewrites and
 404 responses. It emulates a subset of Vercel’s routing rules.
-For other engines, install them with `npx playwright install firefox webkit`, then
-run `npx playwright test --browser=firefox` or `--browser=webkit` after a build.
+For the additional CI checks, install `npx playwright install firefox webkit`, then
+run `npx playwright test --browser=firefox --browser=webkit --grep @compat`
+after a build. Some of the full Chromium suite uses CDP.
+
+Direct pushes to `main` deploy automatically through Vercel. PRs are optional.
+The advisory `portfolio-ci` job reports the build, six Chromium shards and
+both smoke suites on PRs and pushes to main. See the
+[release procedure](docs/audits/creative-lab.md#release) for optional Preview checks.
 
 ## Configuration and release
 

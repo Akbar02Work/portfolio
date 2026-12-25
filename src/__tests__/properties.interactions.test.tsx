@@ -3,10 +3,11 @@
  * Covers bug families: B13, B17, B20, B23–B29, B31–B34, B36–B37.
  */
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { arb, assertAsyncProperty, assertModel, assertProperty } from "@/test/property";
+import { rememberLocale } from "@/i18n/useI18n";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { PageTransitionProvider, ViewTransitionLink } from "@/hooks/usePageTransition";
@@ -15,6 +16,7 @@ import { ThemeMenu } from "@/components/layout/navbar/ThemeMenu";
 import { LanguageSwitch } from "@/components/layout/navbar/LanguageSwitch";
 import { BackToTop } from "@/components/BackToTop";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
+import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useReloadScroll } from "@/hooks/useReloadScroll";
 import { useActiveSection } from "@/hooks/useActiveSection";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
@@ -24,6 +26,9 @@ import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import PromoPlayer, { clampSeekTime, formatTime } from "@/components/project/PromoPlayer";
 import { toMiddleIndex, useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { eagerPictureRef } from "@/lib/picture";
+import { deviceTabId } from "@/components/project/deviceTabId";
+import { DeviceTabs } from "@/components/project/DeviceTabs";
+import type { ScreenDevice } from "@/data/projectCatalog";
 
 const Providers = ({ initial = "/", children }: { initial?: string; children: ReactNode }) => (
   <MemoryRouter initialEntries={[initial]}>
@@ -203,6 +208,32 @@ describe("B27–B29: Active section, ReloadScroll, BackToTop, and missing Web AP
     } finally {
       sec.remove();
       navBtn.remove();
+    }
+  });
+
+  it("a native history restore before React unmounts cannot overwrite the position of the outgoing project", () => {
+    const original = history.state;
+    const key = "scroll-project";
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={[{ pathname: "/projects/voicenotes", key }]}>{children}</MemoryRouter>
+    );
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      history.replaceState({ key }, "");
+      const project = renderHook(() => useScrollMemory("voicenotes"), { wrapper });
+      vi.stubGlobal("scrollY", 1500);
+      fireEvent.scroll(window);
+      history.replaceState({ key: "home" }, "");
+      vi.stubGlobal("scrollY", 1119);
+      fireEvent.scroll(window);
+      project.unmount();
+      history.replaceState({ key }, "");
+      scroll.mockClear();
+      renderHook(() => useScrollMemory("voicenotes"), { wrapper });
+      expect(scroll).toHaveBeenCalledWith({ top: 1500, behavior: "instant" });
+    } finally {
+      history.replaceState(original, "");
+      vi.unstubAllGlobals();
     }
   });
 
@@ -389,6 +420,8 @@ describe("B33–B34, B36–B37: Carousel, LanguageSwitch, MediaFrame, and PromoP
         })),
       ),
       () => {
+        // A completed drag in the previous generated sequence can persist Russian.
+        rememberLocale("en");
         const rendered = render(<Providers initial="/"><LanguageSwitch /></Providers>);
         const el = screen.getByRole("group", { name: /language/i });
         el.setPointerCapture = () => { throw new DOMException("NotFoundError"); };
@@ -480,5 +513,51 @@ describe("B33–B34, B36–B37: Carousel, LanguageSwitch, MediaFrame, and PromoP
 
     // Unmount pauses cleanly without throwing
     expect(() => unmount()).not.toThrow();
+  });
+});
+
+describe("DeviceTabs: tabs, their panel and the keyboard", () => {
+  const DEVICES: ScreenDevice[] = ["desktop", "phone"];
+  const Gallery = () => {
+    const [device, setDevice] = useState<ScreenDevice>("desktop");
+    return (
+      <>
+        <DeviceTabs devices={DEVICES} soon={["iOS"]} device={device} onSelect={setDevice} panelId="panel" />
+        <div id="panel" role="tabpanel" aria-labelledby={deviceTabId("panel", device)}>{device}</div>
+      </>
+    );
+  };
+
+  it("names the panel by the selected tab and moves selection and focus with arrows, Home and End", () => {
+    render(<Providers><Gallery /></Providers>);
+    const tabs = () => screen.getAllByRole("tab").filter((tab) => !tab.hasAttribute("disabled"));
+    const panel = screen.getByRole("tabpanel");
+    const selected = () => tabs().find((tab) => tab.getAttribute("aria-selected") === "true")!;
+
+    for (const tab of tabs()) expect(tab.getAttribute("aria-controls")).toBe("panel");
+    expect(panel.getAttribute("aria-labelledby")).toBe(selected().id);
+    expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
+
+    selected().focus();
+    fireEvent.keyDown(selected(), { key: "ArrowRight" });
+    expect(selected().id).toBe(deviceTabId("panel", "phone"));
+    expect(document.activeElement).toBe(selected());
+    expect(panel.getAttribute("aria-labelledby")).toBe(selected().id);
+    expect(tabs().map((tab) => tab.tabIndex)).toEqual([-1, 0]);
+
+    // Wraps around and skips the platforms that are not out yet
+    fireEvent.keyDown(selected(), { key: "ArrowRight" });
+    expect(document.activeElement?.id).toBe(deviceTabId("panel", "desktop"));
+    fireEvent.keyDown(selected(), { key: "ArrowLeft" });
+    expect(document.activeElement?.id).toBe(deviceTabId("panel", "phone"));
+    fireEvent.keyDown(selected(), { key: "Home" });
+    expect(document.activeElement?.id).toBe(deviceTabId("panel", "desktop"));
+    fireEvent.keyDown(selected(), { key: "End" });
+    expect(document.activeElement?.id).toBe(deviceTabId("panel", "phone"));
+
+    // Browser and system shortcuts are left alone
+    const shortcut = fireEvent.keyDown(selected(), { key: "ArrowLeft", altKey: true });
+    expect(shortcut).toBe(true);
+    expect(selected().id).toBe(deviceTabId("panel", "phone"));
   });
 });

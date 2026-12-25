@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_URL } from "../../src/data/siteMetadata";
 import { messages } from "../../src/i18n/messages";
 
@@ -172,7 +172,11 @@ test("the Lumingo gallery keeps the screen and its centre when the device change
     await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
     await expect.poll(off).toBeLessThan(1);
     for (const device of [second, first]) {
-      await page.getByRole("tab", { name: device }).click();
+      const tab = page.getByRole("tab", { name: device });
+      await tab.click();
+      const panel = page.getByRole("tabpanel", { name: device });
+      await expect(panel).toBeVisible();
+      await expect(tab).toHaveAttribute("aria-controls", (await panel.getAttribute("id"))!);
       await expect(active.locator("img")).toHaveAttribute("src", `/creative/img/lumingo-2${device === "Phone" ? "-m" : ""}-en.webp`);
       await expect.poll(off).toBeLessThan(1);
       await expect.poll(() => active.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -200,5 +204,29 @@ test("touch drag from the language link switches the mobile menu to Russian", as
     await expect(page.getByRole("dialog")).toBeHidden();
   } finally {
     await page.close();
+  }
+});
+
+test("the heaviest headings keep their own weight", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const [bold, black] = await page.locator(".text-display-hero").first().evaluate((el: HTMLElement) => [700, 900].map((weight) => {
+    el.style.fontWeight = String(weight);
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().width;
+  }));
+  expect(black).toBeGreaterThan(bold! + 5);
+});
+
+test("the faces of a font family share one weight range, so no alphabet falls back to a system font", async ({ page }) => {
+  for (const path of ["/", "/creative/", "/creative/lumingo", "/creative/voicenotes"]) {
+    await page.goto(path);
+    const uneven = await page.evaluate(() => {
+      const weights = new Map<string, Set<string>>();
+      for (const { family, weight } of document.fonts) weights.set(family, (weights.get(family) ?? new Set()).add(weight));
+      return [...weights].filter(([, ranges]) => ranges.size > 1).map(([family]) => family);
+    });
+    expect(uneven, path).toEqual([]);
   }
 });

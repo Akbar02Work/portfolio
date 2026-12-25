@@ -1,4 +1,5 @@
-export const HERO_PORTRAIT_SIZES = "(min-width: 1024px) 400px, (min-width: 768px) 40vw, 80vw";
+// Match .hero-portrait in src/index.css for both the preload and <picture>.
+export const HERO_PORTRAIT_SIZES = "clamp(280px, 25vw + 150px, 400px)";
 
 export const heroPortraitSrcSet = (format: "png" | "webp", base = "/") =>
   [320, 480, 586, ...(format === "webp" ? [880] : [])].map((width) =>
