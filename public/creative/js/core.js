@@ -119,7 +119,7 @@ export function scrub(el, draw, { enter = false, measure, soft = 38, signal } = 
   };
   addEventListener("scroll", () => {
     const next = goal();
-    // Native wheel/touch inertia drives the page. Never replay skipped scenes after a jump.
+    // The wheel (flow.js) and touch inertia drive the page. Never replay skipped scenes after a jump.
     if (next === target) return;
     const jump = Math.abs(next - target) * range > innerHeight;
     target = next;
