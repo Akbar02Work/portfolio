@@ -13,4 +13,4 @@ html[data-theme=dark] .lum{background:#241005;color:#ee7a26}html[data-theme=dark
 .vn .wd2{bottom:clamp(6px,1.4svh,16px);font:900 min(19.6vw,29svh)/.78 "Sofia Sans Extra Condensed",sans-serif;letter-spacing:0}.vn .wd2 span{transform-origin:50% 88%}
 @media(max-width:760px){.nx{height:calc(38svh - 76px);min-height:224px}.nx .wd2{bottom:3svh}}
 /* Without scripts the letters are not there yet: the name stands as a word. */
-.nx:not([data-ready]) .run{display:none}.nx:not([data-ready]) .wd2{inset:0;align-items:center;font-size:clamp(44px,11vw,150px);font-weight:900;letter-spacing:-.05em}.nx:not([data-ready]) .wd2::before{content:"Lumingo"}.nx.vn:not([data-ready]) .wd2::before{content:"AI Voice Notes";font-weight:700;font-size:.8em}
+:where(html:not(.boot)) .nx:not([data-ready]) .run{display:none}:where(html:not(.boot)) .nx:not([data-ready]) .wd2{inset:0;align-items:center;font-size:clamp(44px,11vw,150px);font-weight:900;letter-spacing:-.05em}:where(html:not(.boot)) .nx:not([data-ready]) .wd2::before{content:"Lumingo"}:where(html:not(.boot)) .nx.vn:not([data-ready]) .wd2::before{content:"AI Voice Notes";font-weight:700;font-size:.8em}

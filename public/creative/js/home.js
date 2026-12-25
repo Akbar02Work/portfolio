@@ -1,4 +1,4 @@
-import { $, $$, board, calm, clamp, ease, enhance, lerp, motion, out, scrub, span, toTop, travel, onPause, paused } from "./core.js";
+import { $, $$, board, calm, clamp, ease, enhance, lerp, lookUp, motion, out, scrub, span, toTop, travel, onPause, paused } from "./core.js";
 import { tr } from "./lang.js";
 
 const XC = '900 100px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif';
@@ -13,6 +13,7 @@ const split = (el) => { el.setAttribute("aria-label", el.textContent); return le
 const landscape = matchMedia("(min-width:540px) and (max-height:550px)");
 let returnTrip;
 const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
+lookUp('700 20px "Golos Text", sans-serif', HELLO.map(([word]) => word));
 const greet = (el, n) => { const [word, lang] = HELLO[n % HELLO.length]; el.innerHTML = `<bdi${/[а-яё]/i.test(word) ? ' lang="ru"' : ""}>${word}</bdi><small>${tr(lang)}</small>`; el.classList.add("on"); clearTimeout(el.off); el.off = setTimeout(() => el.classList.remove("on"), 1900); };
 
 /* ---------- Cover ---------- */

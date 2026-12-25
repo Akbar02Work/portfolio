@@ -60,7 +60,7 @@ html[data-theme=dark] .k-light{--b:#4f3300;--c:#ffc94d}html[data-theme=dark] .k-
 .burger::after{content:"";position:absolute;inset:-3px -2px}.burger svg{width:20px;height:20px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}.burger path{transform-origin:12px 12px;transition:transform .45s cubic-bezier(.3,1.5,.5,1),opacity .2s}
 .shown .burger path:nth-child(1){transform:rotate(45deg) translateY(7px)}.shown .burger path:nth-child(2){opacity:0;transform:scaleX(.2)}.shown .burger path:nth-child(3){transform:rotate(-45deg) translateY(-7px)}
 @media(max-width:900px){.nav div>a,.nav .btn,.nav .lng,.nav .look,.vs [aria-current]{display:none}.burger{display:grid}.vs{margin-left:0}.vs>*{width:66px}}
-.lng{min-height:44px;font-weight:600}.wait body{visibility:hidden}body{transition:opacity .22s}.off body{opacity:0}
+.lng{min-height:44px;font-weight:600}.wait body,.wait body *{visibility:hidden!important}body{transition:opacity .22s}.off body{opacity:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:14px;font-size:18px;font-weight:600;text-decoration:none;background:var(--ink);color:var(--on);transition:transform .16s cubic-bezier(.2,0,0,1)}
 .btn:active{transform:scale(.96)}.nav .btn{min-height:34px;font-size:inherit;font-weight:500;border:0;border-radius:6px;box-shadow:none;color:inherit;background:none}.nav .btn:active{transform:none}.nav .btn:hover{transform:none;box-shadow:none;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .lnk{display:inline-flex;align-items:center;min-height:52px;font-size:18px;font-weight:600;text-underline-offset:6px;text-decoration-thickness:2px}
@@ -115,27 +115,25 @@ a.btn[target="_blank"]::after{rotate:-45deg}
 @media(max-width:760px){.bar-w{height:54px}.nav::before{--melt:16px}.wd,.ok span{font-size:min(72cqh,11.8vw)}.hd{font-size:clamp(13px,3.9vw,17px)}.pf{padding:8px 14px 8px 10px;font-size:14px}.pf b{font-size:16px}.pf::before{width:26px;height:26px}}
 @media(max-width:359px){.cp{gap:.3em}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}html{scroll-behavior:auto}}
-/* Keep the navigation above both snapshots and give each title its own part of the frame. */
+/* The next project comes up from below like the next page of a book, the page it was chosen on gives way. Both move as finished pictures, by transforms alone:
+   nothing is measured or stretched on the way, and a scene that starts under them cannot hold them up. The bar stays above. */
 .project-transition .nav{view-transition-name:project-nav}
-.project-transition .pin:is(.vn,.lu)>.st{background:inherit}
-.project-transition::view-transition-new(root){animation:none}
-::view-transition-group(project-nav){z-index:2}
-::view-transition-group(project){z-index:1;animation-duration:.58s;animation-timing-function:cubic-bezier(.32,0,.18,1)}
-::view-transition-image-pair(project){overflow:clip;isolation:isolate}
-::view-transition-old(project),::view-transition-new(project){height:100%;object-fit:cover;mix-blend-mode:normal;animation:.58s cubic-bezier(.32,0,.18,1) both}
-::view-transition-old(project){animation-name:project-out}
-::view-transition-new(project){animation-name:project-in}
+.project-transition::view-transition-group(root){animation:none}
+.project-transition::view-transition-old(root),.project-transition::view-transition-new(root){mix-blend-mode:normal;animation:.58s cubic-bezier(.32,0,.18,1) both}
+.project-transition::view-transition-old(root){animation-name:project-out}
+.project-transition::view-transition-new(root){animation-name:project-in}
+.project-transition::view-transition-group(project-nav){z-index:2;animation-duration:.58s}
 @keyframes project-out{to{transform:translateY(-28%)}}
 @keyframes project-in{from{transform:translateY(100%)}}
-/* Use ordinary links until both enhanced controls can actually take over. */
-.nav:not([data-contacts]){color:var(--navy-ink)}
-.nav:not([data-contacts])::before{background:var(--navy)}
-.quick,.nav:not([data-menu]) .burger,.up[hidden]{display:none}
+/* Use ordinary links when the enhanced controls have not taken over (html.boot: they still may, see early.js). */
+:where(html:not(.boot)) .nav:not([data-contacts]){color:var(--navy-ink)}
+:where(html:not(.boot)) .nav:not([data-contacts])::before{background:var(--navy)}
+.quick,:where(html:not(.boot)) .nav:not([data-menu]) .burger,.up[hidden]{display:none}
 @media(max-width:900px){
-  .nav:not([data-menu]) .quick{display:block;position:relative}
+  :where(html:not(.boot)) .nav:not([data-menu]) .quick{display:block;position:relative}
   .quick summary{cursor:pointer;list-style:none;padding:12px 4px;white-space:nowrap;font-size:14px}
   .quick summary::-webkit-details-marker{display:none}
-  .nav:not([data-menu]) .aka{font-size:clamp(12px,4.1vw,18px)}
+  :where(html:not(.boot)) .nav:not([data-menu]) .aka{font-size:clamp(12px,4.1vw,18px)}
   .quick>span{position:absolute;right:0;top:100%;padding:8px;background:var(--navy);color:var(--navy-ink);border-radius:16px}
   .quick a{display:block;padding:14px 18px}
 }

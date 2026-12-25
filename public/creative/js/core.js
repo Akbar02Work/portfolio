@@ -13,6 +13,22 @@ export const out = (t) => 1 - (1 - t) ** 4;
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+/** The page has arrived, no transition is moving it any more (early.js). Heavy work waits for this. */
+export const arrived = window.arrival ?? Promise.resolve();
+/** Lets the browser draw and answer between two pieces of heavy work. */
+export const breathe = () => window.scheduler?.yield?.() ?? new Promise((resolve) => { setTimeout(resolve); });
+
+/** A sign that the font lacks sends the system looking for another font, once, for up to 35 ms. That is done here while nothing moves, one text at a time. */
+export function lookUp(font, texts) {
+  const idle = window.requestIdleCallback ?? ((next) => setTimeout(next, 600)), left = [...texts], g = document.createElement("canvas").getContext("2d");
+  const next = () => {
+    if (!left.length) return;
+    g.font = font; g.measureText(left.shift());
+    idle(next);
+  };
+  if (document.readyState === "complete") idle(next); else addEventListener("load", () => idle(next), { once: true });
+}
+
 /** Setup and the first measurement run in one task. Only a successful scene
  * keeps its pinned layout. Restore the same element so the bar and rail keep
  * their references. Retain the markup only for the duration of setup. */
