@@ -206,3 +206,24 @@ test("touch drag from the language link switches the mobile menu to Russian", as
     await page.close();
   }
 });
+
+test("the heaviest headings keep their own weight", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const [bold, black] = await page.locator(".text-display-hero").first().evaluate((el: HTMLElement) => [700, 900].map((weight) => {
+    el.style.fontWeight = String(weight);
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().width;
+  }));
+  expect(black).toBeGreaterThan(bold! + 5);
+});
+
+test("English pages leave the Cyrillic fonts out until the language switch is reached for", async ({ page }) => {
+  const cyrillic: string[] = [];
+  page.on("request", (request) => { if (/Geist\w*-cyrillic/.test(request.url())) cyrillic.push(request.url()); });
+  await page.goto("/", { waitUntil: "networkidle" });
+  expect(cyrillic).toEqual([]);
+  await page.getByRole("link", { name: "Русский" }).first().hover();
+  await expect.poll(() => cyrillic.length).toBe(2);
+});
