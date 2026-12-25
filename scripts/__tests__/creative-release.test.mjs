@@ -86,6 +86,13 @@ test("everything kept for a year is named by its content, and nothing else is", 
   const immutable = config.headers.filter((rule) => rule.headers.some((h) => /immutable/.test(h.value))).map((rule) => compileRoute(rule.source));
   for (const file of walk(dist)) {
     const kept = immutable.some((re) => re.test("/" + file));
+    // CI enables Vite source maps. They inherit the chunk name and must be linked from it.
+    if (kept && file.endsWith(".map")) {
+      assert.match(file, /^assets\/[\w.-]+-[\w-]{8}\.js\.map$/);
+      const chunk = readFileSync(path.join(dist, file.slice(0, -4)), "utf8");
+      assert.ok(chunk.trimEnd().endsWith("//# sourceMappingURL=" + path.basename(file)), file);
+      continue;
+    }
     const named = new RegExp(`^assets/(${home}/(js|css|door)/[\\w-]+\\.(js|css)|[\\w.-]+-[\\w-]{8}\\.\\w+)$`).test(file);
     if (kept) assert.ok(named, `${file} is kept for a year but its address does not change with it`);
   }
