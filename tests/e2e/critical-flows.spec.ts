@@ -227,3 +227,15 @@ test("English pages leave the Cyrillic fonts out until the language switch is re
   await page.getByRole("link", { name: "Русский" }).first().hover();
   await expect.poll(() => cyrillic.length).toBe(2);
 });
+
+test("the faces of a font family share one weight range, so no alphabet falls back to a system font", async ({ page }) => {
+  for (const path of ["/", "/creative/", "/creative/lumingo", "/creative/voicenotes"]) {
+    await page.goto(path);
+    const uneven = await page.evaluate(() => {
+      const weights = new Map<string, Set<string>>();
+      for (const { family, weight } of document.fonts) weights.set(family, (weights.get(family) ?? new Set()).add(weight));
+      return [...weights].filter(([, ranges]) => ranges.size > 1).map(([family]) => family);
+    });
+    expect(uneven, path).toEqual([]);
+  }
+});
