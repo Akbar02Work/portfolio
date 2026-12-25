@@ -24,7 +24,10 @@ export const useProjectsMenu = ({ projects }: { projects: ProjectSummary[] }) =>
   const closeProjectsMenuNow = useCallback(() => { clearTimer(); setOpen(false); }, [clearTimer]);
   const scheduleCloseProjectsMenu = useCallback(() => {
     clearTimer();
-    timerRef.current = window.setTimeout(() => { timerRef.current = null; setOpen(false); }, 220);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      if (!projectsMenuRef.current?.contains(document.activeElement)) setOpen(false);
+    }, 220);
   }, [clearTimer]);
 
   useEffect(() => clearTimer, [clearTimer]);
@@ -37,7 +40,11 @@ export const useProjectsMenu = ({ projects }: { projects: ProjectSummary[] }) =>
     if (e.key === "ArrowDown") {
       e.preventDefault();
       openProjectsMenu();
-      requestAnimationFrame(() => projectsMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => {
+        const menu = projectsMenuRef.current;
+        if (document.activeElement !== projectsTriggerRef.current || menu?.getAttribute("aria-hidden") !== "false") return;
+        menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+      });
     } else if (e.key === "Escape") {
       e.preventDefault();
       closeProjectsMenuNow();

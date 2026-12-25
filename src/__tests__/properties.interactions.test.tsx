@@ -9,12 +9,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { arb, assertAsyncProperty, assertModel, assertProperty } from "@/test/property";
 import { rememberLocale } from "@/i18n/useI18n";
 import { I18nProvider } from "@/i18n/I18nProvider";
-import { ThemeProvider } from "@/hooks/useTheme";
+import { ThemeProvider, useTheme } from "@/hooks/useTheme";
 import { PageTransitionProvider, ViewTransitionLink } from "@/hooks/usePageTransition";
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ThemeMenu } from "@/components/layout/navbar/ThemeMenu";
+import { HiddenVersionsDialog } from "@/components/layout/navbar/HiddenVersionsDialog";
 import { LanguageSwitch } from "@/components/layout/navbar/LanguageSwitch";
 import { BackToTop } from "@/components/BackToTop";
+import { Navbar } from "@/components/layout/Navbar";
+import Index from "@/pages/Index";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useReloadScroll } from "@/hooks/useReloadScroll";
@@ -23,6 +26,8 @@ import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { copyText } from "@/lib/clipboard";
 import { ContactDialog } from "@/components/contact/ContactDialog";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
+import ProjectGallery from "@/components/project/ProjectGallery";
+import { projectsByLocale } from "@/data/projects";
 import PromoPlayer, { clampSeekTime, formatTime } from "@/components/project/PromoPlayer";
 import { toMiddleIndex, useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { eagerPictureRef } from "@/lib/picture";
@@ -114,6 +119,16 @@ describe("B13: Modified clicks & _blank guard on ViewTransitionLink & useEasterL
     act(() => result.current.handleLogoClick(makeClick().event));
     expect(onUnlock).toHaveBeenCalledTimes(1);
   });
+
+  it("carries a Russian URL choice into Creative from the hidden versions dialog", () => {
+    rememberLocale("en");
+    render(<Providers initial="/ru"><HiddenVersionsDialog open onOpenChange={() => {}} returnFocusRef={{ current: null }} /></Providers>);
+    const creative = screen.getByRole("link", { name: /Creative/ });
+    expect(creative).toHaveAttribute("href", "/creative/");
+    creative.addEventListener("click", (e) => e.preventDefault(), { once: true });
+    fireEvent.click(creative);
+    expect(localStorage.getItem("locale")).toBe("ru");
+  });
 });
 
 describe("B17: LocalizedText zero-CLS dual-layer & data-nosnippet invariants", () => {
@@ -138,6 +153,38 @@ describe("B17: LocalizedText zero-CLS dual-layer & data-nosnippet invariants", (
 });
 
 describe("B23–B24: ThemeMenu & PageTransitionProvider state machines", () => {
+  it("keeps keyboard focus out of a dismissed Projects menu and inside an active one", () => {
+    vi.useFakeTimers();
+    render(<Providers><Navbar /></Providers>);
+    const trigger = screen.getByRole("button", { name: "Projects" });
+    act(() => trigger.focus());
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    act(() => vi.advanceTimersByTime(50));
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    act(() => vi.advanceTimersByTime(50));
+    const first = screen.getByRole("menuitem", { name: "AI Voice Notes" });
+    fireEvent.mouseLeave(first);
+    act(() => vi.advanceTimersByTime(250));
+    expect(first).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("restores the theme chosen in Creative when Back resumes a cached Business page", () => {
+    const { result } = renderHook(useTheme, { wrapper: ThemeProvider });
+    localStorage.setItem("theme-mode", "dark");
+    fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+    expect(result.current.mode).toBe("dark");
+    expect(document.documentElement).toHaveClass("dark");
+    localStorage.setItem("theme-mode", "system");
+    fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+    expect(result.current.mode).toBe("system");
+    expect(document.documentElement).not.toHaveClass("dark");
+  });
+
   it("B23: ThemeMenu keeps closed items tabIndex=-1, opens at last on ArrowUp, and closes on outside pointerdown", () => {
     render(<Providers><ThemeMenu /></Providers>);
     const trigger = screen.getByRole("button", { name: /select theme/i });
@@ -185,6 +232,27 @@ describe("B23–B24: ThemeMenu & PageTransitionProvider state machines", () => {
 });
 
 describe("B27–B29: Active section, ReloadScroll, BackToTop, and missing Web APIs", () => {
+  it("only retries an ordinary vertical page scroll after a reload", () => {
+    vi.useFakeTimers();
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type: "reload" } as PerformanceNavigationTiming]);
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    render(<Providers><Index /></Providers>);
+    fireEvent.wheel(window, { deltaY: 100, ctrlKey: true });
+    fireEvent.wheel(window, { deltaY: 80, shiftKey: true });
+    fireEvent.wheel(window, { deltaY: 4, deltaX: 90 });
+    const dialog = document.createElement("dialog");
+    dialog.open = true;
+    document.body.append(dialog);
+    fireEvent.wheel(dialog, { deltaY: 50 });
+    dialog.remove();
+    act(() => vi.advanceTimersByTime(50));
+    expect(scroll).not.toHaveBeenCalled();
+
+    fireEvent.wheel(window, { deltaY: 60 });
+    act(() => vi.advanceTimersByTime(50));
+    expect(scroll).toHaveBeenCalledWith({ top: 60, behavior: "auto" });
+  });
+
   it("B27: useActiveSection ignores nav-button pointerdown interrupts and cleans up on unmount", () => {
     const sec = document.createElement("section");
     sec.id = "projects";
@@ -268,6 +336,7 @@ describe("B27–B29: Active section, ReloadScroll, BackToTop, and missing Web AP
             <LanguageSwitch />
             <ThemeMenu />
             <BackToTop />
+            <ProjectGallery project={projectsByLocale.en.find((p) => p.slug === "lumingo")!} />
           </Providers>,
         ),
       ).not.toThrow();

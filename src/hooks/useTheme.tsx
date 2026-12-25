@@ -27,6 +27,19 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => { if (lastStoredRef.current !== mode) { storage.setString(THEME_KEY, mode); lastStoredRef.current = mode; } }, [mode]);
 
   useEffect(() => {
+    // Creative may have changed the shared theme while Business was in the back/forward cache.
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      const next = parseThemeMode(storage.getString(THEME_KEY, mode));
+      lastStoredRef.current = next;
+      setMode(next);
+      setResolved(resolveTheme(next, isSystemDark()));
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [mode]);
+
+  useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") { setResolved(resolveTheme(mode, false)); return; }
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => setResolved(resolveTheme(mode, mq.matches));

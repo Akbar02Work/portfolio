@@ -79,7 +79,7 @@ export const Hero = () => {
                   <img loading="lazy" ref={eagerPictureRef} sizes={HERO_PORTRAIT_SIZES} srcSet={heroPortraitSrcSet("png", import.meta.env.BASE_URL)} src={withBase("/avatar.png")} alt={t.hero.portraitAlt} width={586} height={934} {...{ fetchpriority: "high" }} decoding="async" draggable={false} onError={() => setImageError(true)} className="relative z-10 w-full h-auto object-contain pointer-events-none select-none" />
                 </picture>
               )}
-              <a href={getCreativeUrl()} onClick={() => rememberLocale(locale)} aria-label={`${t.version.label}: ${t.version.creative}`} className="door-link">
+              <a href={getCreativeUrl("/", locale)} onClick={() => rememberLocale(locale)} aria-label={`${t.version.label}: ${t.version.creative}`} className="door-link">
                 <span aria-hidden="true" className="door-label text-gray-900 dark:text-white">{t.version.creative}<ArrowUpRight strokeWidth={2} /></span>
               </a>
             </div>

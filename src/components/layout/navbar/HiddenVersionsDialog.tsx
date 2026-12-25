@@ -4,7 +4,7 @@ import { ArrowUpRight, X } from "lucide-react";
 import { useEffect, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { getCreativeUrl, getOldUrl } from "@/constants/siteVersions";
-import { useI18n } from "@/i18n/useI18n";
+import { rememberLocale, useI18n } from "@/i18n/useI18n";
 import { NAV_FOCUS } from "./navigation";
 
 export const HiddenVersionsDialog = ({ open, onOpenChange, returnFocusRef }: { open: boolean; onOpenChange: (open: boolean) => void; returnFocusRef: RefObject<HTMLElement | null> }) => {
@@ -18,7 +18,7 @@ export const HiddenVersionsDialog = ({ open, onOpenChange, returnFocusRef }: { o
     return () => window.removeEventListener("door-leave", close);
   }, [open, onOpenChange]);
   const versions = open ? [
-    { title: "Creative", description: "creative" as const, href: getCreativeUrl("/", locale) },
+    { title: "Creative", description: "creative" as const, href: getCreativeUrl("/", locale), onClick: () => rememberLocale(locale) },
     { title: "Old", description: "old" as const, href: getOldUrl() },
   ] : [];
 
@@ -35,7 +35,7 @@ export const HiddenVersionsDialog = ({ open, onOpenChange, returnFocusRef }: { o
             <Dialog.Description className="mt-3 text-body-sm text-gray-600 dark:text-slate-300"><LocalizedText>{(c) => c.hiddenVersions.description}</LocalizedText></Dialog.Description>
             <div className="mt-6 space-y-3">
               {versions.map((v) => (
-                <a key={v.title} href={v.href} data-hidden-version className={`group flex items-center justify-between gap-4 rounded-xl border border-neutral-200 dark:border-neutral-700 px-4 py-5 transition-colors hover:border-volt-ink dark:hover:border-volt ${NAV_FOCUS} focus-visible:outline-offset-2`}>
+                <a key={v.title} href={v.href} onClick={v.onClick} data-hidden-version className={`group flex items-center justify-between gap-4 rounded-xl border border-neutral-200 dark:border-neutral-700 px-4 py-5 transition-colors hover:border-volt-ink dark:hover:border-volt ${NAV_FOCUS} focus-visible:outline-offset-2`}>
                   <span className="min-w-0">
                     <span className="block text-lg font-semibold text-gray-900 dark:text-white group-hover:text-volt-ink dark:group-hover:text-volt">{v.title}</span>
                     <span className="mt-1 block text-body-sm text-gray-600 dark:text-slate-300"><LocalizedText>{(c) => c.hiddenVersions[v.description]}</LocalizedText></span>
