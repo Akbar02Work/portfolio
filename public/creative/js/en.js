@@ -65,6 +65,6 @@ export function translate(document) {
   if (example) { example.textContent = english(example.textContent); example.lang = "ru"; }
   for (const name of ["aria-label", "alt", "content", "data-chapter"]) for (const el of document.querySelectorAll(`[${name}]`)) el.setAttribute(name, english(el.getAttribute(name)));
   for (const [from, to] of [["_RU.pdf", "_EN.pdf"], ["lumingo.me/ru", "lumingo.me/en"]]) for (const a of document.querySelectorAll(`a[href*="${from}"]`)) a.setAttribute("href", a.getAttribute("href").replace(from, to));
-  for (const img of document.querySelectorAll("img[data-screen]")) img.setAttribute("src", screenURL(img.dataset.screen, "en", false));
+  for (const img of document.querySelectorAll("img[data-screen]")) img.setAttribute("src", screenURL(img.dataset.screen, "en", document.documentElement.dataset.theme === "dark"));
   document.body.removeAttribute("lang");
 }

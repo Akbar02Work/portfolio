@@ -90,6 +90,18 @@ test("a project comes up whole: only whole pictures move, and the scene starts a
   await expect(page.locator(".town")).toHaveClass(/ready|plain/);
 });
 
+test("a page translated in the browser keeps the screenshots of the dark theme", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("locale", "en"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const path of ["/creative/", "/creative/voicenotes"]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("body")).not.toHaveAttribute("lang");
+    const light = await page.locator('img[data-screen*="-light."]').evaluateAll((all) => all.map((img) => img.getAttribute("src")).filter((src) => !src?.includes("-dark.")));
+    expect(light, path).toEqual([]);
+  }
+});
+
 test("the English pages are written in English before any script", async ({ request }) => {
   for (const path of ["/creative/en", "/creative/voicenotes/en", "/creative/lumingo/en"]) {
     const html = await (await request.get(path)).text();

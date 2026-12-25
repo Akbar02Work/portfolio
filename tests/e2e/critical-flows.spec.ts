@@ -219,15 +219,6 @@ test("the heaviest headings keep their own weight", async ({ page }) => {
   expect(black).toBeGreaterThan(bold! + 5);
 });
 
-test("English pages leave the Cyrillic fonts out until the language switch is reached for", async ({ page }) => {
-  const cyrillic: string[] = [];
-  page.on("request", (request) => { if (/Geist\w*-cyrillic/.test(request.url())) cyrillic.push(request.url()); });
-  await page.goto("/", { waitUntil: "networkidle" });
-  expect(cyrillic).toEqual([]);
-  await page.getByRole("link", { name: "Русский" }).first().hover();
-  await expect.poll(() => cyrillic.length).toBe(2);
-});
-
 test("the faces of a font family share one weight range, so no alphabet falls back to a system font", async ({ page }) => {
   for (const path of ["/", "/creative/", "/creative/lumingo", "/creative/voicenotes"]) {
     await page.goto(path);

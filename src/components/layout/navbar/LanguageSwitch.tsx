@@ -10,8 +10,6 @@ const LABELS: Record<Locale, { short: string; full: string }> = { en: { short: "
 /** The same order as in Creative. */
 const ORDER: readonly Locale[] = ["ru", "en"];
 const DRAG_THRESHOLD = 4;
-/** English pages leave the Cyrillic faces out (index.css). They start as the switch is reached for, ahead of the text. */
-const loadCyrillic = () => { for (const family of ["Geist", "Geist Mono"]) document.fonts?.load(`1em "${family}"`, "Я").catch(() => {}); };
 
 export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
   const { locale, t } = useI18n();
@@ -63,7 +61,6 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
   return (
     <div
       ref={rootRef} role="group" aria-label={t.nav.language}
-      onPointerEnter={loadCyrillic} onFocus={loadCyrillic}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) endGesture(e, true); }}
       onPointerUp={(e) => endGesture(e, false)} onPointerCancel={(e) => endGesture(e, true)}

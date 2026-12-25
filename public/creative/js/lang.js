@@ -56,7 +56,7 @@ arrive();
   let y = null;
   try { y = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { y = /;y=([\d.]+)/.exec(window.name)?.[1] ?? null; window.name = window.name.replace(/;y=[\d.]+/, ""); }
   const ratio = Number(y);
-  if (!location.hash && y?.trim() && Number.isFinite(ratio) && ratio >= 0) {
+  if (y?.trim() && Number.isFinite(ratio) && ratio >= 0) {
     history.scrollRestoration = "manual";
     addEventListener("load", () => {
       const top = ratio * innerHeight;

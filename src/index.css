@@ -24,8 +24,6 @@
   filter: none;
   transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1) 110ms, filter 340ms cubic-bezier(0.22, 1, 0.36, 1) 110ms;
 }
-/* Keep the sizing copy in the grid without fetching Cyrillic faces on English pages. */
-html[lang="en"] .locale-text__value[lang="ru"][data-active="false"] { font-family: system-ui, sans-serif; }
 .locale-text[data-scramble] > .locale-text__value { opacity: 0; }
 .locale-text__scramble { position: absolute; inset: 0; pointer-events: none; user-select: none; }
 
