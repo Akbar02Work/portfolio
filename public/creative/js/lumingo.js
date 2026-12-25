@@ -374,6 +374,12 @@ enhance(".town", (signal) => {
     root.classList.add("plain");
     loop.redraw();
   };
+  // The town has eight seconds to come. They count only while the tab is looked at: in a hidden one the browser decodes no pictures, so nothing can be ready.
+  const deadline = () => {
+    clearTimeout(timeout);
+    if (!document.hidden && !world && attempt && !attempt.signal.aborted) timeout = setTimeout(flat, 8000);
+  };
+  document.addEventListener("visibilitychange", deadline, { signal });
   /* This machine shows a few frames a second at best. The picture of the same place is fetched first, then it takes over, for the rest of the visit. */
   const TIRED = "town-pictures";
   const tire = () => {
@@ -388,7 +394,7 @@ enhance(".town", (signal) => {
     try { if (sessionStorage.getItem(TIRED)) { leaving = true; flat(); return; } } catch { /* starts as usual */ }
     attempt = new AbortController();
     const current = attempt.signal;
-    timeout = setTimeout(flat, 8000);
+    deadline();
     try {
       const { town } = await import("./town.js");
       if (current.aborted) return;

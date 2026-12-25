@@ -11,7 +11,7 @@ html{background:var(--hero)}.hero{height:100svh;position:relative;overflow:clip;
 .hero,.pin .st{min-height:320px}@media(min-width:640px) and (max-height:319px){.hero,.pin .st{min-height:276px}}/* a phone on its side with every bar of the browser open */
 html[data-theme=dark] .hero{background:radial-gradient(62% 74% at 50% var(--glow,66%),var(--hero-lit),var(--hero-mid) 42%,var(--hero) 78%,var(--hero-deep) 120%)}@media(max-width:1000px) and (min-height:551px){.hero{--glow:48%}}
 .name{position:absolute;left:clamp(12px,2vw,32px);right:clamp(12px,2vw,32px);top:84px;z-index:1;color:var(--word);pointer-events:none}
-.word{position:absolute;left:0;top:0;width:100%;height:.78em;font:900 min(45vw,64svh)/.78 var(--xc);text-align:center}.hero[data-ready] .word{text-align:left}
+.word{position:absolute;left:0;top:0;width:100%;height:.78em;font:900 min(45vw,64svh)/.78 var(--xc);text-align:center}.hero[data-ready] .word{text-align:left}.boot .hero:not([data-ready]) .word{visibility:hidden}
 .word span{position:absolute;left:0;top:0;transform-origin:0 0;white-space:pre;will-change:transform;visibility:hidden}
 .stage{--h:min(92svh,54vw);position:absolute;z-index:3;left:50%;bottom:calc(var(--h)*-.445);height:var(--h);aspect-ratio:586/934;margin-left:calc(var(--h)*-.3137);pointer-events:none}
 .man{position:absolute;inset:0;animation:rise 1.6s var(--soft) .55s backwards}@keyframes rise{from{transform:translateY(62%)}}

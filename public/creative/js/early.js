@@ -4,9 +4,10 @@
   const translated = root.lang === "en"; // the build has written this page in English
   // The page is painted as its scenes begin. The plain layout is for a scene that did not start:
   // by DOMContentLoaded every module has run or failed, and on a very slow line nobody waits longer than three seconds.
+  // The cover of the home page also needs its font (home.js), without it the whole name would show for a moment and then grow again.
   const settle = () => root.classList.remove("boot", "wait");
   root.classList.add("boot");
-  document.addEventListener("DOMContentLoaded", settle, { once: true });
+  document.addEventListener("DOMContentLoaded", () => { if (window.cover) window.cover.then(settle, settle); else settle(); }, { once: true });
   setTimeout(settle, 3000);
   let saved = null;
   try { saved = localStorage.getItem("locale"); } catch { /* storage is closed: the tab remembers instead */ }

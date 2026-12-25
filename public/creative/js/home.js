@@ -107,7 +107,7 @@ hero.addEventListener("focusin", () => verbs());
 hero.addEventListener("focusout", () => queueMicrotask(verbs));
 
 $(".cv").addEventListener("click", (e) => { const c = e.currentTarget; c.classList.add("go"); setTimeout(() => c.classList.remove("go"), 2400); });
-document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => {
+window.cover = document.fonts.load(XC, "Akbar AI").catch(() => {}).then(() => {
   if (!pen) return;
   L = letters(word, word.textContent).map((el) => ({ el, w: 0, a: 1, b: 1 }));
   hero.dataset.ready = "";

@@ -131,3 +131,55 @@ test("the town rests when nobody has touched the page for a minute and wakes wit
   await page.mouse.move(500, 400);
   await expect.poll(drawn).toBeGreaterThan(still);
 });
+
+test("the name on the cover waits for its font and is never shown whole before it grows", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/fonts/sofia*", async (route) => { await pending; await route.continue().catch(() => {}); });
+  try {
+    await page.goto("/creative/", { waitUntil: "commit" });
+    await expect(page.locator("footer[data-ready]")).toBeAttached(); // the modules have run, only the font is missing
+    await expect.poll(() => page.evaluate(() => document.readyState)).not.toBe("loading");
+    await expect(page.locator(".hero")).not.toHaveAttribute("data-ready");
+    await expect(page.locator(".word")).toBeHidden();
+    release();
+    await expect(page.locator(".hero")).toHaveAttribute("data-ready", "");
+    await expect(page.locator("html")).not.toHaveClass(/boot/);
+    await expect(page.locator(".word span").first()).toBeVisible();
+  } finally { release(); }
+});
+
+/** A tab in the background: it says so and decodes no pictures until it is opened. */
+async function background(page: Page) {
+  await page.addInitScript(() => {
+    let hidden = true;
+    const waiting: (() => void)[] = [], decode = HTMLImageElement.prototype.decode;
+    Object.defineProperty(document, "hidden", { get: () => hidden });
+    Object.defineProperty(document, "visibilityState", { get: () => (hidden ? "hidden" : "visible") });
+    HTMLImageElement.prototype.decode = async function () { if (hidden) await new Promise<void>((resolve) => { waiting.push(resolve); }); return decode.call(this); };
+    Object.assign(window, { look: (decodes: boolean) => { hidden = false; document.dispatchEvent(new Event("visibilitychange")); if (decodes) for (const go of waiting.splice(0)) go(); } });
+  });
+  await page.clock.install();
+  await page.goto("/creative/lumingo");
+  await expect(page.locator(".town[data-ready]")).toBeAttached();
+  await page.clock.fastForward(20_000);
+  await expect(page.locator(".town")).not.toHaveClass(/ready|plain/);
+  return (decodes: boolean) => page.evaluate((d) => (window as unknown as { look: (d: boolean) => void }).look(d), decodes);
+}
+
+test("a town opened in a background tab comes alive when the tab is looked at", async ({ page }) => {
+  const look = await background(page);
+  await look(true);
+  await expect(page.locator(".town")).toHaveClass(/ready/);
+  await page.clock.fastForward(9_000);
+  await expect(page.locator(".town")).not.toHaveClass(/plain/);
+});
+
+test("a town that does not come gives way to pictures eight seconds after the tab is looked at", async ({ page }) => {
+  const look = await background(page);
+  await look(false);
+  await page.clock.fastForward(7_000);
+  await expect(page.locator(".town")).not.toHaveClass(/plain/);
+  await page.clock.fastForward(1_500);
+  await expect(page.locator(".town")).toHaveClass(/plain/);
+});
