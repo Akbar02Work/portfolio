@@ -172,7 +172,11 @@ test("the Lumingo gallery keeps the screen and its centre when the device change
     await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
     await expect.poll(off).toBeLessThan(1);
     for (const device of [second, first]) {
-      await page.getByRole("tab", { name: device }).click();
+      const tab = page.getByRole("tab", { name: device });
+      await tab.click();
+      const panel = page.getByRole("tabpanel", { name: device });
+      await expect(panel).toBeVisible();
+      await expect(tab).toHaveAttribute("aria-controls", (await panel.getAttribute("id"))!);
       await expect(active.locator("img")).toHaveAttribute("src", `/creative/img/lumingo-2${device === "Phone" ? "-m" : ""}-en.webp`);
       await expect.poll(off).toBeLessThan(1);
       await expect.poll(() => active.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
