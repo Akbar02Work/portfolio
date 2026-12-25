@@ -112,6 +112,13 @@ test("cycle check follows the configured files and aliases from source text", ()
     assert.deepEqual(checkProjectCycles("tsconfig.json", dir), ["src/a.ts -> src/b.ts -> src/a.ts"]);
     writeFileSync(path.join(dir, "src/b.ts"), 'import type { T } from "./a";');
     assert.deepEqual(checkProjectCycles("tsconfig.json", dir), []);
+    mkdirSync(path.join(dir, "public/creative/js"), { recursive: true });
+    mkdirSync(path.join(dir, "public/door"));
+    writeFileSync(path.join(dir, "public/creative/js/core.js"), 'import "../../door/place.js";');
+    writeFileSync(path.join(dir, "public/door/place.js"), 'export * from "../creative/js/core.js";');
+    assert.deepEqual(checkProjectCycles("tsconfig.json", dir), [
+      "public/creative/js/core.js -> public/door/place.js -> public/creative/js/core.js",
+    ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

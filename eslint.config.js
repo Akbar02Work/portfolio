@@ -8,7 +8,7 @@ export default tseslint.config(
   { ignores: ["dist", "logs"] },
   {
     ...js.configs.recommended,
-    files: ["public/creative/js/*.js", "public/scripts/*.js"],
+    files: ["public/creative/js/*.js", "public/door/*.js", "public/scripts/*.js"],
     languageOptions: { globals: globals.browser },
   },
   {

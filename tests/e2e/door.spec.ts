@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 type Seen = { name: string; clips: string[]; parts: string[]; sheet: string | null; waited: boolean };
 /** Keeps what the transition was given: the outlines of the wave, the parts that travel and the colour the page dissolves into. */
@@ -35,8 +35,9 @@ const settled = async (page: Page) => { await expect(page.locator("html")).not.t
 
 test("the switch opens the same page of the other version, in the same language", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const [locale, prefix] of [["en", ""], ["ru", "/ru"]] as const) {
-    for (const [business, creative] of [[prefix || "/", "/creative/"], [`${prefix}/projects/voicenotes`, "/creative/voicenotes"], [`${prefix}/projects/lumingo`, "/creative/lumingo"]]) {
+  for (const [locale, prefix, suffix] of [["en", "", "/en"], ["ru", "/ru", ""]] as const) {
+    // English has addresses of its own in Creative; Russian keeps the plain ones.
+    for (const [business, creative] of [[prefix || "/", suffix ? "/creative/en" : "/creative/"], [`${prefix}/projects/voicenotes`, `/creative/voicenotes${suffix}`], [`${prefix}/projects/lumingo`, `/creative/lumingo${suffix}`]]) {
       await start(page, business, locale);
       await page.locator(SWITCH).click();
       await expect(page).toHaveURL((url) => url.pathname === creative);
@@ -123,7 +124,11 @@ test("without the arch and the icon on the screen the wave starts at the switch 
   await watch(page);
   for (const path of ["/ru", "/ru/projects/voicenotes"]) {
     await start(page, path);
-    await page.evaluate(() => { scrollTo({ top: 1400, behavior: "instant" }); return new Promise((r) => { setTimeout(r, 300); }); });
+    const source = page.locator(path === "/ru" ? "[data-door-arch]" : "[data-door-icon]");
+    await expect(source).toBeInViewport();
+    await page.waitForFunction(() => document.documentElement.scrollHeight >= innerHeight + 1400);
+    await page.evaluate(() => scrollTo({ top: 1400, behavior: "instant" }));
+    await expect(source).not.toBeInViewport();
     const link = await middleOf(page, "[data-version-switch] a:visible");
     await page.locator(SWITCH).click();
     await expect(page).toHaveURL(/\/creative\//);

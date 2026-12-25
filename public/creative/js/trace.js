@@ -3,18 +3,18 @@ import { calm, clamp, ease, lerp, span } from "./core.js";
 import { onTheme } from "./theme.js";
 
 /* Measured from the audio files, 40 ms a step: loudness and pitch, base 36. Replace together with the recording. */
-const PRINT = {
+export const PRINT = {
   ru: "0E0E9EHKRKQHQBS8J5566798I8A9DABA9BAB4B1C2C3CDCICIBIAI9H8H8H8G7F7D6A6775818191A1A6BFBEBBAKALAGCHEGF9ELDPBF7J8L8K8N8K9JCHGHLHQHUIXIYGZCY6W5U4S3Q3P2N2M2L1K1K1J1I1I1H1H1HCLDLEMDOERFUEV5T1R1Q1O1N1M1L1KCJRMFN6MPVLXMUPOMNZKKGFGKBY9R8R8MAOKOUCZ2XCUDSARBP7O5N3M2L1K1J1J1I1H1H1H1G3GJJVKNKOHEGLGGGGBMBMCCCDCN9N9JCOCVHZJUJOHUGYGZJXNQVOZQZYYVROJNEK99546677868694A3A2B1B1B3CDJF0D0D0D0B08010101010101213C4ZGNDJ9H4803133242516171849698A8AJHOKJJVIGIDCAC7C7DADD5A05122544536272809090A",
   en: "1A2A6A8AAACACABA6AGGGGHADADAEADACAAA8A6A3A2A5AAAC6C6C6C4B5A4A5948153242425261617171818982919191919191A1A5A3ABADDAJDQEX8Z2Z1X9UAS7QCTETDRCOCMCJCHBDAB8B6B3B1B4B6B7B6B6B5B5B4B2B2BPBWDJD7DHDOCKCFCBC8C5B9BBBCBBB6B1B1B2B2B2B1B1B1B1B1B1B2B86W7U7WPMV8LMHZCZ6Z3U4T4H58JCP9N9L8K7J7I5H4G3G2F2E1E1E1D0DAD6CB6A6775748382828293919C5I2J1I0G0E0H0E1C2732415754626170708",
   name: "232393ZAZIUORUMYEU3REOUCS6Q3O1M1K0H0F1C4863626C595D5S4O4H4C4C484A3D3B3C393331373837363531313030303030303", // the voice that says the name of the app at the end
 };
-const STEP = 0.04;
+export const STEP = 0.04;
 /** The recording as n bars of 0..1, for the players on the screens. */
 export const print = (name, n) => { const raw = PRINT[name], N = raw.length / 2; return Array.from({ length: n }, (_, i) => { let top = 0; for (let k = Math.floor((i / n) * N); k < Math.max(((i + 1) / n) * N, (i / n) * N + 1); k++) top = Math.max(top, parseInt(raw[k * 2] ?? "0", 36) / 35); return top; }); };
 /** Loudness 0..1 at a moment of the recording. */
 export const loudAt = (name, s) => parseInt(PRINT[name][Math.floor(s / STEP) * 2] ?? "0", 36) / 35;
 
-export function trace(host, lang, times, filler, end) {
+export function trace(host, lang, times, filler, end, signal) {
   const c = document.createElement("canvas"), g = c.getContext("2d"), raw = PRINT[lang], N = raw.length / 2;
   const L = Array.from({ length: N }, (_, i) => parseInt(raw[i * 2], 36) / 35), P = Array.from({ length: N }, (_, i) => parseInt(raw[i * 2 + 1], 36) / 35);
   c.className = "trace"; c.setAttribute("aria-hidden", "true"); host.prepend(c);
@@ -49,7 +49,7 @@ export function trace(host, lang, times, filler, end) {
     }
   };
   size(); paint();
-  addEventListener("resize", () => { size(); paint(); }); onTheme(paint);
+  addEventListener("resize", () => { size(); paint(); }, { signal }); onTheme(paint, signal);
   return {
     loud: (s) => (s > 0 && s < end ? at(L, s) : 0),
     play: (s) => { t = s; paint(); },

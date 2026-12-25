@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { projectsCatalog } from "../../src/data/projectCatalog";
 import { SITE_URL } from "../../src/data/siteMetadata";
 import { messages } from "../../src/i18n/messages";
@@ -20,6 +20,23 @@ test("serves localized static 404 pages with noindex and working home links", as
     await link.click();
     await expect(page).toHaveURL(`http://127.0.0.1:4173${home}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+});
+
+test("retired links and English trailing slashes lead directly to existing pages", async ({ request }) => {
+  for (const [from, to] of [
+    ["/signal-lab", "/creative/"],
+    ["/signal-lab/", "/creative/"],
+    ["/old/easter", "/old/"],
+    ["/old/easter/", "/old/"],
+    ["/creative/en/", "/creative/en"],
+    ["/creative/lumingo/en/", "/creative/lumingo/en"],
+    ["/creative/voicenotes/en/", "/creative/voicenotes/en"],
+  ] as const) {
+    const res = await request.get(from + "?ref=old", { maxRedirects: 0 });
+    expect(res.status(), from).toBe(307);
+    expect(res.headers().location).toBe(to + "?ref=old");
+    expect((await request.get(to, { maxRedirects: 0 })).status(), to).toBe(200);
   }
 });
 
@@ -64,11 +81,9 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
     "/ru/missing",
     "/projects/lumingo/android-01.svg",
     "/projects/nonexistent-project-xyz",
-    "/old/easter",
     "/old/projects",
     "/assets/missing.js",
     "/creative/js/missing.js",
-    "/signal-lab/",
   ]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(404);
@@ -135,5 +150,22 @@ test("serves the CV in the language of each home page", async ({ page, request }
     const response = await request.get(href!);
     expect(response.status(), href!).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/pdf");
+  }
+});
+
+test("Creative and the door name their release, and the browser keeps those files for a year", async ({ request, baseURL }) => {
+  const kept = new Set<string>();
+  for (const path of ["/creative/", "/creative/en", "/creative/voicenotes", "/creative/voicenotes/en", "/creative/lumingo", "/creative/lumingo/en", "/", "/ru"]) {
+    const html = await (await request.get(path)).text(), base = new URL(/<base href="([^"]+)"/.exec(html)?.[1] ?? "", baseURL + path);
+    const files = [...html.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"]+\.(?:js|css))"/g)].map((m) => new URL(m[1], base).pathname).filter((file) => file !== "/scripts/theme-init.js");
+    expect(files.length, path).toBeGreaterThan(3);
+    for (const file of files) expect(file, path).toMatch(/^\/assets\//);
+    for (const file of files) kept.add(file);
+  }
+  expect(new Set([...kept].map((file) => /creative-[0-9a-f]{10}/.exec(file)?.[0]).filter(Boolean)).size).toBe(1);
+  for (const file of kept) {
+    const response = await request.get(file);
+    expect(response.status(), file).toBe(200);
+    expect(response.headers()["cache-control"], file).toContain("immutable");
   }
 });

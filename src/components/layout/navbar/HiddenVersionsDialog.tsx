@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { NAV_FOCUS } from "./navigation";
 
 export const HiddenVersionsDialog = ({ open, onOpenChange, returnFocusRef }: { open: boolean; onOpenChange: (open: boolean) => void; returnFocusRef: RefObject<HTMLElement | null> }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   // The transition to the other version starts from the page itself, so the dialog is gone before the browser takes its picture.
   // public/door/door.js sends `door-leave` right before that.
   useEffect(() => {
@@ -18,7 +18,7 @@ export const HiddenVersionsDialog = ({ open, onOpenChange, returnFocusRef }: { o
     return () => window.removeEventListener("door-leave", close);
   }, [open, onOpenChange]);
   const versions = open ? [
-    { title: "Creative", description: "creative" as const, href: getCreativeUrl() },
+    { title: "Creative", description: "creative" as const, href: getCreativeUrl("/", locale) },
     { title: "Old", description: "old" as const, href: getOldUrl() },
   ] : [];
 
