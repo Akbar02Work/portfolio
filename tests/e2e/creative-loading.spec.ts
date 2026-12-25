@@ -27,6 +27,18 @@ test("Creative loads the current fan theme on approach and reuses the portrait i
   expect(screens().every((url) => url.includes("/ru/") && url.endsWith("-dark.avif"))).toBe(true);
 });
 
+test("Voice Notes waits for the first scroll to load the processing screen", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (req) => requests.push(new URL(req.url()).pathname));
+  await page.goto("/creative/voicenotes");
+  const story = page.locator(".story[data-ready]");
+  await expect(story).toBeVisible();
+  expect(requests.some((path) => path.endsWith("/en.js") || path.includes("screen-06"))).toBe(false);
+  await story.evaluate((el) => scrollTo({ top: el.offsetTop + innerHeight, behavior: "instant" }));
+  await expect.poll(() => story.locator(".fr > img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  expect(requests.filter((path) => path.includes("screen-06"))).toEqual(["/projects/voicenotes/ru/screen-06-light.webp"]);
+});
+
 test("Lumingo prioritises the selected screen after a cold jump and restores it on Back", async ({ page }) => {
   const files: string[] = [];
   page.on("request", (req) => files.push(new URL(req.url()).pathname));

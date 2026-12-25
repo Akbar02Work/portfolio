@@ -296,6 +296,8 @@ enhance(".story", (signal) => {
 
   const draw = (p, now) => {
     const scene = sceneAt(p * LENGTH);
+    // Start the processing screenshot during the first transition, several chapters before use.
+    if (p > 0 && screens[4].loading === "lazy") screens[4].loading = "eager";
     if (calm) {
       // Jump between readable poses instead of sweeping the phone across the page.
       scene.u = Math.round(scene.u);
@@ -530,5 +532,4 @@ enhance(".story", (signal) => {
     });
     st.addEventListener("pointerleave", () => { to = [0, 0]; kick(); });
   }
-  addEventListener("load", () => screens[4].decode().catch(() => {}), { signal });
 });

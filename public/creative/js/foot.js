@@ -101,7 +101,8 @@ if (root.classList.contains("vn")) {
   const L = letters("AI Voice Notes"), H = L.map(() => 1);
   let X = [];
   const build = () => { X = L.map((s) => s.offsetLeft + s.offsetWidth / 2); };
-  document.fonts.ready.then(build); addEventListener("resize", build); build();
+  warmTitle(root, word, build, undefined, "Sofia Sans Extra Condensed");
+  addEventListener("resize", build); build();
   live((d, now) => {
     L.forEach((s, i) => {
       const near = mouse === null ? 0 : Math.exp(-(((X[i] - mouse) / (innerWidth * 0.11)) ** 2));

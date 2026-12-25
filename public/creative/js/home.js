@@ -465,7 +465,7 @@ enhance("footer", (signal) => {
     scrollTo({ top: scrollY + remaining, behavior: "instant" });
     redraw();
   }, { signal });
-  document.fonts.ready.then(redraw);
+  warmTitle(f, h2, redraw, signal, "Sofia Sans Extra Condensed");
   scrub(f, (p) => L.forEach((l, i) => { const t = out(span(p, 0.35 + i * 0.05, 0.7 + i * 0.05)); l.style.transform = `translateY(${(1 - t) * 60}%) scaleY(${lerp(0.15, 1, t)})`; l.style.transformOrigin = "50% 100%"; }), { enter: true, soft: 60, signal });
   $(".up", f).hidden = false;
   $(".up", f).onclick = () => {

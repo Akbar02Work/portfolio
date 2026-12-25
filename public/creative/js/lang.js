@@ -1,25 +1,24 @@
 // Site language. The markup is written in Russian, the English for it is in en.js.
-import { english, translate, untranslated } from "./en.js";
 import { arrive, makeSwitch } from "./switch.js";
 import { isDark, makeTheme } from "./theme.js";
 import { screenURL } from "./screens.js";
 
 const root = document.documentElement;
 export const lang = root.lang === "en" ? "en" : "ru";
-/** Text of the interface in the chosen language. */
-export const tr = (s) => (lang === "ru" ? s : english(s));
-export const missing = () => [...untranslated];
-
-// An English address brings its text along, a Russian one is translated here before anything else runs.
-if (lang === "en" && document.body.lang === "ru") translate(document);
-document.body.removeAttribute("lang");
 // The lazy src works without JS. Keep English screens hidden until the URL is selected.
 const ahead = new Set();
 for (const img of document.querySelectorAll("img[data-screen]")) {
   const url = screenURL(img.dataset.screen, lang, isDark());
   if (img.getAttribute("src") !== url) img.src = url;
-  if (!img.closest(".reel")) ahead.add(img.closest("section"));
+  if (!img.closest(".reel,.story")) ahead.add(img.closest("section"));
 }
+// Resolve screen language synchronously, even if the English dictionary is still in flight.
+const en = lang === "en" ? await (window.english ?? import("./en.js")) : null;
+export const tr = (s) => en ? en.english(s) : s;
+export const missing = () => en ? [...en.untranslated] : [];
+if (en && document.body.lang === "ru") en.translate(document);
+document.body.removeAttribute("lang");
+
 // A pinned scene moves its screens about, so the browser cannot tell by their place when they will be needed. They come with their section,
 // a screen ahead of it, and only when the first screen of the page has all it needs.
 const near = new IntersectionObserver((entries) => {

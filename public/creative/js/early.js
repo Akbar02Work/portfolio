@@ -7,7 +7,9 @@
   // The cover of the home page also needs its font (home.js), without it the whole name would show for a moment and then grow again.
   const settle = () => root.classList.remove("boot", "wait");
   root.classList.add("boot");
-  document.addEventListener("DOMContentLoaded", () => { if (window.cover) window.cover.then(settle, settle); else settle(); }, { once: true });
+  document.addEventListener("DOMContentLoaded", () => {
+    Promise.resolve(window.english).then(() => window.cover).then(settle, settle);
+  }, { once: true });
   setTimeout(settle, 3000);
   let saved = null;
   try { saved = localStorage.getItem("locale"); } catch { /* storage is closed: the tab remembers instead */ }
@@ -26,7 +28,12 @@
   if (/^"?dark"?$/.test(theme) || (!/^"?light"?$/.test(theme) && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
   const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").slice(0, 2).toLowerCase());
   root.lang = saved ?? (near ? "ru" : "en");
-  if (root.lang === "en" && !translated) root.classList.add("wait");
+  if (root.lang === "en") {
+    if (!translated) root.classList.add("wait");
+    // Share the early request with lang.js. Keep the three-second fallback on a stalled translation.
+    window.english = import("./en.js");
+    window.english.catch(settle);
+  }
   if (document.currentScript?.hasAttribute("data-town")) {
     // Match the lesson language and crop in lumingo.css before importing the scene.
     const tall = matchMedia("(max-width:1000px) and (min-height:621px),(max-width:539px)").matches;

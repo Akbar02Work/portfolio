@@ -123,6 +123,7 @@ h2{font-weight:600;letter-spacing:-.045em;line-height:1;font-size:clamp(40px,6.2
 :where(html:not(.boot)) .story:not([data-ready]) .st .place :is(.pl,.col,.t,.fs,.fc){position:static;display:block;width:auto;white-space:normal;rotate:none;transform:none;translate:none}
 :where(html:not(.boot)) .story:not([data-ready]) .place .t{font-size:26px;margin-bottom:12px}
 :where(html:not(.boot)) .story:not([data-ready]) .place .fs .fc{display:flex;font-size:16px;margin:6px auto}
+:is(.boot .story,.story[data-ready]) .fr>img:not(.on){display:none}
 :where(html:not(.boot)) .story:not([data-ready]) .fr>img{visibility:visible;opacity:1}
 :where(html:not(.boot)) .story:not([data-ready]) .who{order:-1;justify-content:center}
 :where(html:not(.boot)) .story:not([data-ready]) .steps{display:grid;gap:32px}
