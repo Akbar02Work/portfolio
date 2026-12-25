@@ -85,6 +85,10 @@ test("Lumingo town remembers its guest: the coffee, the bridge and the next task
   await expect(page.locator("#m")).toHaveValue("45");
   await at(page, 6.7);
   await expect(page.locator(".line .chip")).toHaveCount(4);
+  // The saved chips exist before the card slides in. Clicking offscreen makes
+  // Playwright scroll the sticky scene past the cafe and disables the tray.
+  await expect(page.locator(".ask.on")).toHaveCSS("transform", "none");
+  await expect(page.locator(".again")).toBeInViewport({ ratio: 1 });
   await page.locator(".again").click();
   await expect(page.locator(".order")).not.toHaveClass(/done/);
   await expect(page.locator(".tray .chip:enabled")).toHaveCount(4);
