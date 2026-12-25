@@ -1,5 +1,5 @@
 // The Lumingo page is one day of learning: the scroll walks Lumi through a town, the visitor picks up four words, orders a coffee with them and sees how far the minutes of a day reach.
-import { $, $$, calm, clamp, lerp, scrub, span, enhance, paused } from "./core.js";
+import { $, $$, calm, clamp, lerp, scrub, span, enhance, paused, onPause } from "./core.js";
 import { isDark, onTheme } from "./theme.js";
 import { lang, tr } from "./lang.js";
 import { WORDS, lettering, meaning, orders, progress, reply, target } from "./town-lesson.js";
@@ -19,6 +19,47 @@ enhance(".town", (signal) => {
   } catch { /* first visit or unavailable storage */ }
   const keep = (news) => { Object.assign(past, news); try { localStorage.setItem(KEY, JSON.stringify(past)); } catch { /* remembers until the page is closed */ } };
   const served = past.coffee.includes(target);
+
+  /* ---------- The logo after the order. The recording of the name: put it into audio/ and write its address into data-sound of .disc. Without one the sign is Lumi herself and winks ---------- */
+  const brand = $(".brand", root), disc = $(".disc", brand), sound = disc.dataset.sound ? new Audio() : null;
+  let wink = 0, fading = 0;
+  const hush = () => {
+    clearInterval(fading);
+    if (!sound) return;
+    sound.pause(); sound.volume = 1;
+    disc.setAttribute("aria-label", tr("Послушать название"));
+    brand.classList.add("listen");
+  };
+  const fadeOut = () => { // the voice does not break off when the page scrolls on
+    if (!sound || sound.paused) return;
+    clearInterval(fading);
+    const t0 = performance.now();
+    fading = setInterval(() => { const k = clamp((performance.now() - t0) / 900); sound.volume = (1 - k) ** 2; if (k === 1) hush(); }, 16);
+  };
+  if (sound) { sound.onended = sound.onerror = hush; hush(); } else disc.setAttribute("aria-label", tr("Люми, прыгни"));
+  disc.onclick = async () => {
+    if (!sound) {
+      disc.classList.add("wink"); clearTimeout(wink); wink = setTimeout(() => disc.classList.remove("wink"), 900);
+      if (!calm) disc.animate({ translate: ["0 0", "0 -12px", "0 0"], easing: ["ease-out", "ease-in", "linear"] }, { duration: 420 });
+      return;
+    }
+    if (!sound.paused) return hush();
+    hush();
+    if (paused()) return;
+    if (!sound.src) sound.src = disc.dataset.sound;
+    sound.currentTime = 0;
+    disc.setAttribute("aria-label", tr("Остановить озвучивание названия")); brand.classList.remove("listen");
+    try { await sound.play(); } catch { hush(); }
+  };
+  const sign = (on) => {
+    brand.hidden = !on;
+    if (!on) { hush(); brand.classList.remove("pop"); return; }
+    brand.offsetWidth; // the start of the movement is laid out first
+    brand.classList.add("pop");
+  };
+  onPause(() => { if (paused()) hush(); }, signal);
+  addEventListener("pagehide", hush, { signal });
+  signal.addEventListener("abort", hush);
 
   /* ---------- The day in screens of scroll ---------- */
   const LENGTH = 9.2, HOLD = [[1.25, 2], [2.5, 3.2], [3.7, 4.35], [4.85, 5.5]], CAFE = [6.1, 7.3], SEA = [7.95, LENGTH];
@@ -129,7 +170,7 @@ enhance(".town", (signal) => {
       }
       for (const c of chips) c.disabled = true;
       keep({ coffee: [...new Set([...past.coffee, target])] });
-      tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); loop.kick(); return;
+      tell.textContent = tr("Вы заказали кофе. Это и была задача на сегодня, завтра будет следующая."); shout.classList.add("on"); sign(true); loop.kick(); return;
     }
     const [right, id] = progress(said), word = WORDS.find((w) => w.id === id).label.replace(/ /g, "\u00a0");
     tell.textContent = !right ? tr("Почти. Начните с приветствия.") : lang === "en" ? `Good start. “${word}” comes next.` : `Начало верное. Дальше «${word}».`;
@@ -145,10 +186,10 @@ enhance(".town", (signal) => {
     $("h1", root).textContent = tr("Ваш кофе уже на столе");
     $(".intro p", root).textContent = tr("Вы заказали его в прошлый раз. Следующая задача по плану: спросить про аллергии и состав. Люми ждёт вас в Lumingo.");
     $(".intro .next", root).hidden = false;
-    $("h2", tell.parentNode).textContent = tr("Заказ принят"); tell.textContent = tr("Кофе с прошлого раза. Хотите, закажите ещё один.");
+    $("h2", tell.parentNode).textContent = tr("Заказ принят"); tell.textContent = tr("Кофе с прошлого раза. Хотите, закажите ещё один."); sign(true);
     const again = $(".again", root); again.hidden = false;
     again.onclick = () => {
-      done = false; again.hidden = true; order.classList.remove("done"); shout.classList.remove("on");
+      done = false; again.hidden = true; sign(false); order.classList.remove("done"); shout.classList.remove("on");
       for (const c of chips) { home(c); c.disabled = false; }
       $("h2", tell.parentNode).textContent = tr("Теперь закажите"); check(); seen = -1; loop.kick();
     };
@@ -174,18 +215,20 @@ enhance(".town", (signal) => {
 
   /* ---------- Without a graphics card the same walk is a row of pictures, taken in the same town: [picture, hour, what a narrow screen shows of it] ---------- */
   const STILLS = [["start", 0, 12], ["hola", 0.12, 89], ["quisiera", 0.27, 98], ["cafe", 0.36, 89], ["favor", 0.47, 89], ["luz", 0.6, 75], ["sea", 0.77, 72], ["served", 0.6, 75], ["island", 1, 72]];
-  let plain = false, preview = false, still = -1, pending = null;
+  let plain = false, preview = false, still = -1, pending = null, leaving = false;
+  const picture = (name) => `img/town/${name === "sea" || name === "island" ? "" : `${target}/`}${name}.webp`;
+  const sceneNow = () => Math.max(0, stage === 5 && done ? 7 : stage === 6 && laid === PLANKS ? 8 : stage);
   const paint = (n) => {
     if (n === still) return; still = n; const [name, , focus] = STILLS[n], m = new Image();
-    const folder = name === "sea" || name === "island" ? "" : `${target}/`;
-    m.className = "still"; m.alt = ""; m.src = `img/town/${folder}${name}.webp`; m.style.setProperty("--focus", `${focus}%`);
+    m.className = "still"; m.alt = ""; m.src = picture(name); m.style.setProperty("--focus", `${focus}%`);
     m.dataset.scene = name;
     pending = m;
     for (const old of $$(".still", st)) old.remove();
     m.decode().then(() => {
       if (signal.aborted || pending !== m || world) return;
       cv.before(m);
-      if (!calm && !preview) m.animate({ opacity: [0, 1] }, 400);
+      if (!calm && !preview && !leaving) m.animate({ opacity: [0, 1] }, 400);
+      leaving = false;
     }, () => { if (pending === m) pending = null; });
   };
 
@@ -198,9 +241,20 @@ enhance(".town", (signal) => {
     return next < 0 ? stops.at(-1) : stops[next];
   };
   let dusk = +isDark(); // the dark theme: 0 the hour of the walk, 1 night all the way
+  // What moves by itself keeps its own time, so that a pause does not make the sea jump. With nobody at the page it slows down, later it waits: 30 frames a second,
+  // 20 after eight seconds without a touch, none after a minute.
+  let clock = 0, stirred = 0;
+  const wake = () => {
+    const slept = performance.now() - stirred > 60000;
+    stirred = performance.now();
+    if (slept && here && world) loop.kick();
+  };
+  for (const type of ["pointermove", "pointerdown", "touchstart", "keydown", "scroll", "wheel"]) addEventListener(type, wake, { passive: true, signal });
+  document.addEventListener("visibilitychange", wake, { signal }); // a tab that is opened again is looked at
   let shot, loop = null, last = 0, sea = PIER - 1.4, lean = [0, 0], aim = [0, 0], cup = 0, seen = -1, busy = false;
   const show = (n) => {
     if (n === stage) return;
+    if (stage === 5) fadeOut();
     stage = n;
     cues.forEach((c, i) => {
       const on = i === n;
@@ -213,8 +267,9 @@ enhance(".town", (signal) => {
     const progressChanged = s !== seen, falls = dusk !== +isDark();
     if (falls) dusk = calm || !world || !here ? +isDark() : clamp(dusk + (isDark() ? 1 : -1) * Math.min(50, now - last) / 1100);
     const calls = progressChanged || busy || falls, going = calls && now - last < 300;
-    if (world && !world.lazy && !calm && !calls && now - last < 30) return here;
-    const dt = clamp((now - last) / 1000, 0, 0.05), time = now / 1000; last = now; seen = s;
+    const alone = now - stirred;
+    if (world && !world.lazy && !calm && !calls && now - last < (alone > 8000 ? 46 : 30)) return here;
+    const dt = clamp((now - last) / 1000, 0, 0.05), time = clock += Math.min((now - last) / 1000, 0.1); last = now; seen = s;
     const at = HOLD.findIndex(([a, b]) => s > a - 0.2 && s < b + 0.12), atCafe = s > CAFE[0] - 0.2 && s < CAFE[1] + 0.05, atSea = s > SEA[0] - 0.35;
     if (progressChanged) {
       show(s < 0.45 ? 0 : at >= 0 ? at + 1 : atCafe ? 5 : atSea ? 6 : -1);
@@ -227,8 +282,7 @@ enhance(".town", (signal) => {
     }
     st.classList.toggle("left", s > 0.45); // the picture of the first frame belongs to the start only
     if (!world && (plain || (preview && stage > 0)) && stage >= 0) {
-      const scene = stage === 5 && done ? 7 : stage === 6 && laid === PLANKS ? 8 : stage;
-      paint(scene);
+      paint(sceneNow());
     }
     if (!world && !plain && stage === 0 && still > 0) {
       pending?.remove(); pending = null; still = -1;
@@ -272,6 +326,7 @@ enhance(".town", (signal) => {
       flat();
       return false;
     }
+    if (world.tired) tire();
     if (!root.classList.contains("ready")) {
       root.classList.add("ready");
       pending = null; still = -1; preview = false;
@@ -285,7 +340,7 @@ enhance(".town", (signal) => {
       const [a, b] = world.project([53, 3.68, 0.32]);
       shout.style.transform = `translate(${Math.min(a, st.clientWidth - shout.offsetWidth - 16)}px,${Math.max(76, b + 8)}px)`;
     }
-    return here && !calm && (busy || !world.lazy || (calls && world.reduced)); // the sea and the steam never stop while they can be seen
+    return here && !calm && (busy || (!world.lazy && alone < 60000) || (calls && world.reduced)); // the sea and the steam move while somebody can see them
   };
   const measure = () => {
     wide = innerWidth > 1000 || getComputedStyle(st).getPropertyValue("--side").trim() === "1";
@@ -319,7 +374,18 @@ enhance(".town", (signal) => {
     root.classList.add("plain");
     loop.redraw();
   };
+  /* This machine shows a few frames a second at best. The picture of the same place is fetched first, then it takes over, for the rest of the visit. */
+  const TIRED = "town-pictures";
+  const tire = () => {
+    if (leaving) return;
+    leaving = true;
+    try { sessionStorage.setItem(TIRED, "1"); } catch { /* finds out again on the next page */ }
+    const [name] = STILLS[sceneNow()], m = new Image();
+    m.src = picture(name);
+    m.decode().then(flat, flat);
+  };
   const start = async () => {
+    try { if (sessionStorage.getItem(TIRED)) { leaving = true; flat(); return; } } catch { /* starts as usual */ }
     attempt = new AbortController();
     const current = attempt.signal;
     timeout = setTimeout(flat, 8000);

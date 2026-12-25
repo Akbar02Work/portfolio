@@ -17,9 +17,9 @@ h2{font-weight:600;letter-spacing:-.045em;line-height:1;font-size:clamp(40px,6.2
 /* Three layouts. In a landscape window the text stands beside the phone and its place is counted from the edge of the phone. In a portrait one the text lies under it. In a low landscape window (a phone on its side) the phone stays large and runs off the lower edge. voice.js asks the same question, see STACK. */
 /* The scene is laid out for the smallest window. --more is the strip that opens when the bars of a phone browser fold away: the colours and the phone go on into it. */
 .story .st{min-height:0;overflow:visible;clip-path:inset(0 0 calc(var(--more)*-1))}
-/* The first measurement builds the captions before the story can play. */
-.story[data-ready]:not([data-page]) :is(.end,.steps,.tint){visibility:hidden}
-.project-transition .story .st{background:var(--loud)}.nav{letter-spacing:-.02em}
+/* The first measurement builds the captions before the story can play. Until then the first screen has only the voice on it. */
+.story[data-ready]:not([data-page]) :is(.end,.steps,.tint),.boot .story:not([data-ready]) :is(.end,.steps,.tint,.place,.rig,.logo){visibility:hidden}
+.nav{letter-spacing:-.02em}
 /* speech */
 .say{position:absolute;left:0;right:0;top:50%;translate:0 -58%;font-size:clamp(36px,min(6.7vw,12.5svh),112px);line-height:1.08;letter-spacing:-.045em;font-weight:500;z-index:8}.say.main{color:var(--tint)}
 .say span{display:inline-block;transform-origin:0 0;will-change:transform,opacity;white-space:pre}
@@ -114,22 +114,22 @@ h2{font-weight:600;letter-spacing:-.045em;line-height:1;font-size:clamp(40px,6.2
 @media(max-height:680px){
 .story{--labels-gap:48px}}
 /* Linear story, with the original screen and working project links. */
-.story:not([data-ready]) .st{display:grid;position:relative;height:auto;justify-items:center;text-align:center;gap:28px;padding:96px var(--side) 80px}
-.story:not([data-ready]) .st>:not(.who,.rig,.end,.steps,.tint,.place),.story:not([data-ready]) :is(.hear,.sws,.grab,.sb){display:none}
-.story:not([data-ready]) .st :is(.who,.end,.steps,.steps li,.tint,.place){position:static;visibility:visible;translate:none;transform:none;width:min(620px,100%);color:inherit}
-.story:not([data-ready]) .st .rig{position:relative;inset:auto;translate:none;width:min(240px,72vw);height:auto;perspective:none}
-.story:not([data-ready]) .st .place{order:1;display:grid;gap:24px;clip-path:none}
-.story:not([data-ready]) .place :is(.or,canvas,.hf,.col>.wo){display:none}
-.story:not([data-ready]) .st .place :is(.pl,.col,.t,.fs,.fc){position:static;display:block;width:auto;white-space:normal;rotate:none;transform:none;translate:none}
-.story:not([data-ready]) .place .t{font-size:26px;margin-bottom:12px}
-.story:not([data-ready]) .place .fs .fc{display:flex;font-size:16px;margin:6px auto}
-.story:not([data-ready]) .fr>img{visibility:visible;opacity:1}
-.story:not([data-ready]) .who{order:-1;justify-content:center}
-.story:not([data-ready]) .steps{display:grid;gap:32px}
-.story:not([data-ready]) h2{color:inherit;font-size:clamp(32px,5vw,54px)}
-.story:not([data-ready]) :is(.steps,.tint) p{margin:12px auto 0}
-.story:not([data-ready]) .go{margin-inline:auto}
-.story:not([data-ready]) .wo{opacity:1;translate:none}
+:where(html:not(.boot)) .story:not([data-ready]) .st{display:grid;position:relative;height:auto;justify-items:center;text-align:center;gap:28px;padding:96px var(--side) 80px}
+:where(html:not(.boot)) .story:not([data-ready]) .st>:not(.who,.rig,.end,.steps,.tint,.place),:where(html:not(.boot)) .story:not([data-ready]) :is(.hear,.sws,.grab,.sb){display:none}
+:where(html:not(.boot)) .story:not([data-ready]) .st :is(.who,.end,.steps,.steps li,.tint,.place){position:static;visibility:visible;translate:none;transform:none;width:min(620px,100%);color:inherit}
+:where(html:not(.boot)) .story:not([data-ready]) .st .rig{position:relative;inset:auto;translate:none;width:min(240px,72vw);height:auto;perspective:none}
+:where(html:not(.boot)) .story:not([data-ready]) .st .place{order:1;display:grid;gap:24px;clip-path:none}
+:where(html:not(.boot)) .story:not([data-ready]) .place :is(.or,canvas,.hf,.col>.wo){display:none}
+:where(html:not(.boot)) .story:not([data-ready]) .st .place :is(.pl,.col,.t,.fs,.fc){position:static;display:block;width:auto;white-space:normal;rotate:none;transform:none;translate:none}
+:where(html:not(.boot)) .story:not([data-ready]) .place .t{font-size:26px;margin-bottom:12px}
+:where(html:not(.boot)) .story:not([data-ready]) .place .fs .fc{display:flex;font-size:16px;margin:6px auto}
+:where(html:not(.boot)) .story:not([data-ready]) .fr>img{visibility:visible;opacity:1}
+:where(html:not(.boot)) .story:not([data-ready]) .who{order:-1;justify-content:center}
+:where(html:not(.boot)) .story:not([data-ready]) .steps{display:grid;gap:32px}
+:where(html:not(.boot)) .story:not([data-ready]) h2{color:inherit;font-size:clamp(32px,5vw,54px)}
+:where(html:not(.boot)) .story:not([data-ready]) :is(.steps,.tint) p{margin:12px auto 0}
+:where(html:not(.boot)) .story:not([data-ready]) .go{margin-inline:auto}
+:where(html:not(.boot)) .story:not([data-ready]) .wo{opacity:1;translate:none}
 
 /* A keyboard jump should not wait for the staggered entrance. */
 .story .on:focus-within .wo{transition:none}
@@ -140,5 +140,5 @@ html[lang=ru] .transcript [lang=en],html[lang=en] .transcript [lang=ru]{display:
 .transcript summary{width:fit-content;cursor:pointer;min-height:44px;padding-block:11px;text-decoration:underline;text-underline-offset:.2em}
 .transcript p+b{display:block;margin-top:.75em}
 .story[data-ready] .transcript>div{position:absolute;bottom:100%;left:0;max-height:calc(100svh - 100% - 92px);overflow:auto;overscroll-behavior:contain;width:min(100%,32em);padding:1em 1.2em;background:#fff8ee;color:#33131f;border-radius:18px}
-.story[data-ready] .transcript summary{margin-bottom:-10px}
+:is(.boot .story,.story[data-ready]) .transcript summary{margin-bottom:-10px}
 @media(max-height:460px){.story[data-ready] .transcript>div{bottom:44px;max-height:calc(100svh - 116px);width:min(72%,32em)}}

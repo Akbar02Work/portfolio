@@ -1,6 +1,6 @@
 import { STORY, createApp } from "./app.js";
 import { loudAt, trace } from "./trace.js";
-import { $, $$, calm, clamp, ease, lerp, motion, out, scrub, span, enhance, rotateGesture, paused, onPause } from "./core.js";
+import { $, $$, calm, clamp, ease, lerp, motion, out, scrub, span, enhance, rotateGesture, paused, onPause, arrived } from "./core.js";
 import { lang, tr } from "./lang.js";
 import { onTheme } from "./theme.js";
 import { current, onTint, swatches } from "./tint.js";
@@ -19,7 +19,7 @@ enhance(".story", (signal) => {
   }
   /* The whole story happens around one phone. Distances are in screens of scrolling. */
   const TALK = 2.15, FIRST = 2.85, FIND = 3.7, CHAT = 4.75, PLACE = 5.95, PAINT = 7.2, FIN = 8.3, LENGTH = FIN + 1.25, TURN = 0.44;
-  const story = $(".story"), st = $(".story .st"), rig = $(".rig"), ph = $(".ph"), shell = phone(rig, { signal }), glass = $(".fr"), stacked = matchMedia("(max-width:539px),(max-width:1000px) and (max-aspect-ratio:1199/1000),(max-aspect-ratio:999/1000)"), low = matchMedia("(min-width:540px) and (max-height:520px) and (min-aspect-ratio:6/5)"), wide = () => !stacked.matches;
+  const story = $(".story"), st = $(".story .st"), rig = $(".rig"), ph = $(".ph"), shell = phone(rig, { after: arrived, signal }), glass = $(".fr"), stacked = matchMedia("(max-width:539px),(max-width:1000px) and (max-aspect-ratio:1199/1000),(max-aspect-ratio:999/1000)"), low = matchMedia("(min-width:540px) and (max-height:520px) and (min-aspect-ratio:6/5)"), wide = () => !stacked.matches;
   story.style.height = `${(LENGTH + 1) * 100}svh`;
 
   /* ---------- Speech: words appear with the voice, then settle into the note ---------- */
@@ -155,7 +155,7 @@ enhance(".story", (signal) => {
     }
     silent = true; clock = performance.now(); run();
   };
-  document.fonts.ready.then(quietIntro);
+  Promise.all([document.fonts.ready, arrived]).then(quietIntro); // the voice starts when the page stands still
 
   /* ---------- One phone: it leans a little on the way and the next screen pushes the last one aside. Only for the new paint it turns round once ---------- */
   let home = [0, 0, 0, 0], drop = [0, 0, 0, 0, 0, 0];

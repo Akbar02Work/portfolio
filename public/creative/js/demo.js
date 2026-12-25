@@ -28,7 +28,7 @@ enhance(".show", (signal) => {
   const shell = phone(rig, { lazy: true, maxDpr: 2, paint: "#ff7a1f", mark: "img/lumi-face.webp" });
   let displayed = 0;
   const onDisplay = (view) => { displayed = view; syncScreen(); };
-  const lap = laptop(st, { signal, onDisplay, screens: pictures.slice(0, SWAP).map((img) => screenURL(img.dataset.screen, lang, isDark(), "laptop")), mark: "img/lumi-face.webp", bar: [L("Lumingo Файл Правка Вид Окно", "Lumingo File Edit View Window").split(" "), "9:41"], paint: "#ff7a1f" });
+  const lap = laptop(st, { signal, onDisplay, onDead: () => queueMicrotask(() => loop.redraw()), screens: pictures.slice(0, SWAP).map((img) => screenURL(img.dataset.screen, lang, isDark(), "laptop")), mark: "img/lumi-face.webp", bar: [L("Lumingo Файл Правка Вид Окно", "Lumingo File Edit View Window").split(" "), "9:41"], paint: "#ff7a1f" });
   const grab = add("grab"), lumi = add("lumi", `<i>${["rest", "main", "wink", "cool"].map((n) => `<img data-mood="${n}" loading="lazy" src="img/lumi-${n}.webp" alt="" width="300" height="300">`).join("")}</i>`), body = $("i", lumi);
   lumi.setAttribute("aria-hidden", "true");
 

@@ -308,8 +308,8 @@ export function adaptiveViewport(cv, render, budget = frameBudget()) {
   };
 }
 
-/** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. A `lazy` phone keeps its CSS body until `wake()`. `paint`: a colour of its own instead of the picked one. `mark`: a picture for the back instead of the drawn logo. */
-export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, maxPixels = 6.5e6, frontOnly = false, budget, signal } = {}) {
+/** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. A `lazy` phone keeps its CSS body until `wake()`, one with `after` until that promise is kept. `paint`: a colour of its own instead of the picked one. `mark`: a picture for the back instead of the drawn logo. */
+export function phone(rig, { lazy = false, after = null, paint = null, mark = "", maxDpr = 3, maxPixels = 6.5e6, frontOnly = false, budget, signal } = {}) {
   const st = rig.parentNode, ph = $(".ph", rig), cv = document.createElement("canvas"), G = {};
   let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(paint ?? COLORS[current()][1]), fade = null;
   const link = (gl, vs, fs) => {
@@ -318,13 +318,14 @@ export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, 
     gl.linkProgram(p);
     return p;
   };
+  const shape = () => (frontOnly ? (frontGeometry ??= mesh(true)) : (geometry ??= mesh(false)));
   const build = (gl, programs) => {
     const make = (p) => {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
       return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) };
     };
     G.body = make(programs[0]); G.shade = make(programs[1]); G.none = gl.createVertexArray(); G.vao = gl.createVertexArray();
-    const m = frontOnly ? (frontGeometry ??= mesh(true)) : (geometry ??= mesh(false));
+    const m = shape();
     G.count = m.i.length; gl.bindVertexArray(G.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);
     [[3, 0], [3, 12], [4, 24]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); });
@@ -370,7 +371,7 @@ export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, 
     const density = Math.min(clamp(devicePixelRatio || 1, lazy ? 1.5 : 2, maxDpr), Math.sqrt(maxPixels / (box[0] * box[1])));
     viewport.size(box[0], box[1], density);
   };
-  /* The phone can start on the first screen or while scrolling: its shaders compile in the background and the CSS body stays until they are ready. */
+  /* A phone that is lit while the page moves: its shaders compile in the background and the CSS body stays until they are ready. */
   let opening = 0;
   const open = () => {
     clearTimeout(opening); opening = 0;
@@ -379,16 +380,19 @@ export function phone(rig, { lazy = false, paint = null, mark = "", maxDpr = 3, 
     try {
       const c = cv.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
       if (!c) { done(null); return; }
-      const programs = [link(c, VERT, fragment(frontOnly)), link(c, SVERT, SFRAG)], later = c.getExtension("KHR_parallel_shader_compile");
+      const programs = [link(c, VERT, fragment(frontOnly)), link(c, SVERT, SFRAG)], later = (lazy || after) && c.getExtension("KHR_parallel_shader_compile");
       const finish = () => { opening = 0; try { build(c, programs); done(c); } catch (e) { fail(e); } };
       const poll = () => {
         if (signal?.aborted || c.isContextLost()) { opening = 0; return; }
         if (programs.every((p) => c.getProgramParameter(p, later.COMPLETION_STATUS_KHR))) finish(); else opening = setTimeout(poll, 30);
       };
-      if (later) poll(); else finish();
+      if (later) opening = setTimeout(() => { shape(); opening = setTimeout(poll); }); // the mesh is a task of its own
+      else finish();
     } catch (e) { fail(e); }
   };
-  cv.className = "shell"; cv.setAttribute("aria-hidden", "true"); rig.after(cv); if (!lazy) open();
+  cv.className = "shell"; cv.setAttribute("aria-hidden", "true"); rig.after(cv);
+  if (after) after.then(() => { if (!signal?.aborted) open(); });
+  else if (!lazy) open();
   cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); rig.classList.remove("solid"); viewport.reset(); });
   cv.addEventListener("webglcontextrestored", open);
   if (!paint) onTint((i) => {

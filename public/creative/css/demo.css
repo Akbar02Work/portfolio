@@ -4,11 +4,12 @@
 /* dark: the words take the colour the page had, --tone comes from js/demo.js; the app itself is light, its screens only get a warm evening tone, the laptop has the same in js/laptop.js */
 html[data-theme=dark] .show{background:#241005;color:#fff3e6}html[data-theme=dark] .show h3{color:var(--tone)}html[data-theme=dark] .show p{color:color-mix(in srgb,var(--tone,#fff3e6) 42%,#fff)}html[data-theme=dark] .show .fr::after{content:"";position:absolute;inset:0;z-index:3;background:rgb(96.5% 92% 86.5%);mix-blend-mode:multiply;pointer-events:none}
 .show h3{font-size:clamp(30px,3.7vw,66px)}.demo p{margin-top:.8em;font-size:clamp(17px,1.5vw,23px);line-height:1.4;font-weight:500}
-.show:not(.live) .st{position:static;height:auto;padding:90px clamp(20px,4vw,56px)}.show:not(.live) .demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:48px 32px;margin-top:60px}.show:not(.live) h3{font-size:26px}.show:not(.live) img{margin-top:20px;border:4px solid #1f1a14;border-radius:28px}
+:where(html:not(.boot)) .show:not(.live) .st{position:static;height:auto;padding:90px clamp(20px,4vw,56px)}:where(html:not(.boot)) .show:not(.live) .demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:48px 32px;margin-top:60px}:where(html:not(.boot)) .show:not(.live) h3{font-size:26px}:where(html:not(.boot)) .show:not(.live) img{margin-top:20px;border:4px solid #1f1a14;border-radius:28px}
 
-.live .st{--pw:min(38.5svh,24vw,430px);min-height:0}
+/* --more: the strip that opens when the bars of a phone browser fold away, the page and the phone go on into it. The section clips the sides: Safari takes overflow:clip visible for clip on both axes */
+.show.live{overflow:clip}.live .st{--pw:min(38.5svh,24vw,430px);--more:calc(100lvh - 100svh);min-height:0;overflow:visible;clip-path:inset(0 0 calc(var(--more)*-1))}
 .live h2{position:absolute;left:4vw;right:4vw;top:max(84px,15svh);z-index:1;pointer-events:none}
-.tone{position:absolute;inset:0;pointer-events:none}
+.tone{position:absolute;inset:0 0 calc(var(--more)*-1);pointer-events:none}
 .live .demo li{position:absolute;z-index:1;left:clamp(20px,4vw,56px);top:50%;width:33vw;translate:0 -50%;opacity:0;pointer-events:none}
 .live .rig{position:absolute;left:56vw;top:53%;width:var(--pw);aspect-ratio:1/2.058;translate:-50% -50%;z-index:6;perspective:1700px;pointer-events:none;--a-bg:#fff5eb;--a-ink:#1f1a14;--c:#ff7a1f}
 .live .fr{background:var(--a-bg)}.live .fr>img{inset:5.6% 0 0;height:94.4%;max-width:none}.live .pale{--a-bg:#fff8f3}.live .sb{font-family:"Golos Text",sans-serif;font-weight:700}

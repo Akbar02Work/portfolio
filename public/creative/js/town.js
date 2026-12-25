@@ -1,5 +1,5 @@
 // The town of the Lumingo page on a canvas (WebGL 2): paper-flat colour, ink outlines, hard shadows. What stands in it is built in town-build.js.
-import { clamp } from "./core.js";
+import { arrived, breathe, clamp } from "./core.js";
 import { GLASS, GROW, INK, LAMP, LINE, ROOM, SEA, cross, dot, kit, norm, unit } from "./town-kit.js";
 import { WORDS, lettering } from "./town-lesson.js";
 import { PIER, TABLE, orbit, stir } from "./town-plan.js";
@@ -130,23 +130,25 @@ export function artwork(world, pets, scale) {
 
 /** Opens the town on a canvas. Resolves to null without WebGL 2, and where the processor would have to draw instead of a graphics card. */
 export async function town(cv, signal = new AbortController().signal) {
+  // The worker, the letters and the pictures of Lumi come while the page is still arriving. What needs this thread is done afterwards, in pieces.
+  const POSES = poses(), coming = Promise.all([built(signal), document.fonts.load("900 100px Unbounded, sans-serif", "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
+  coming.catch(() => { /* told below */ });
+  await arrived;
+  const pause = async () => { await breathe(); signal.throwIfAborted(); };
+  signal.throwIfAborted();
   const gl = cv.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
   const name = String(gl.getParameter(gl.RENDERER)), more = name.includes("WebGL") && gl.getExtension("WEBGL_debug_renderer_info"), weak = /intel|swiftshader|llvmpipe|basic render|mali-[4t]|mali-g[35]|adreno\D*[3-6][01]\d/i.test(more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : name);
-  const small = Math.min(innerWidth, innerHeight) < 600, font = "900 100px Unbounded, sans-serif";
+  const small = Math.min(innerWidth, innerHeight) < 600;
   // the graphics card prepares the shaders while the town is being built
   const make = ([vs, fs]) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) }; };
   const P = { solid: make(SOLID), edge: make(EDGE), line: make(LINES), print: make(PRINT), cast: make(CAST), castp: make(CASTP), sky: make(SKY) };
-  const POSES = poses();
-  const [world] = await Promise.all([built(signal), document.fonts.load(font, "AaЯя").catch(() => null), ...POSES.map(({ m }) => m.decode().catch(() => null))]);
-  signal.throwIfAborted();
+  const [world] = await coming;
+  await pause();
   if (gl.isContextLost()) return null;
   const top = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const { cv: art, cells, read } = artwork(world, POSES, small || top < 4096 ? 0.5 : 1);
-  // Give input a turn between rasterising the atlas and tracing its outlines.
-  await (window.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0)));
-  signal.throwIfAborted();
-  if (gl.isContextLost()) return null;
+  await pause();
   // LINK_STATUS can stall the main thread while the driver is compiling.
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
   if (parallel) {
@@ -164,6 +166,7 @@ export async function town(cv, signal = new AbortController().signal) {
   const load = ({ v, i, parts }) => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i, gl.STATIC_DRAW); attr(0, 3, gl.FLOAT, 0, true); attr(1, 4, gl.BYTE, 12); attr(2, 4, gl.BYTE, 16); attr(3, 4, gl.UNSIGNED_BYTE, 20); return { vao, still: parts.filter((p) => p.name[0] !== "@"), loose: new Map(parts.filter((p) => p.name[0] === "@").map((p) => [p.name.slice(1), p])) }; };
   const letters = kit();
   for (const w of WORDS) {
+    await pause();
     const { data, width: pw, height: ph } = read(w.id), h = w.w / cells.get(w.id).ratio, k = w.w / pw, X = (u) => w.x - w.w / 2 + (u + 0.5) * k, Y = (u) => 0.14 + h - (u + 0.5) * k; w.top = 0.14 + h; w.mid = 0.14 + h / 2;
     const loops = outlines(data, pw, ph).map((l) => plain(l, 0.3).map(([a, b]) => [X(a), Y(b)]));
     letters.chunk(w.id, () => { for (const l of loops) {
@@ -173,6 +176,7 @@ export async function town(cv, signal = new AbortController().signal) {
       const e = l.map((q, i) => [0, 1].map((s) => letters.put(q[0], q[1], z0, 0, 0, 1, G[i][0] * s, G[i][1] * s, 0, INK, LINE))); e.forEach(([a, b], i) => letters.band(a, e[(i + 1) % n][0], e[(i + 1) % n][1], b));
     } });
   }
+  await pause();
   const bodies = [load(world), load(letters.done())];
   for (const body of bodies) for (const part of body.still) {
     part.min = part.lo.map((v) => v - 0.4);
@@ -192,6 +196,7 @@ export async function town(cv, signal = new AbortController().signal) {
   count.word = Q.length; quad({ ...Z, c: [0, 0.5, 0], w: 1, h: 1 }, { u: 0, v: 0, w: 1, h: 1 });
   count.cat = Q.length; for (const s of world.prints) if (s.own < 0) quad(s, cells.get(s.name), -1);
   count.all = Q.length;
+  await pause();
   const flat = gl.createVertexArray(), none = gl.createVertexArray(), qb = new ArrayBuffer(Q.length * 24), qf = new Float32Array(qb), qi = new Int8Array(qb), qs = new Uint16Array(qb);
   Q.forEach(([p, n, own, u, v, wind], i) => { qf.set(p, i * 6); n.forEach((e, j) => (qi[i * 24 + 12 + j] = Math.round(e * 127))); qi[i * 24 + 15] = Math.round(own * 127); qs[i * 12 + 8] = Math.round(u * 65535); qs[i * 12 + 9] = Math.round(v * 65535); qi[i * 24 + 20] = Math.round(wind * 127); });
   gl.bindVertexArray(flat); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, qb, gl.STATIC_DRAW); attr(0, 3, gl.FLOAT, 0, true); attr(1, 4, gl.BYTE, 12); attr(2, 2, gl.UNSIGNED_SHORT, 16); attr(3, 1, gl.BYTE, 20);
@@ -205,14 +210,15 @@ export async function town(cv, signal = new AbortController().signal) {
 
   let W = 1, H = 1, dots = 2, detailDots = 2, VP = SELF, cast = "", SUN = null, odd = false;
   /* The picture is as fine as the machine can draw in time: one that cannot keep up gets a smaller picture, not a slow one. A screen that never shows more than 30 frames a second (a phone that saves its battery) is not a slow machine: there a smaller picture changes nothing, so the full one comes back. */
-  const LEAST = 0.5; let slowIdle = 0, scale = weak ? 0.75 : 1, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
+  // One that is still late then gets fewer dots than the page has (`rough`), and if that does not help either, it is `tired`: the page shows its pictures instead.
+  const LEAST = 0.5; let rough = false, tired = false, slowIdle = 0, scale = weak ? 0.75 : 1, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
   const size = (quality = scale) => {
     W = cv.clientWidth; H = cv.clientHeight;
     const area = Math.max(1, W * H), floor = Math.min(1, Math.sqrt(1.5e6 / area));
     // Keep detail selection stable when the frame budget changes mid-pan.
     const density = Math.min(Math.max(devicePixelRatio || 1, 1.25), 2, Math.sqrt(6.5e6 / area));
     detailDots = Math.max(floor, density * (weak ? 0.75 : 1));
-    dots = Math.max(floor, density * quality);
+    dots = rough ? Math.max(0.55, density * quality * 0.65) : Math.max(floor, density * quality);
     const width = Math.round(W * dots), height = Math.round(H * dots);
     if (cv.width !== width) cv.width = width;
     if (cv.height !== height) cv.height = height;
@@ -250,12 +256,18 @@ export async function town(cv, signal = new AbortController().signal) {
         tried ??= { pace, scale, D };
         const factor = clamp(Math.sqrt(15 / pace), 0.5, 0.75);
         resize(Math.max(LEAST, scale * factor), pace > 45 ? 1024 : 2048);
-      } else lazy = pace > 45;
+      } else if (!rough && pace > 30) {
+        rough = true; resize(scale, 1024);
+      } else {
+        lazy = pace > 45;
+        tired = pace > 70;
+      }
     } else if (pace < 17.6 && run > 120) {
       lazy = false;
       if (scale < 1 && rises && run > 240) {
         rises--; tried = null;
         const next = Math.min(1, scale * 1.25);
+        rough = false;
         resize(next, next === 1 ? FULL : 2048);
       }
     }
@@ -269,6 +281,8 @@ export async function town(cv, signal = new AbortController().signal) {
     get reduced() { return scale < 1; },
     /** Too slow for a picture that never stops: it should only be drawn again when something happens. */
     get lazy() { return lazy; },
+    /** Too slow even for the smallest picture while the page moves. */
+    get tired() { return tired; },
     /** Where a point of the town is on the screen, in CSS pixels. */
     project([x, y, z]) { const c = [0, 1, 3].map((r) => VP[r] * x + VP[4 + r] * y + VP[8 + r] * z + VP[12 + r]); return [(c[0] / c[2] / 2 + 0.5) * W, (0.5 - c[1] / c[2] / 2) * H, c[2]]; },
     /** The place over a sign, for its translation. */
