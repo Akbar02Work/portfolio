@@ -224,11 +224,31 @@ export function startFan(frameBudget, phone) {
     const pending = [F[1], F[0], F[2]];
     const screens = $$(".fan img[data-screen]", sec);
     const prepare = () => {
-      // The centre phone arrives first. A jump to the end needs its finished note instead.
+      if (!screens.length) return;
+      // On a fragment jump the observer can fire before the smoothed draw.
+      const progress = -sec.getBoundingClientRect().top / Math.max(1, sec.offsetHeight - innerHeight);
+      const target = U[1].querySelector(progress > 0.6 ? ".pg img" : "img[data-screen]");
+      // Reuse the format already decoded by the cover. Keep WebP as the
+      // no-script fallback and for browsers that did not select AVIF.
+      if (portrait.naturalWidth && portrait.currentSrc.endsWith(".avif")) {
+        for (const img of screens) {
+          img.dataset.screen = img.dataset.screen.replace(".webp", ".avif");
+          img.src = img.getAttribute("src").replace(".webp", ".avif");
+        }
+      }
       for (const img of screens) {
-        if (U[1].contains(img) && !!img.closest(".pg") === (p > 0.6)) img.fetchPriority = "high";
+        if (img.src !== target.src) continue;
+        img.fetchPriority = "high";
         img.loading = "eager";
       }
+      // Give the centre a head start, but never block the sides on a stalled request.
+      const rest = screens.filter((img) => img.loading === "lazy");
+      const open = () => {
+        if (!signal.aborted) for (const img of rest) img.loading = "eager";
+      };
+      const timer = setTimeout(open, 800);
+      const done = () => { clearTimeout(timer); open(); };
+      target.decode().then(done, done);
       screens.length = 0;
     };
     let queued = false;

@@ -6,5 +6,5 @@ export function screenURL(screen, locale, dark, device = "phone") {
     return `img/lumingo-${match[1]}${suffix}${locale === "en" ? "-en" : ""}.webp`;
   }
   return screen.replace("/voicenotes/", locale === "ru" ? "/voicenotes/ru/" : "/voicenotes/")
-    .replace("-light.webp", dark ? "-dark.webp" : "-light.webp");
+    .replace("-light.", dark ? "-dark." : "-light.");
 }

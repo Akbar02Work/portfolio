@@ -9,7 +9,7 @@ import { laptop } from "./laptop.js";
 enhance(".show", (signal) => {
   const L = (ru, en) => (lang === "ru" ? ru : en);
   const show = $(".show"), st = $(".st", show), title = $("h2", show), texts = $$(".demo li", show);
-  const N = texts.length, STEP = 1.2, REST = 0.4, SWAP = 3, SLOW = 0.7; // a scene is STEP screens of scrolling; after scene SWAP the laptop gives way to the phone, that takes SLOW scenes more
+  const N = texts.length, STEP = 0.8, REST = 0.4, SWAP = 3, SLOW = 0.7; // a scene is STEP screens of scrolling; after scene SWAP the laptop gives way to the phone, that takes SLOW scenes more
   const DAY = ["#fff3e6", "#ffd45e", "#f9a8ec", "#a9cbff", "#b9e58f", "#c9b5ff", "#7fdccb"];
   const NIGHT = ["#241005", "#171f73", "#470f3e", "#073a5e", "#17400f", "#2f1d6b", "#053f39"]; // a deep shade of the same colour, the bright one goes into the words. Dark yellow turns brown, so yellow stands on blue, as on the first page
   let TONES = isDark() ? NIGHT : DAY;
@@ -150,13 +150,23 @@ enhance(".show", (signal) => {
   };
   // The six images share the same rectangle. Native lazy loading alone
   // would fetch all six on a jump. Prefer the selected step, then its neighbours.
+  let pendingScreen;
   function prepare(index) {
-    for (const i of [index, index + 1, index - 1]) {
-      const img = pictures[i];
-      if (!img || (pc && i < SWAP)) continue;
-      if (i === index) img.fetchPriority = "high";
-      if (img.loading === "lazy") img.loading = "eager";
-    }
+    const selected = pictures[index];
+    if (selected === pendingScreen) return;
+    pendingScreen = selected;
+    selected.fetchPriority = "high";
+    selected.loading = "eager";
+    const neighbours = () => {
+      if (selected !== pendingScreen || signal.aborted) return;
+      for (const i of [index + 1, index - 1]) {
+        const img = pictures[i];
+        if (!img || (pc && i < SWAP) || img.loading !== "lazy") continue;
+        img.fetchPriority = "low";
+        img.loading = "eager";
+      }
+    };
+    selected.decode().then(neighbours, neighbours);
   }
   let wasPC;
   const draw = (p, now) => {
@@ -228,6 +238,17 @@ enhance(".show", (signal) => {
     ahead.observe(show);
     signal.addEventListener("abort", () => { ahead.disconnect(); cancelIdleCallback(idle); }, { once: true });
   }
+  // Warm the first mobile screenshot without waking WebGL. A jump into the
+  // middle bypasses this path so the requested step retains first priority.
+  const ahead = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    ahead.disconnect();
+    if (!desk.matches && entry.boundingClientRect.top > innerHeight && !navigator.connection?.saveData) {
+      pictures[0].loading = "eager";
+    }
+  }, { rootMargin: `0px 0px ${innerHeight * 2}px` });
+  ahead.observe(show);
+  signal.addEventListener("abort", () => ahead.disconnect(), { once: true });
   const view = new IntersectionObserver(([e]) => {
     near = e.isIntersecting;
     show.classList.toggle("near", near);

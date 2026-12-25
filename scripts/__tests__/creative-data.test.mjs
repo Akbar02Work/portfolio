@@ -21,6 +21,11 @@ test("the HTML fallback and both languages resolve to existing screens", () => {
       for (const device of devices) for (const locale of ["ru", "en"]) for (const dark of [true, false]) {
         const url = screenURL(key, locale, dark, device);
         assert.ok(statSync(new URL(url, base)).size > 0, url);
+        if (page === "index") {
+          const avif = screenURL(key.replace(".webp", ".avif"), locale, dark);
+          assert.equal(avif, url.replace(".webp", ".avif"));
+          assert.ok(statSync(new URL(avif, base)).size > 0, avif);
+        }
       }
     });
   }

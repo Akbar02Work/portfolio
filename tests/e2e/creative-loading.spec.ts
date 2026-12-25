@@ -16,13 +16,15 @@ test("Creative loads the current fan theme on approach and reuses the portrait i
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(screens()).toEqual([]);
+  expect(files.some((path) => /\/(golos|unbounded)-/.test(path))).toBe(false);
   await page.locator(".vn").evaluate((el) => scrollTo({ top: el.offsetTop + innerHeight, behavior: "instant" }));
   const fan = page.locator(".fan img[data-screen]");
   await expect.poll(() => fan.evaluateAll((images) => images.length > 0 && images.every((el) =>
-    el instanceof HTMLImageElement && el.naturalWidth > 0 && el.currentSrc.endsWith("-dark.webp")
+    el instanceof HTMLImageElement && el.naturalWidth > 0 && el.currentSrc.endsWith("-dark.avif")
   ))).toBe(true);
   expect(new Set(screens()).size).toBe(4);
-  expect(screens().every((url) => url.includes("/ru/") && url.endsWith("-dark.webp"))).toBe(true);
+  await expect(page.locator(".fan .pg img").first()).toHaveJSProperty("fetchPriority", "high");
+  expect(screens().every((url) => url.includes("/ru/") && url.endsWith("-dark.avif"))).toBe(true);
 });
 
 test("Lumingo prioritises the selected screen after a cold jump and restores it on Back", async ({ page }) => {
@@ -46,6 +48,7 @@ test("Lumingo prioritises the selected screen after a cold jump and restores it 
     await expect(image).toHaveAttribute("src", /lumingo-5-m-en\.webp$/);
   };
   await ready();
+  await expect(image).toHaveJSProperty("fetchPriority", "high");
   expect(screens().every((p) => /lumingo-[456]-m-en\.webp$/.test(p))).toBe(true);
   await page.goto("/creative/en");
   await page.goBack();

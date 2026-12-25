@@ -21,7 +21,7 @@ p{text-wrap:pretty}h1,h2,h3{font-family:var(--big);font-weight:900;letter-spacin
 .btn:active{transform:translateY(5px);box-shadow:none}
 
 /* the town: a canvas under everything, the words of the page lie over it */
-.town{height:1020svh;background:linear-gradient(var(--page,#ffcf87) var(--mid,50svh),var(--sea,#a9cbff) 0)}.town .st{min-height:0;height:100dvh}.town canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}.ready canvas{opacity:1}
+.town{height:800svh;background:linear-gradient(var(--page,#ffcf87) var(--mid,50svh),var(--sea,#a9cbff) 0)}.town .st{min-height:0;height:100dvh}.town canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}.ready canvas{opacity:1}
 /* the first frame of the walk as a picture, from the same camera: it is here before the scripts, the canvas fades in over it. The camera keeps its height in any window, so the picture does too. The folder is the language of the signs, the one being learned. */
 .town .st{--first:url(../img/town/en/first-wide.webp);background:var(--first) center/auto 100% no-repeat}html[lang=en] .town .st{--first:url(../img/town/ru/first-wide.webp)}
 @media(max-width:1000px) and (min-height:621px),(max-width:539px){.town .st{--first:url(../img/town/en/first-tall.webp)}html[lang=en] .town .st{--first:url(../img/town/ru/first-tall.webp)}}
