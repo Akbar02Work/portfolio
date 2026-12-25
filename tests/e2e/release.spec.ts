@@ -23,6 +23,23 @@ test("serves localized static 404 pages with noindex and working home links", as
   }
 });
 
+test("retired links and English trailing slashes lead directly to existing pages", async ({ request }) => {
+  for (const [from, to] of [
+    ["/signal-lab", "/creative/"],
+    ["/signal-lab/", "/creative/"],
+    ["/old/easter", "/old/"],
+    ["/old/easter/", "/old/"],
+    ["/creative/en/", "/creative/en"],
+    ["/creative/lumingo/en/", "/creative/lumingo/en"],
+    ["/creative/voicenotes/en/", "/creative/voicenotes/en"],
+  ] as const) {
+    const res = await request.get(from + "?ref=old", { maxRedirects: 0 });
+    expect(res.status(), from).toBe(307);
+    expect(res.headers().location).toBe(to + "?ref=old");
+    expect((await request.get(to, { maxRedirects: 0 })).status(), to).toBe(200);
+  }
+});
+
 test("serves prerendered EN/RU metadata, marks hidden versions noindex, and rejects missing resources", async ({ request }) => {
   for (const project of projectsCatalog) {
     const response = await request.get(`/projects/${project.slug}`);
@@ -64,11 +81,9 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
     "/ru/missing",
     "/projects/lumingo/android-01.svg",
     "/projects/nonexistent-project-xyz",
-    "/old/easter",
     "/old/projects",
     "/assets/missing.js",
     "/creative/js/missing.js",
-    "/signal-lab/",
   ]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(404);

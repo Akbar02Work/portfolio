@@ -35,8 +35,9 @@ const settled = async (page: Page) => { await expect(page.locator("html")).not.t
 
 test("the switch opens the same page of the other version, in the same language", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const [locale, prefix] of [["en", ""], ["ru", "/ru"]] as const) {
-    for (const [business, creative] of [[prefix || "/", "/creative/"], [`${prefix}/projects/voicenotes`, "/creative/voicenotes"], [`${prefix}/projects/lumingo`, "/creative/lumingo"]]) {
+  for (const [locale, prefix, suffix] of [["en", "", "/en"], ["ru", "/ru", ""]] as const) {
+    // English has addresses of its own in Creative; Russian keeps the plain ones.
+    for (const [business, creative] of [[prefix || "/", suffix ? "/creative/en" : "/creative/"], [`${prefix}/projects/voicenotes`, `/creative/voicenotes${suffix}`], [`${prefix}/projects/lumingo`, `/creative/lumingo${suffix}`]]) {
       await start(page, business, locale);
       await page.locator(SWITCH).click();
       await expect(page).toHaveURL((url) => url.pathname === creative);

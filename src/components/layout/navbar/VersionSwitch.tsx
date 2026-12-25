@@ -15,8 +15,8 @@ export const VersionSwitch = () => {
         <span aria-hidden="true" data-door-plate className="absolute inset-0 rounded-md bg-white dark:bg-black shadow-sm shadow-black/5" />
         <span data-door-word="business" className="relative">{t.version.business}</span>
       </span>
-      {/* Creative has one address for both languages and reads the stored choice. */}
-      <a href={getCreativeUrl(pathname)} onClick={() => rememberLocale(locale)} className={`${SEGMENT} flex text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors ${NAV_FOCUS}`}>
+      {/* English opens the English address of Creative; the Russian one reads the stored choice. */}
+      <a href={getCreativeUrl(pathname, locale)} onClick={() => rememberLocale(locale)} className={`${SEGMENT} flex text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors ${NAV_FOCUS}`}>
         <span data-door-word="creative">{t.version.creative}</span>
       </a>
     </div>

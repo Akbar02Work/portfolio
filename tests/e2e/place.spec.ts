@@ -100,7 +100,7 @@ test("Creative: the link to the projects returns to the scene of the project", a
 test("the switch between the versions opens the first page at its start", async ({ page }) => {
   await page.goto("/");
   await go(page, "#projects", 0.4);
-  await click(page, '[data-version-switch] a[href$="creative/"]'); await page.waitForURL(/\/creative\/$/);
+  await click(page, '[data-version-switch] a[href$="creative/en"]'); await page.waitForURL(/\/creative\/en$/);
   await expect.poll(() => top(page)).toBe(0);
   await go(page, ".pin.vn", 0.6);
   const creative = await top(page);

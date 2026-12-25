@@ -451,9 +451,9 @@ test("Business opens Creative, and its project pages are reachable", async ({ pa
   await expect(dialog.getByRole("link")).toHaveCount(2);
   await expect(dialog.getByRole("link", { name: /^Old/ })).toHaveAttribute("href", "/old/");
   await dialog.getByRole("link", { name: /^Creative/ }).click();
-  await expect(page).toHaveURL(/\/creative\/$/);
+  await expect(page).toHaveURL(/\/creative\/en$/);
   for (const [i, slug] of ["voicenotes", "lumingo"].entries()) {
-    await expect(page.locator(".pin .cap a.btn").nth(i)).toHaveAttribute("href", slug);
+    await expect(page.locator(".pin .cap a.btn").nth(i)).toHaveAttribute("href", `${slug}/en`);
   }
 });
 
