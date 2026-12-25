@@ -186,6 +186,31 @@ test("Creative Voice Notes keeps both players silent until explicitly started", 
   expect(await calls()).toEqual(["play speech-en.mp4", "stop", "play name.mp4", "stop"]);
 });
 
+test("Creative voice started again while its button fades stops when the page moves on", async ({ page }) => {
+  await page.addInitScript(() => { HTMLMediaElement.prototype.play = () => Promise.resolve(); });
+  await page.goto("/creative/voicenotes/en");
+  const hear = page.locator(".hear"), jump = (n: number) => page.evaluate((s) => scrollTo({ top: innerHeight * s, behavior: "instant" }), n);
+  await jump(0.09);
+  await expect(hear).toHaveAttribute("data-s", "end"); // the introduction is over
+  await expect(hear).toBeVisible();
+  await hear.press("Enter");
+  await expect(hear).toHaveAttribute("data-s", "on");
+  await jump(3);
+  await expect(hear).toHaveAttribute("data-s", "end");
+});
+
+test("Voice Notes keeps the phone logo on English links with query parameters without WebGL", { tag: "@compat" }, async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply: (f, self, args) => args[0] === "webgl2" ? null : Reflect.apply(f, self, args),
+    });
+  });
+  await page.goto("/creative/voicenotes/en?ref=portfolio");
+  await page.evaluate(() => scrollTo({ top: innerHeight * 7.42, behavior: "instant" }));
+  await expect(page.locator(".ph")).toHaveClass(/turned/);
+  expect(await page.locator(".bk use").evaluate((el: SVGUseElement) => el.getBBox().width)).toBeGreaterThan(0);
+});
+
 test("Business opens Creative, and its project pages are reachable", async ({ page }) => {
   await page.goto("/");
   const logo = page.locator("nav").getByRole("link").first();

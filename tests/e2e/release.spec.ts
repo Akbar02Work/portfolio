@@ -35,6 +35,9 @@ test("retired links, trailing slashes and old Creative HTML addresses lead direc
     ["/creative/index.html", "/creative/", 308],
     ["/creative/lumingo.html", "/creative/lumingo", 308],
     ["/creative/voicenotes.html", "/creative/voicenotes", 308],
+    ["/creative/en.html", "/creative/en", 308],
+    ["/creative/lumingo.en.html", "/creative/lumingo/en", 308],
+    ["/creative/voicenotes.en.html", "/creative/voicenotes/en", 308],
   ] as const) {
     const res = await request.get(from + "?ref=old", { maxRedirects: 0 });
     expect(res.status(), from).toBe(status);

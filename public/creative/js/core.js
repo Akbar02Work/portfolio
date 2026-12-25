@@ -238,10 +238,11 @@ const CONTACTS = [
 
 async function toClipboard(text, host) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* blocked: use the legacy path below */ }
-  const t = document.createElement("textarea");
+  const active = document.activeElement, t = document.createElement("textarea");
   t.value = text; t.className = "sr"; host.append(t); t.select();
   let ok = false;
   try { ok = document.execCommand("copy"); } catch { ok = false; }
+  if (document.activeElement === t) active?.focus({ preventScroll: true });
   t.remove();
   return ok;
 }

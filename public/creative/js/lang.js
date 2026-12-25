@@ -58,10 +58,13 @@ arrive();
   const ratio = Number(y);
   if (y?.trim() && Number.isFinite(ratio) && ratio >= 0) {
     history.scrollRestoration = "manual";
-    addEventListener("load", () => {
+    const restore = () => {
       const top = ratio * innerHeight;
       if (top <= document.documentElement.scrollHeight) scrollTo({ top, behavior: "instant" });
       history.scrollRestoration = "auto";
-    }, { once: true });
+    };
+    // en.js can finish after load. Let the modules that depend on it size their scenes first.
+    if (document.readyState === "complete") requestAnimationFrame(restore);
+    else addEventListener("load", restore, { once: true });
   }
 }

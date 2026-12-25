@@ -37,7 +37,11 @@ enhance(".story", (signal) => {
   let M = [], early = false, box = null; // box: the glass without its tilt, for the two halves of the text
 
   const talk = (p, tilt, sink) => {
-    if (p > 0.02 && !early) { early = true; leave(); speak(END + 2); ui("end"); } // scrolled before the end: all the words at once, the voice walks away
+    // The controls remain usable while fading. A replay or transcript opened then must also stop on exit.
+    const hidden = p > 0.12;
+    if (p > 0.02 && (!early || (hidden && (hear.dataset.s === "on" || transcript.open)))) {
+      early = true; leave(); speak(END + 2); ui("end");
+    }
     if (p <= 0.02) early = false;
     ink.scroll(p);
     const g = span(p, 0.03, 0.28);
@@ -60,7 +64,7 @@ enhance(".story", (signal) => {
     mine.list.style.setProperty("--v", 0.88 * ease(span(p, 0.2, 0.38)) * (1 - ease(span(p, 0.72, 0.84))));
     const w = ease(span(p, 0.76, 0.9)); mine.title.style.setProperty("--n", w); // the app writes the title last
     mine.list.style.setProperty("--gl", Math.sin(span(p, 0.76, 1) * Math.PI));
-    who.style.opacity = 1 - clamp(p / 0.12); who.style.visibility = p > 0.12 ? "hidden" : "visible";
+    who.style.opacity = 1 - clamp(p / 0.12); who.style.visibility = hidden ? "hidden" : "visible";
   };
 
   const ink = trace(st, lang, T, W.map((w) => w[2] === "f"), END, signal);
