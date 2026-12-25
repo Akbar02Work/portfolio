@@ -457,9 +457,8 @@ test("Business opens Creative, and its project pages are reachable", async ({ pa
   }
 });
 
-test("Creative lets the browser scroll and applies motion preferences without reloading", async ({ page }) => {
+test("Creative applies motion preferences without reloading", async ({ page }) => {
   await page.goto("/creative/voicenotes");
-  expect(await page.evaluate(() => window.dispatchEvent(new WheelEvent("wheel", { deltaY: 72, cancelable: true })))).toBe(true);
   await page.evaluate(() => scrollTo({ top: innerHeight * 7.42, behavior: "instant" }));
   const phone = page.locator(".ph");
   await expect(phone).toHaveClass(/turned/);

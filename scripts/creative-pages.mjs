@@ -61,7 +61,7 @@ export const STRAY = /(?<!assets\/creative-[0-9a-f]{10}\/)\b(?:js|css|door)\/[\w
 // scenes, worker and public module exports addressable by their original names.
 async function modules(dir) {
   const entries = ["core", "lang", "en", "menu", "home", "fan", "body", "voice", "app", "trace", "foot", "inside",
-    "lumingo", "town", "town-plan", "town-lesson", "town-build", "town-work", "demo", "house"];
+    "lumingo", "town", "town-plan", "town-lesson", "town-build", "town-work", "demo", "house", "flow"];
   const input = entries.filter((id) => existsSync(path.join(dir, id + ".js"))).map((id) => path.join(dir, id + ".js"));
   // Imports of other entries must keep the same URL as the corresponding script tag.
   // A generated facade would otherwise let a consumer bypass a failed entry.
@@ -164,6 +164,8 @@ export async function releaseCreative(dist, base = "/") {
   for (const [file, html] of pagesToWrite) {
     const page = path.basename(file);
     const entries = [...html.matchAll(/<script\b[^>]*\bsrc="js\/([\w-]+\.js)"/g)].map((m) => m[1]).filter((name) => name !== "early.js");
+    const absent = entries.filter((name) => !files.has("js/" + name));
+    if (absent.length) throw new Error(`${page} starts ${absent.join(", ")}, which the release does not have`);
     // Discover blocking styles and scripts before the full module graph.
     const MODULE = /<link rel="modulepreload" href="js\/([\w-]+\.js)">\s*/g, modules = graph([...entries, ...[...html.matchAll(MODULE)].map((m) => m[1])], sources);
     if (!/<script src="js\/early\.js"[^>]*><\/script>/.test(html)) throw new Error(`${page}: early.js is not in the head`);
