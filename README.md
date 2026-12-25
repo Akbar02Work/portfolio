@@ -69,7 +69,9 @@ The build writes English copies of the three pages (`scripts/creative-pages.mjs`
 and stops at a string without a translation; `vercel.json` serves them at `/creative/en`,
 `/creative/voicenotes/en` and `/creative/lumingo/en`. It also minifies the scripts of
 Creative and `public/door/` and moves them with the styles to `assets/creative-<hash>/`,
-which browsers keep for a year.
+which browsers can cache for a year. The build checks local module and worker paths
+and relative CSS resources. If a tab misses an old town module after a new release,
+the lesson continues with still pictures.
 
 `public/door/` is shared by both versions: `door.js` draws the transition between
 them, `place.js` keeps the reader’s place when the window changes its width and on

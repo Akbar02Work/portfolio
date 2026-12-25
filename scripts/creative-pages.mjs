@@ -1,6 +1,7 @@
 /** Creative is written by hand and served as it is in development. For a release the build adds two things:
  *  the English pages, with their text in English from the first byte, and a folder for the code that is named by its content, so that a browser may keep it for good. */
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { JSDOM } from "jsdom";
@@ -48,6 +49,13 @@ export function graph(entries, sources) {
 /** Moves the styles from /creative/css or /door to a folder of the same depth under /assets: what they point at stays where it is. */
 export const moveStyle = (css, from) => css.replace(/url\((["']?)(?!data:|#|\/|https?:)([^"')]+)\1\)/g, (_, quote, url) => `url(${quote}../../..${path.posix.join(from, url)}${quote})`);
 
+/** What a style points at after the move, from the site root, and what a module names beside itself:
+ *  imports, `import()` and `new URL("./…", import.meta.url)` of the worker. Those load late, so a wrong name would only show in the browser. */
+const pointed = (css, from) => [...css.matchAll(/url\((["']?)(?!data:|#|\/|https?:)([^"')]+)\1\)/g)].map((m) => path.posix.join(from, m[2].replace(/[?#].*/, "")));
+export const neighbours = (code) => [...new Set([...code.matchAll(/["'`]\.\/([\w-]+\.js)["'`]/g)].map((m) => m[1]))];
+/** An address of the folders that the release removes, left outside the versioned one. */
+export const STRAY = /(?<!assets\/creative-[0-9a-f]{10}\/)\b(?:js|css|door)\/[\w-]+\.(?:js|css)\b/;
+
 export async function releaseCreative(dist, base = "/") {
   const creative = path.join(dist, "creative");
   for (const [english, page] of ENGLISH) await writeFile(path.join(creative, english), englishPage(await readFile(path.join(creative, page), "utf8"), page));
@@ -58,11 +66,22 @@ export async function releaseCreative(dist, base = "/") {
     for (const name of names) {
       const source = await readFile(path.join(dist, from, name), "utf8");
       if (folder === "js") sources.set(name, source);
-      if (name.endsWith(".css")) { files.set(`${folder}/${name}`, moveStyle(source, `/${from}`)); continue; }
+      if (name.endsWith(".css")) {
+        for (const target of pointed(source, `/${from}`)) {
+          if (/^\/(creative\/(js|css)|door)\//.test(target) || !existsSync(path.join(dist, target))) throw new Error(`${from}/${name}: ${target} is not in the release`);
+        }
+        files.set(`${folder}/${name}`, moveStyle(source, `/${from}`));
+        continue;
+      }
       const { code, errors } = await minify(name, source, { module: folder === "js" && name !== "early.js" });
       if (errors?.length) throw new Error(`${from}/${name}: ${errors[0].message}`);
       files.set(`${folder}/${name}`, code);
     }
+  }
+  for (const [name, code] of files) {
+    if (!name.endsWith(".js")) continue;
+    const missing = neighbours(code).filter((next) => !files.has(path.posix.join(path.posix.dirname(name), next)));
+    if (missing.length) throw new Error(`${name} loads ${missing.join(", ")}, which the release does not have`);
   }
   const hash = createHash("sha256");
   for (const [name, text] of files) hash.update(name).update("\0").update(text).update("\0");
@@ -77,16 +96,19 @@ export async function releaseCreative(dist, base = "/") {
     // and let every font of the page overtake the portrait and the scenes.
     const MODULE = /<link rel="modulepreload" href="js\/([\w-]+\.js)">\s*/g, modules = new Set([...[...html.matchAll(MODULE)].map((m) => m[1]), ...graph(entries, sources)]);
     if (!/<script src="js\/early\.js"[^>]*><\/script>/.test(html)) throw new Error(`${page}: early.js is not in the head`);
-    await writeFile(file, html
+    const next = html
       .replace(MODULE, "")
       .replace(/<script src="js\/early\.js"[^>]*><\/script>/, (early) => early + [...modules].map((name) => `<link rel="modulepreload" href="js/${name}">`).join(""))
       .replace(/\b(src|href)="(js|css)\/([\w-]+\.(?:js|css))"/g, `$1="../${home}/$2/$3"`)
-      .replace(/\b(src|href)="\.\.\/door\//g, `$1="../${home}/door/`));
+      .replace(/\b(src|href)="\.\.\/door\//g, `$1="../${home}/door/`);
+    if (STRAY.test(next)) throw new Error(`${page}: ${STRAY.exec(next)[0]} is not in the release`);
+    await writeFile(file, next);
   }
   // Business loads the shared door from the same folder: whoever crosses over has it already.
   const pages = (await readdir(dist, { recursive: true })).filter((name) => name.endsWith(".html") && !/^(old|creative)[\\/]/.test(name));
   for (const name of pages) {
     const file = path.join(dist, name), html = await readFile(file, "utf8"), next = html.replaceAll(`"${base}door/`, `"${base}${home}/door/`);
+    if (STRAY.test(next)) throw new Error(`${name}: ${STRAY.exec(next)[0]} is not in the release`);
     if (next !== html) await writeFile(file, next);
   }
   for (const folder of [path.join(creative, "js"), path.join(creative, "css"), path.join(dist, "door")]) await rm(folder, { recursive: true });

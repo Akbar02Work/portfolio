@@ -508,3 +508,24 @@ test("Lumingo town remembers the preview deadline offscreen and retires a stalle
   await expect(page.locator(".order")).toHaveClass(/done/);
   await expect(page.locator(".ask h2")).toBeFocused();
 });
+
+// An in-flight preload can miss the old release, or the worker can start after it was removed.
+for (const missing of [["town.js"], ["town-work.js", "town-build.js"]]) {
+  test(`a tab opened before a release keeps the lesson without ${missing.join(" and ")}`, async ({ page }) => {
+    const gone = new Set<string>();
+    await page.route(/\/assets\/creative-[0-9a-f]{10}\/js\/town[\w-]*\.js$/, (route) => {
+      const name = new URL(route.request().url()).pathname.split("/").at(-1)!;
+      if (!missing.includes(name)) return route.continue();
+      gone.add(name);
+      return route.fulfill({ status: 404, contentType: "text/html", body: "Not found" });
+    });
+    await page.addInitScript(() => localStorage.setItem("locale", "ru"));
+    await open(page);
+    await expect(page.locator(".town")).toHaveClass(/plain/);
+    expect([...gone].sort()).toEqual([...missing].sort());
+    await at(page, 1.7);
+    await expect(page.locator(".still")).toHaveAttribute("src", "img/town/en/hola.webp");
+    await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
+    await expect(page.locator(".order")).toHaveClass(/done/);
+  });
+}
