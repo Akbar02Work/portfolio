@@ -3,12 +3,14 @@
   const root = document.documentElement;
   const translated = root.lang === "en"; // the build has written this page in English
   // The page is painted as its scenes begin. The plain layout is for a scene that did not start:
-  // by DOMContentLoaded every module has run or failed, and on a very slow line nobody waits longer than three seconds.
+  // by then every module has run or failed, and on a very slow line nobody waits longer than three seconds.
   // The cover of the home page also needs its font (home.js), without it the whole name would show for a moment and then grow again.
   const settle = () => root.classList.remove("boot", "wait");
   root.classList.add("boot");
   document.addEventListener("DOMContentLoaded", () => {
-    Promise.resolve(window.english).then(() => window.cover).then(settle, settle);
+    // English modules still wait for en.js here. Importing a running module again only tells when it is done.
+    const modules = [...document.querySelectorAll("script[type=module]")].map(({ src }) => import(src));
+    Promise.allSettled(modules).then(() => window.cover).then(settle, settle);
   }, { once: true });
   setTimeout(settle, 3000);
   let saved = null;

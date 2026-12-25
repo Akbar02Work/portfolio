@@ -132,12 +132,14 @@ test("the town rests when nobody has touched the page for a minute and wakes wit
   await expect.poll(drawn).toBeGreaterThan(still);
 });
 
-test("the name on the cover waits for its font and is never shown whole before it grows", async ({ page }) => {
+for (const path of ["/creative/", "/creative/en"]) test(`the name on the cover waits for its font and is never shown whole before it grows: ${path}`, async ({ page }) => {
   let release!: () => void;
   const pending = new Promise<void>((resolve) => { release = resolve; });
   await page.route("**/fonts/sofia*", async (route) => { await pending; await route.continue().catch(() => {}); });
+  // The English text may come after the page has been read: the cover waits for it as well.
+  await page.route("**/js/en.js", async (route) => { await new Promise((resolve) => setTimeout(resolve, 300)); await route.continue().catch(() => {}); });
   try {
-    await page.goto("/creative/", { waitUntil: "commit" });
+    await page.goto(path, { waitUntil: "commit" });
     await expect(page.locator("footer[data-ready]")).toBeAttached(); // the modules have run, only the font is missing
     await expect.poll(() => page.evaluate(() => document.readyState)).not.toBe("loading");
     await expect(page.locator(".hero")).not.toHaveAttribute("data-ready");

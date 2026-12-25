@@ -129,7 +129,7 @@ test("an open dialog hides the bar and the page does not jump", async ({ page })
 });
 
 test("without the script the bar of the browser stays", async ({ page }) => {
-  await page.route("**/door/rail.js", (route) => route.abort());
+  await page.route("**/door/door.js", (route) => route.abort()); // the release keeps the rail in it
   for (const path of ["/", "/creative/"]) {
     await page.goto(path);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)).toBe("thin");
