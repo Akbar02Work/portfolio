@@ -1,11 +1,12 @@
 /** Creative is written by hand and served as it is in development. For a release the build adds two things:
  *  the English pages, with their text in English from the first byte, and a folder for the code that is named by its content, so that a browser may keep it for good. */
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { JSDOM } from "jsdom";
 import { minify } from "vite";
+import { rolldown } from "rolldown";
 import { translate, untranslated } from "../public/creative/js/en.js";
 
 export const ENGLISH = new Map([
@@ -56,28 +57,71 @@ export const neighbours = (code) => [...new Set([...code.matchAll(/["'`]\.\/([\w
 /** An address of the folders that the release removes, left outside the versioned one. */
 export const STRAY = /(?<!assets\/creative-[0-9a-f]{10}\/)\b(?:js|css|door)\/[\w-]+\.(?:js|css)\b/;
 
+// Bundle the helper graph once. Keep page entries, independently recoverable
+// scenes, worker and public module exports addressable by their original names.
+async function modules(dir) {
+  const entries = ["core", "lang", "en", "menu", "home", "fan", "body", "voice", "app", "trace", "foot", "inside",
+    "lumingo", "town", "town-plan", "town-lesson", "town-build", "town-work", "demo", "house"];
+  const input = entries.filter((id) => existsSync(path.join(dir, id + ".js"))).map((id) => path.join(dir, id + ".js"));
+  // Imports of other entries must keep the same URL as the corresponding script tag.
+  // A generated facade would otherwise let a consumer bypass a failed entry.
+  const bundle = await rolldown({
+    input, external: entries.map((id) => `./${id}.js`),
+    preserveEntrySignatures: "strict", makeAbsoluteExternalsRelative: false,
+  });
+  try {
+    const { output } = await bundle.generate({
+      format: "es", minify: true, entryFileNames: "[name].js", chunkFileNames: "shared-[name].js",
+      codeSplitting: { groups: [
+        { name: "ui", test: /\/(screens|theme|motion)\.js$/ },
+        { name: "geometry", test: /\/town-(kit|print)\.js$/ },
+      ] },
+    });
+    return new Map(output.map((chunk) => [chunk.fileName, chunk.code]));
+  } finally {
+    await bundle.close();
+  }
+}
+
+// Only local, monochrome masks. Keep ordinary images independently cacheable.
+function inlineIcons(css, creative) {
+  return css.replace(/url\(\.\.\/img\/ic\/([\w-]+\.svg)\)/g, (_, name) => {
+    const svg = readFileSync(path.join(creative, "img/ic", name), "utf8").trim();
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  });
+}
+
+function sharedDoor(html) {
+  return html.replace(/<script src="[^"]*\/door\/(?:place|rail)\.js"><\/script>|<link rel="stylesheet" href="[^"]*\/door\/rail\.css"\s*\/?>/g, "");
+}
+
 export async function releaseCreative(dist, base = "/") {
   const creative = path.join(dist, "creative");
   for (const [english, page] of ENGLISH) await writeFile(path.join(creative, english), englishPage(await readFile(path.join(creative, page), "utf8"), page));
 
-  const files = new Map(), sources = new Map();
+  const files = new Map(), sources = await modules(path.join(creative, "js"));
+  for (const [name, code] of sources) files.set("js/" + name, code);
   for (const [folder, from] of [["js", "creative/js"], ["css", "creative/css"], ["door", "door"]]) {
     const names = (await readdir(path.join(dist, from))).filter((name) => /\.(js|css)$/.test(name)).sort();
     for (const name of names) {
+      if (folder === "js" && name !== "early.js") continue;
       const source = await readFile(path.join(dist, from, name), "utf8");
-      if (folder === "js") sources.set(name, source);
       if (name.endsWith(".css")) {
         for (const target of pointed(source, `/${from}`)) {
           if (/^\/(creative\/(js|css)|door)\//.test(target) || !existsSync(path.join(dist, target))) throw new Error(`${from}/${name}: ${target} is not in the release`);
         }
-        files.set(`${folder}/${name}`, moveStyle(source, `/${from}`));
+        files.set(`${folder}/${name}`, moveStyle(inlineIcons(source, creative), `/${from}`));
         continue;
       }
-      const { code, errors } = await minify(name, source, { module: folder === "js" && name !== "early.js" });
+      const { code, errors } = await minify(name, source, { module: false });
       if (errors?.length) throw new Error(`${from}/${name}: ${errors[0].message}`);
       files.set(`${folder}/${name}`, code);
     }
   }
+  // Both versions load these classic scripts in this order before first paint.
+  files.set("door/door.js", ["place", "door", "rail"].map((id) => files.get(`door/${id}.js`)).join(";\n"));
+  files.set("door/door.css", files.get("door/door.css") + "\n" + files.get("door/rail.css"));
+  for (const name of ["place.js", "rail.js", "rail.css"]) files.delete("door/" + name);
   for (const [name, code] of files) {
     if (!name.endsWith(".js")) continue;
     const missing = neighbours(code).filter((next) => !files.has(path.posix.join(path.posix.dirname(name), next)));
@@ -101,7 +145,7 @@ export async function releaseCreative(dist, base = "/") {
     // Put the bundle after the synchronous scripts so CSS cannot block early.js.
     const firstDoor = '<link rel="stylesheet" href="../door/door.css">';
     if (!html.includes(firstDoor)) throw new Error(`${page}: missing door stylesheet`);
-    pagesToWrite.set(file, html.replace(styleLink, "").replace(firstDoor, `<link rel="stylesheet" href="${bundle}">${firstDoor}`));
+    pagesToWrite.set(file, sharedDoor(html).replace(styleLink, "").replace(firstDoor, `<link rel="stylesheet" href="${bundle}">${firstDoor}`));
   }
   // Emit only the assembled Creative styles. Hash in the same deterministic
   // directory order as the release verifier, independent of page traversal.
@@ -121,7 +165,7 @@ export async function releaseCreative(dist, base = "/") {
     const page = path.basename(file);
     const entries = [...html.matchAll(/<script\b[^>]*\bsrc="js\/([\w-]+\.js)"/g)].map((m) => m[1]).filter((name) => name !== "early.js");
     // Discover blocking styles and scripts before the full module graph.
-    const MODULE = /<link rel="modulepreload" href="js\/([\w-]+\.js)">\s*/g, modules = new Set([...[...html.matchAll(MODULE)].map((m) => m[1]), ...graph(entries, sources)]);
+    const MODULE = /<link rel="modulepreload" href="js\/([\w-]+\.js)">\s*/g, modules = graph([...entries, ...[...html.matchAll(MODULE)].map((m) => m[1])], sources);
     if (!/<script src="js\/early\.js"[^>]*><\/script>/.test(html)) throw new Error(`${page}: early.js is not in the head`);
     const hints = [...modules].map((name) => `<link rel="modulepreload" href="js/${name}">`).join("");
     const next = html
@@ -135,7 +179,7 @@ export async function releaseCreative(dist, base = "/") {
   // Business loads the shared door from the same folder: whoever crosses over has it already.
   const pages = (await readdir(dist, { recursive: true })).filter((name) => name.endsWith(".html") && !/^(old|creative)[\\/]/.test(name));
   for (const name of pages) {
-    const file = path.join(dist, name), html = await readFile(file, "utf8"), next = html.replaceAll(`"${base}door/`, `"${base}${home}/door/`);
+    const file = path.join(dist, name), html = await readFile(file, "utf8"), next = sharedDoor(html).replaceAll(`"${base}door/`, `"${base}${home}/door/`);
     if (STRAY.test(next)) throw new Error(`${name}: ${STRAY.exec(next)[0]} is not in the release`);
     if (next !== html) await writeFile(file, next);
   }
