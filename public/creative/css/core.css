@@ -26,8 +26,8 @@ html[data-top] .nav::before{opacity:0}@media(max-height:620px){.bar-w{height:54p
 /* on an iPhone the first 8px belong to the line that colours Safari's own bar */
 @supports(-webkit-touch-callout:none){.nav::before{top:8px}}
 .nav a{white-space:nowrap}
-@font-face{font-family:"Geist Mono";font-weight:100 900;font-display:swap;src:url(../../fonts/GeistMono-latin.woff2) format("woff2")}
-@font-face{font-family:"Geist Mono";font-weight:100 900;font-display:swap;src:url(../../fonts/GeistMono-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Geist Mono";font-weight:600 700;font-display:swap;src:url(../fonts/nav-latin.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-weight:600 700;font-display:swap;src:url(../fonts/nav-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 .aka{padding:10px 0;font:700 clamp(13px,calc(9vw - 15.6px),18px)/1.5 "Geist Mono",ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}.nav .aka:hover{text-decoration:none}.aka i{font-style:normal}.aka b{animation:logo-blink 4s steps(1,end) infinite}@keyframes logo-blink{75%{opacity:0}}
 .bar-w>div{display:flex;align-items:center}
 /* This is the header of the Business version (src/components/layout/navbar): the same edges, widths and gaps, so nothing moves when the version changes. */
