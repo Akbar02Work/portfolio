@@ -37,6 +37,8 @@ test("Business: Back, Forward and the link to the projects return to the place t
   await page.goto("/");
   await go(page, "#projects", 0.45);
   const home = await top(page), project = 'a[href$="/projects/voicenotes"]';
+  // The Projects link reads the saved position, which is written after scroll settles.
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("place:business") ?? "null")?.y)).toBe(home);
   await click(page, project); await page.waitForURL(/voicenotes/);
   await expect.poll(() => top(page)).toBe(0);
   await expect(page.locator("[data-project-detail]")).toBeVisible();
