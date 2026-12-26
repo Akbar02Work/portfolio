@@ -134,14 +134,24 @@
   const warm = async (e) => {
     const link = e.target.closest?.("a[href],[data-hidden-version]"), href = link?.href;
     if (!href || link.origin !== location.origin || warmed.has(link.pathname) || navigator.connection?.saveData) return;
-    if (isCreative(href) === here ? !here : !link.matches(DOORS)) return;
+    const toCreative = isCreative(href);
+    const withinCreative = here && toCreative;
+    const switching = here !== toCreative && link.matches(DOORS);
+    if (!withinCreative && !switching) return;
     warmed.add(link.pathname);
     try {
-      const page = new DOMParser().parseFromString(await (await fetch(href)).text(), "text/html");
-      const base = new URL(page.querySelector("base")?.getAttribute("href") ?? "", href), full = (url) => new URL(url, base).href;
+      const response = await fetch(href);
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const base = new URL(page.querySelector("base")?.getAttribute("href") ?? "", response.url), full = (url) => new URL(url, base).href;
+      // The pages share modules, and each entry can appear both as a script and a modulepreload.
+      const known = new Set(Array.from(document.querySelectorAll("script[src],link[href]"), (el) => el.src || el.href));
       for (const el of page.querySelectorAll('link:is([rel=stylesheet],[rel=modulepreload],[as=font]),script[src]')) {
+        const url = full(el.getAttribute(el.localName === "script" ? "src" : "href"));
+        if (known.has(url)) continue;
+        known.add(url);
         const l = document.createElement("link");
-        l.rel = "prefetch"; l.href = full(el.getAttribute(el.localName === "script" ? "src" : "href"));
+        l.rel = "prefetch"; l.href = url;
         if (el.getAttribute("as") === "font") { l.as = "font"; l.crossOrigin = ""; }
         document.head.append(l);
       }
