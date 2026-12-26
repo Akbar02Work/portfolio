@@ -122,6 +122,9 @@
       "destination": "/creative/voicenotes",
       "permanent": true
     },
+    { "source": "/creative/en.html", "destination": "/creative/en", "permanent": true },
+    { "source": "/creative/lumingo.en.html", "destination": "/creative/lumingo/en", "permanent": true },
+    { "source": "/creative/voicenotes.en.html", "destination": "/creative/voicenotes/en", "permanent": true },
     {
       "source": "/creative/",
       "has": [

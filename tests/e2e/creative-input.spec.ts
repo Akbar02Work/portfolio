@@ -53,6 +53,19 @@ test("Creative contacts return focus after Enter, Space and a menu handoff", asy
   await expect(burger).toBeFocused();
 });
 
+test("Creative keeps keyboard focus when clipboard access fails", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = () => false;
+  });
+  await page.goto("/creative/en");
+  await page.locator(".nav [data-contact]").press("Enter");
+  const button = page.locator("dialog.ct .cp").last();
+  await button.press("Enter");
+  await expect(page.locator("dialog.ct [role=status]")).toContainText("https://github.com/");
+  await expect(button).toBeFocused();
+});
+
 test("Creative transcript matches the spoken example, even without scripts", async ({ page, browser }) => {
   const fallback = await browser.newPage({ javaScriptEnabled: false });
   const check = async (target: Page, sample: string[], locale: string) => {

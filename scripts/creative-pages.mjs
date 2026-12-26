@@ -35,7 +35,6 @@ export function englishPage(html, page) {
   }
   if (page !== "index.html") { // the address is one step deeper, everything still loads relative to /creative/
     const base = document.createElement("base"); base.setAttribute("href", "../"); document.head.prepend(base);
-    for (const use of document.querySelectorAll('use[href="#logo"]')) use.setAttribute("href", `${page.replace(".html", "/en")}#logo`);
   }
   return dom.serialize();
 }

@@ -199,6 +199,18 @@ test("a late language module cannot reopen an expired greeting", async ({ page }
   await expect(page.locator(".hello-box")).toHaveCount(0);
 });
 
+test("a late English dictionary restores the saved scene after load, ahead of the URL fragment", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.addInitScript(() => sessionStorage.setItem("studio-scroll", "2"));
+  await page.route("**/js/en.js", async (route) => { await pending; await route.continue(); });
+  try {
+    await page.goto("/creative/en#about");
+  } finally { release(); }
+  await expect(page.locator(".nav[data-menu]")).toBeAttached();
+  await expect.poll(() => page.evaluate(() => [scrollY / innerHeight, history.scrollRestoration])).toEqual([2, "auto"]);
+});
+
 test("a legacy URL keeps parameters and resolves relative links in both languages", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });

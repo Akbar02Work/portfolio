@@ -54,9 +54,10 @@ test("Lumingo town remembers its guest: the coffee, the bridge and the next task
   // Playwright scroll the sticky scene past the cafe and disables the tray.
   await expect(page.locator(".ask.on")).toHaveCSS("transform", "none");
   await expect(page.locator(".again")).toBeInViewport({ ratio: 1 });
-  await page.locator(".again").click();
+  await page.locator(".again").press("Enter");
   await expect(page.locator(".order")).not.toHaveClass(/done/);
   await expect(page.locator(".tray .chip:enabled")).toHaveCount(4);
+  await expect(page.locator(".tray .chip").first()).toBeFocused();
 });
 
 /** Puts the pinned scene `n` of "Take a look inside the app" on the screen, 0 is its title. */

@@ -39,6 +39,31 @@ test("The wheel moves the page, a gentle trackpad moves it gently, and a press o
   }
 });
 
+test("An even trackpad stream is not taken for wheel clicks, a slow click still gets its distance", async ({ page }) => {
+  const from = await open(page, "/creative/voicenotes", 1);
+  for (let i = 0; i < 5; i++) { await push(page, { deltaY: 4.25 }); await page.clock.runFor(16); }
+  await page.clock.runFor(1000);
+  const moved = await top(page) - from;
+  expect(moved).toBeGreaterThan(5);
+  expect(moved).toBeLessThan(30);
+  await push(page, { deltaY: 4.25 });
+  await page.clock.runFor(1000);
+  expect(await top(page) - from - moved).toBeGreaterThan(25);
+});
+
+test("A second trackpad flick runs on even when the first has already settled", async ({ page }) => {
+  await open(page, "/creative/voicenotes", 1);
+  const tail = async () => {
+    for (let i = 0; i < 12; i++) { await push(page, { deltaY: 16 }); await page.clock.runFor(16); }
+    await page.clock.runFor(200);
+    const here = await top(page);
+    await page.clock.runFor(160);
+    return await top(page) - here;
+  };
+  expect(await tail()).toBe(0);
+  expect(await tail()).toBeGreaterThan(4);
+});
+
 test("Zoom, a sideways turn, an open dialog and reduced motion stay with the browser", async ({ page }) => {
   await open(page, "/creative/voicenotes");
   expect(await push(page, { ctrlKey: true })).toBe(true);

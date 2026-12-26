@@ -189,8 +189,10 @@ enhance(".town", (signal) => {
     $("h2", tell.parentNode).textContent = tr("Заказ принят"); tell.textContent = tr("Кофе с прошлого раза. Хотите, закажите ещё один."); sign(true);
     const again = $(".again", root); again.hidden = false;
     again.onclick = () => {
+      const focused = document.activeElement === again;
       done = false; again.hidden = true; sign(false); order.classList.remove("done"); shout.classList.remove("on");
       for (const c of chips) { home(c); c.disabled = false; }
+      if (focused) chips[0].focus({ preventScroll: true });
       $("h2", tell.parentNode).textContent = tr("Теперь закажите"); check(); seen = -1; loop.kick();
     };
   }
