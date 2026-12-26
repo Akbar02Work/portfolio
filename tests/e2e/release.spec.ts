@@ -18,24 +18,27 @@ test("serves localized static 404 pages with noindex and working home links", as
     const link = page.getByRole("link", { name: label, exact: true });
     await expect(link).toHaveAttribute("href", home);
     await link.click();
-    await expect(page).toHaveURL(`http://127.0.0.1:4173${home}`);
+    await expect(page).toHaveURL(home);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
 });
 
-test("retired links and English trailing slashes lead directly to existing pages", async ({ request }) => {
-  for (const [from, to] of [
-    ["/signal-lab", "/creative/"],
-    ["/signal-lab/", "/creative/"],
-    ["/old/easter", "/old/"],
-    ["/old/easter/", "/old/"],
-    ["/creative/en/", "/creative/en"],
-    ["/creative/lumingo/en/", "/creative/lumingo/en"],
-    ["/creative/voicenotes/en/", "/creative/voicenotes/en"],
+test("retired links, trailing slashes and old Creative HTML addresses lead directly to existing pages", async ({ request }) => {
+  for (const [from, to, status] of [
+    ["/signal-lab", "/creative/", 307],
+    ["/signal-lab/", "/creative/", 307],
+    ["/old/easter", "/old/", 307],
+    ["/old/easter/", "/old/", 307],
+    ["/creative/en/", "/creative/en", 307],
+    ["/creative/lumingo/en/", "/creative/lumingo/en", 307],
+    ["/creative/voicenotes/en/", "/creative/voicenotes/en", 307],
+    ["/creative/index.html", "/creative/", 308],
+    ["/creative/lumingo.html", "/creative/lumingo", 308],
+    ["/creative/voicenotes.html", "/creative/voicenotes", 308],
   ] as const) {
     const res = await request.get(from + "?ref=old", { maxRedirects: 0 });
-    expect(res.status(), from).toBe(307);
-    expect(res.headers().location).toBe(to + "?ref=old");
+    expect(res.status(), from).toBe(status);
+    expect(res.headers().location, from).toBe(to + "?ref=old");
     expect((await request.get(to, { maxRedirects: 0 })).status(), to).toBe(200);
   }
 });
@@ -129,14 +132,6 @@ test("a link to Creative carries the picture and the title of its page and langu
     expect(tag("og:title"), path).toContain(title);
     expect(/[а-яё]/i.test(tag("og:description")), path).toBe(!english);
     expect((await request.get(`/creative/${picture}`)).status()).toBe(200);
-  }
-});
-
-test("redirects old Creative HTML addresses to clean URLs", async ({ request }) => {
-  for (const [file, slug] of [["index", ""], ["lumingo", "lumingo"], ["voicenotes", "voicenotes"]]) {
-    const response = await request.get(`/creative/${file}.html?ref=portfolio`, { maxRedirects: 0 });
-    expect(response.status()).toBe(308);
-    expect(response.headers().location).toBe(`/creative/${slug}?ref=portfolio`);
   }
 });
 

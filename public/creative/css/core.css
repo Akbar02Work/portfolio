@@ -6,7 +6,9 @@ html.turn *{transition:none!important}
 *{box-sizing:border-box;min-width:0}
 /* navy: the footer and the contacts of every page, the text about me; --navy-word is a large word on it */
 :root{--navy:#12162e;--navy-ink:#fbf3e2;--navy-word:#fbf3e2;--up:#f0b941}html[data-theme=dark]{--navy:#0a0d1e;--navy-ink:#d3d8f0;--navy-word:#95a3ff;--up:#fbbd30}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+html{-webkit-text-size-adjust:100%}
+/* Smooth only once the page stands (html.boot, see early.js). A link from another page to #about opens there at once: a ride through the scenes would start their 3D and stall on the way. */
+:where(html:not(.boot)){scroll-behavior:smooth}
 body{margin:0;overflow-x:clip;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .wait img[data-screen],.pending-demo .demo img[data-screen],
 .vn.reel .fan img[loading=lazy],.show.live .fr img[loading=lazy]{display:none}
