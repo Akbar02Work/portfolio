@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const ci = Boolean(process.env.CI);
+const port = Number(process.env.PORT ?? 4173);
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -11,13 +12,13 @@ export default defineConfig({
   timeout: ci ? 90_000 : 30_000,
   expect: { timeout: ci ? 15_000 : 5_000 },
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: `http://127.0.0.1:${port}`,
     trace: { mode: "retain-on-first-failure", sources: false },
     screenshot: "only-on-failure",
   },
   webServer: {
     command: "node scripts/serve-static.mjs",
-    port: 4173,
+    port,
     reuseExistingServer: false,
     timeout: 120_000,
   },

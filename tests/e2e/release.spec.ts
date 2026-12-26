@@ -18,7 +18,7 @@ test("serves localized static 404 pages with noindex and working home links", as
     const link = page.getByRole("link", { name: label, exact: true });
     await expect(link).toHaveAttribute("href", home);
     await link.click();
-    await expect(page).toHaveURL(`http://127.0.0.1:4173${home}`);
+    await expect(page).toHaveURL(home);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
 });
