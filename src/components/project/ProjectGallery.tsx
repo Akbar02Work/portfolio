@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n/useI18n";
 import { useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { useTheme } from "@/hooks/useTheme";
+import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 
 const PANEL_ID = "project-screens";
 
@@ -47,15 +48,29 @@ const ProjectGallery = ({ project }: { project: Project }) => {
   const { scrollerRef, activeIndex, activeLoopIndex, loopCopies, middleStart, step, focusLoopIndex } = useLoopCarousel(total);
   const [nearby, setNearby] = useState<ReadonlySet<number>>(() => new Set());
 
+  useIsomorphicLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const focused = document.activeElement;
+    if (!scroller || (focused !== scroller && focused?.parentElement !== scroller)) return;
+    // Keep focus on the selected screen. The film and the temporary loop copies have no slide button.
+    const button = scroller.querySelector<HTMLElement>('figure[tabindex="0"]');
+    (button ?? scroller).focus({ preventScroll: true });
+  }, [activeLoopIndex, scrollerRef]);
+
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller || typeof IntersectionObserver === "undefined") return;
+    // Track physical copies separately so one leaving cannot hide its twin at the loop boundary.
+    const visible = new Set<number>();
     const obs = new IntersectionObserver((entries) => {
-      const hits: number[] = [];
-      for (const e of entries) if (e.isIntersecting) { hits.push(Number((e.target as HTMLElement).dataset.realIndex)); obs.unobserve(e.target); }
-      if (hits.length) setNearby((prev) => (hits.every((i) => prev.has(i)) ? prev : new Set([...prev, ...hits])));
+      for (const { target, isIntersecting } of entries) {
+        const index = Number((target as HTMLElement).dataset.loopIndex);
+        if (isIntersecting) visible.add(index);
+        else visible.delete(index);
+      }
+      setNearby(new Set(Array.from(visible, (index) => index % total)));
     }, { root: scroller, rootMargin: "0px 140px" });
-    scroller.querySelectorAll("[data-real-index]").forEach((item) => obs.observe(item));
+    scroller.querySelectorAll("[data-loop-index]").forEach((item) => obs.observe(item));
     return () => obs.disconnect();
   }, [scrollerRef, total]);
 
@@ -126,7 +141,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
             const deferImage = typeof IntersectionObserver !== "undefined" && !isActive && !nearby.has(screen.realIndex);
             return (
               <figure
-                key={screen.loopIndex} data-loop-index={screen.loopIndex} data-real-index={screen.realIndex}
+                key={screen.loopIndex} data-loop-index={screen.loopIndex}
                 role={isPlayer ? "group" : "button"} tabIndex={isActive && !isBuffer && !isPlayer ? 0 : -1}
                 aria-hidden={isBuffer} aria-label={t.project.showScreen(screen.realIndex + 1)} aria-pressed={isPlayer ? undefined : isActive}
                 onClick={() => { if (!isPlayer) focusLoopIndex(screen.loopIndex); }}
