@@ -24,7 +24,7 @@ const shelves = (p, w, rows, fn, c = C.wood) => rows.forEach((y, i) => { fn(i, y
 const DRAW = {
   glass(g, w, h) { g.fillStyle = "rgba(190,214,255,.2)"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(255,255,255,.34)"; for (const [a, b] of [[0.16, 0.13], [0.33, 0.045], [0.74, 0.09]]) { g.beginPath(); g.moveTo(w * a + h * 0.5, 0); g.lineTo(w * (a + b) + h * 0.5, 0); g.lineTo(w * (a + b) - h * 0.5, h); g.lineTo(w * a - h * 0.5, h); g.fill(); } },
   open(g, w, h, p) { p.line([[w * 0.2, 26], [w / 2, 5], [w * 0.8, 26]], 4); p.box(5, 24, w - 10, h - 30, C.cream, 12, 5); p.text("ABIERTO", w / 2, 73, 38, C.orange, w - 34); },
-  number(g, w, h, p) { p.dot(w / 2, h / 2, w / 2 - 5, C.navy, 5, h / 2 - 5); p.dot(w / 2, h / 2, w / 2 - 14, null, 0); p.text("15", w / 2, h / 2 + 18, 48, C.cream); },
+  number(g, w, h, p) { p.dot(w / 2, h / 2, w / 2 - 5, C.navy, 5, h / 2 - 5); p.text("15", w / 2, h / 2 + 18, 48, C.cream); },
   street(g, w, h, p) { p.box(5, 5, w - 10, h - 10, C.white, 14, 6); g.lineWidth = 7; g.strokeStyle = C.navy; g.strokeRect(22, 22, w - 44, h - 44); for (const x of [40, w - 40]) for (const y of [40, h - 40]) p.dot(x, y, 8, C.yellow, 0); p.text("CALLE DE", w / 2, 90, 44, C.navy); p.text("LA LUZ", w / 2, 146, 56, C.navy); },
   poster1(g, w, h, p) { p.box(4, 4, w - 8, h - 8, C.sky, 4, 5); p.dot(w / 2, 178, 82, C.yellow, 0); p.path("M52 306V214l-6-62 38 26q31-10 62 0l38-26-6 62v92z", C.white, 5); p.box(62, 206, 46, 24, INK, 9, 0); p.box(122, 206, 46, 24, INK, 9, 0); p.line([[104, 212], [126, 212]], 6); p.dot(115, 244, 6, C.orange, 0); p.box(7, 300, w - 14, h - 307, C.orange, 0, 0); p.text("EL GATO", w / 2, 336, 32, C.cream, w - 34); p.text("QUE VOLVIÓ", w / 2, 361, 17, INK, w - 60); },
   poster2(g, w, h, p) { p.box(4, 4, w - 8, h - 8, "#3a2c6e", 4, 5); for (const [x, y] of [[40, 60], [190, 40], [170, 150], [52, 180], [120, 34], [200, 220]]) p.dot(x, y, 4, C.yellow, 0); p.dot(w / 2, 312, 118, C.cream, 0); for (const [x, y, r] of [[76, 262, 13], [150, 246, 9], [120, 290, 16]]) p.dot(x, y, r, "#e6d3bd", 0); p.path("M115 54q34 40 30 104H85q-4-64 30-104z", C.red, 5); p.dot(115, 116, 14, C.blue, 5); p.path("M85 132l-24 34 26-6zM145 132l24 34-26-6z", C.yellow, 5); p.path("M98 162h34l-17 40z", C.orange, 5); p.box(7, 308, w - 14, h - 315, INK, 0, 0); p.text("LA LUNA", w / 2, 348, 36, C.yellow, w - 34); },
@@ -69,7 +69,7 @@ export const paper = (texts, words, pets, scale, lettering) => {
       g.strokeText(text, a / 2, above + edge); g.fillStyle = w.face; g.fillText(text, a / 2, above + edge);
     } });
   }
-  for (const p of pets) jobs.push({ key: p.n, w: 420, h: 420, draw(g) { const m = [p, ...pets].find((o) => o.m.naturalWidth)?.m; if (m) g.drawImage(m, 0, 0, 420, 420); } });
+  for (const p of pets) jobs.push({ key: p.n, w: 420, h: 420, draw(g) { const m = p.m.naturalWidth ? p.m : pets.find((o) => o.m.naturalWidth)?.m; if (m) g.drawImage(m, 0, 0, 420, 420); } });
   for (const [key, text, ink] of texts) { track(probe, 116, -0.03); jobs.push({ key, w: probe.measureText(text).width + 14, h: 132, draw(g, w) { track(g, 116, -0.03); g.textAlign = "center"; g.fillStyle = ink; g.fillText(text, w / 2, 108); } }); }
   for (const [key, [w, h]] of Object.entries(SHEET)) jobs.push({ key, w, h, draw: (g) => DRAW[key](g, w, h, tools(g, lettering)) });
   let x = 0, y = 0, row = 0; const gap = 8;

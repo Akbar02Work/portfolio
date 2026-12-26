@@ -113,7 +113,7 @@ async function verify(mode, id) {
     deployment = await read();
   }
   assert.equal(deployment.readyState, "READY", "Deployment failed or timed out");
-  const entries = [...creativeFiles()];
+  const entries = creativeFiles();
   for (const [path, expected] of entries) {
     const response = await run("vercel", "curl", path, "--deployment", id, "--",
       "--silent", "--max-time", "25", "--write-out", marker + "%{http_code} %{content_type}");
@@ -132,7 +132,7 @@ async function verify(mode, id) {
     const main = await github("branches/main");
     verifyRelease(candidate, { project, latest: latest.deployments[0], main, workflow, check });
   }
-  console.log(JSON.stringify({ ...candidate, url: deployment.url, checked: entries.length, at: new Date().toISOString() }));
+  console.log(JSON.stringify({ ...candidate, url: deployment.url, checked: entries.size, at: new Date().toISOString() }));
 }
 
 if (import.meta.main) await verify(...process.argv.slice(2));

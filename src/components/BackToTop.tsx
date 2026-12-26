@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { clsx as cn } from "clsx";
 import { scrollBehavior } from "@/lib/motion";
 import { useI18n } from "@/i18n/useI18n";
 import { LocalizedText } from "@/components/ui/LocalizedText";

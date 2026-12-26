@@ -4,13 +4,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
-import { fileURLToPath } from "node:url";
 
 import { checkProjectCycles } from "../check-cycles.mjs";
 import { escapeHtml, renderRouteHtml, stripRouteSeo } from "../prerender.ts";
 import { projectsCatalogByLocale } from "../../src/data/projectCatalog.ts";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = path.resolve(import.meta.dirname, "../..");
 const distDir = path.join(root, "dist");
 const publicDir = path.join(root, "public");
 

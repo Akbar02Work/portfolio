@@ -2,12 +2,11 @@
 import { createServer } from "node:http";
 import { open, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 
 const gzipAsync = promisify(gzip);
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const mimeTypes = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".map": "application/json", ".xml": "application/xml", ".txt": "text/plain; charset=utf-8",
@@ -24,13 +23,13 @@ export const compileRoute = (source) => {
 };
 
 /** The `has` conditions of a rule; only query parameters are used here. */
-export const meets = (rule, params) => (rule.has ?? []).every(({ type, key, value }) => type === "query" && params.has(key) && (value === undefined || params.get(key) === value));
+const meets = (rule, params) => (rule.has ?? []).every(({ type, key, value }) => type === "query" && params.has(key) && (value === undefined || params.get(key) === value));
 
-export const isSafePathname = (pathname) =>
+const isSafePathname = (pathname) =>
   pathname.startsWith("/") && !pathname.includes("\0") && !pathname.split("/").some((s) => s === "." || s === "..");
 
 /** Parse RFC 9110 single byte-range (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`). */
-export const parseRange = (header, size) => {
+const parseRange = (header, size) => {
   const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
   if (!m || (!m[1] && !m[2]) || size <= 0) return null;
   let start, end;
@@ -45,10 +44,9 @@ export const parseRange = (header, size) => {
   return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start < size && end >= start ? { start, end } : null;
 };
 
-export async function createStaticServer({
-  dist = path.resolve(root, process.env.PORTFOLIO_DIST_DIR ?? "dist"),
-  configPath = path.resolve(root, process.env.PORTFOLIO_CONFIG ?? "vercel.json"),
-} = {}) {
+export async function createStaticServer() {
+  const dist = path.resolve(root, process.env.PORTFOLIO_DIST_DIR ?? "dist");
+  const configPath = path.resolve(root, process.env.PORTFOLIO_CONFIG ?? "vercel.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const headerRules = (config.headers ?? []).map((r) => ({ re: compileRoute(r.source), headers: r.headers }));
   const redirectRules = (config.redirects ?? []).map((r) => ({ re: compileRoute(r.source), ...r }));
@@ -130,7 +128,7 @@ export async function createStaticServer({
   });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const port = Number(process.env.PORT ?? 4173), server = await createStaticServer();
   server.listen(port, "127.0.0.1", () => console.log(`Static release preview: http://127.0.0.1:${port}`));
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.close());

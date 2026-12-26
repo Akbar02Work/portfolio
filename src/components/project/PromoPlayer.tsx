@@ -13,14 +13,12 @@ const HIDE_AFTER_MS = 2200;
 const SEEK_STEP = 5;
 const ICON = "h-[18px] w-[18px]";
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const formatTime = (seconds: number): string => {
+const formatTime = (seconds: number): string => {
   const whole = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 };
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const clampSeekTime = (time: number, duration: number): number | null =>
+const clampSeekTime = (time: number, duration: number): number | null =>
   Number.isFinite(duration) && duration >= 0 && Number.isFinite(time) ? Math.min(duration, Math.max(0, time)) : null;
 
 const fsEl = () => document.fullscreenElement ?? (document as WebkitDoc).webkitFullscreenElement ?? null;
@@ -162,7 +160,7 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
 
   return (
     <div
-      ref={rootRef} data-no-drag="" data-controls={hidden ? "hidden" : "visible"}
+      ref={rootRef} data-no-drag=""
       onPointerMove={(e) => {
         if (e.pointerType === "touch") return;
         uiRef.current.lastPointer = e.pointerType;

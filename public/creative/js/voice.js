@@ -179,7 +179,7 @@ enhance(".story", (signal) => {
   const cream = $(".cream"), paint = $(".paint"), place = $(".place"), steps = $$(".steps li"), tintBox = $(".tint"), pick = $(".pick"), grab = $(".grab"), fin = $(".fin"), logo = $(".logo"), disc = $(".disc");
   poses = POSE();
   /* One way to appear and to leave for every text: word by word up into place, then on up and away (css: .wo). */
-  const words = (el, i = 0, each = 1) => {
+  const words = (el, i, each = 1) => {
     for (const n of [...el.childNodes]) {
       if (n.nodeType === 1) { n.classList.add("wo"); n.style.setProperty("--o", i); i += each; continue; }
       n.replaceWith(...n.textContent.split(/([ \n]+)/).filter(Boolean).map((w) => { if (!w.trim()) return " "; const o = document.createElement("span"); o.className = "wo"; o.textContent = w; o.style.setProperty("--o", i); i += each; return o; }));
@@ -198,10 +198,10 @@ enhance(".story", (signal) => {
   };
   /* On a phone the text lies under the phone. Whatever height is left over is shared above and below the pair. */
   const center = () => {
-    const scenes = [ends, ...steps.map((l) => [l]), [place], [tintBox]], end = (el) => (el === place ? Math.max(...$$(".col", el).map(end)) : el.offsetTop + el.offsetHeight);
-    for (const el of scenes.flat()) el.style.removeProperty("--dy");
-    drop = scenes.map((g) => (wide() ? 0 : Math.max(0, Math.round((Math.min(st.clientHeight, innerHeight) - 24 - Math.max(...g.map(end))) / 2))));
-    scenes.forEach((g, i) => g.forEach((el) => { if (drop[i]) el.style.setProperty("--dy", `${drop[i]}px`); }));
+    const end = (el) => (el === place ? Math.max(...$$(".col", el).map(end)) : el.offsetTop + el.offsetHeight);
+    for (const el of CUES.flat()) el.style.removeProperty("--dy");
+    drop = CUES.map((g) => (wide() ? 0 : Math.max(0, Math.round((Math.min(st.clientHeight, innerHeight) - 24 - Math.max(...g.map(end))) / 2))));
+    CUES.forEach((g, i) => g.forEach((el) => { if (drop[i]) el.style.setProperty("--dy", `${drop[i]}px`); }));
   };
   const START = [0, FIRST, FIND, CHAT, PLACE, PAINT, FIN, LENGTH];
   story.chapters = ["Запись", "Заметка", "Поиск", "Чат", "Обработка", "Цвет", "AI Voice Notes"].map((name, i) => [START[i] / LENGTH, tr(name)]); // the scrollbar tells them (public/door/rail.js)

@@ -6,7 +6,7 @@ export const shore = ({ t, M, print, sign, laundry, CLOCK }) => {
   const { box, pull, puffy, tube, turned, ball, face, stroke, plate, skin, post } = t, PI = Math.PI;
   const flat = (p, y, c, k) => t.quiet(() => face(p.map(([x, z]) => [x, y, z]), [0, 1, 0], c, k));
   /** Foam round something in the water: a few crescents with pointed ends. */
-  const foam = (x, z, rx, rz, w = 0.14, seed = 1, arcs = 4, n = 8) => { for (let k = 0; k < arcs; k++) { const from = (k / arcs) * PI * 2 + seed * 1.3, long = (PI * 2 / arcs) * (0.62 + 0.24 * Math.sin(seed * 3 + k * 2)), at = (i, s) => { const u = i / n, a = from + u * long, g = Math.sin(u * PI) * w * s + (k % 2) * w * 0.5; return [x + Math.cos(a) * (rx + g), z + Math.sin(a) * (rz + g)]; }; for (let i = 0; i < n; i++) flat([at(i, -0.35), at(i + 1, -0.35), at(i + 1, 0.65), at(i, 0.65)], WATER + 0.014, C.white); } };
+  const foam = (x, z, rx, rz, w, seed, arcs = 4, n = 8) => { for (let k = 0; k < arcs; k++) { const from = (k / arcs) * PI * 2 + seed * 1.3, long = (PI * 2 / arcs) * (0.62 + 0.24 * Math.sin(seed * 3 + k * 2)), at = (i, s) => { const u = i / n, a = from + u * long, g = Math.sin(u * PI) * w * s + (k % 2) * w * 0.5; return [x + Math.cos(a) * (rx + g), z + Math.sin(a) * (rz + g)]; }; for (let i = 0; i < n; i++) flat([at(i, -0.35), at(i + 1, -0.35), at(i + 1, 0.65), at(i, 0.65)], WATER + 0.014, C.white); } };
   /** A thin sheet with an outline: a sail or a flag. `rows` of points, thick along z. */
   const sheet = (rows, c, th = 0.03) => skin(rows.map((r) => [...r.map(([x, y, z]) => [x, y, z + th / 2]), ...[...r].reverse().map(([x, y, z]) => [x, y, z - th / 2])]), c, { smooth: false, caps: true });
 
@@ -28,7 +28,12 @@ export const shore = ({ t, M, print, sign, laundry, CLOCK }) => {
   });
 
   /* ---------- The island ---------- */
-  const IX = ISLAND, IZ = 4.4, R = (a) => 6.6 + 0.42 * Math.sin(2 * a + 1) + 0.3 * Math.sin(3 * a + 0.4) + 0.16 * Math.sin(5 * a + 2), coast = (k, y, n = 44) => Array.from({ length: n }, (_, i) => { const a = (i / n) * PI * 2; return [IX + Math.cos(a) * R(a) * k, y, IZ + Math.sin(a) * R(a) * k]; });
+  const IX = ISLAND, IZ = 4.4, coastSteps = 44;
+  const coast = (k, y) => Array.from({ length: coastSteps }, (_, i) => {
+    const a = (i / coastSteps) * PI * 2;
+    const radius = 6.6 + 0.42 * Math.sin(2 * a + 1) + 0.3 * Math.sin(3 * a + 0.4) + 0.16 * Math.sin(5 * a + 2);
+    return [IX + Math.cos(a) * radius * k, y, IZ + Math.sin(a) * radius * k];
+  });
   const palm = (x, y, z, h, bend, seed) => {
     const r = dice(seed), top = [x + bend, y + h, z]; t.pen(0.8, () => tube(Array.from({ length: 23 }, (_, i) => { const k = i / 22; return [x + bend * k * k, y + h * k, z]; }), (k) => mix(0.24, 0.13, k) * (Math.round(k * 22) % 2 ? 1.12 : 0.92), C.wood2, { n: 9 }));
     t.at(top, {}, () => {
@@ -39,9 +44,17 @@ export const shore = ({ t, M, print, sign, laundry, CLOCK }) => {
   const rock = (x, y, z, s, seed) => { const r = dice(seed), n = 7; t.pen(0.8, () => skin([1, 0.94, 0.55, 0.08].map((k, i) => Array.from({ length: n }, (_, j) => { const a = (j / n) * PI * 2 + i * 0.2, q = s * k * (0.85 + r() * 0.3); return [x + Math.cos(a) * q, y + s * [-0.3, 0.25, 0.62, 0.72][i] * (0.9 + r() * 0.2), z + Math.sin(a) * q * 0.8]; })), ["#b9b3c9", "#cdc6da", "#a79fbb"][seed % 3], { smooth: false, caps: true })); };
   t.chunk("island", () => {
     t.pen(0.9, () => { skin([coast(1.16, -2.7), coast(1.03, -1.62), coast(0.97, -1.2)], tone(C.sand, 0.86), {}); skin([coast(0.97, -1.2), coast(0.9, -0.42), coast(0.82, -0.08), coast(0.72, 0)], C.sand, {}); }); t.bare(() => face(coast(0.72, 0), [0, 1, 0], C.sand));
-    { const n = 44, at = (i, k) => { const p = coast(1, 0)[i % n], g = 1.06 + k * (0.035 + 0.02 * Math.sin(i * 1.3)); return [IX + (p[0] - IX) * g, IZ + (p[2] - IZ) * g]; }; for (let i = 0; i < n; i++) flat([at(i, 0), at(i + 1, 0), at(i + 1, 1), at(i, 1)], WATER + 0.016, C.white); for (let i = 0; i < n; i++) if (i % 5) flat([at(i, 2.4), at(i + 1, 2.4), at(i + 1, 3), at(i, 3)], WATER + 0.013, tone(C.blue, 1.5)); }
+    const shoreline = coast(1, 0);
+    const at = (i, k) => {
+      const p = shoreline[i % coastSteps], g = 1.06 + k * (0.035 + 0.02 * Math.sin(i * 1.3));
+      return [IX + (p[0] - IX) * g, IZ + (p[2] - IZ) * g];
+    };
+    for (let i = 0; i < coastSteps; i++) flat([at(i, 0), at(i + 1, 0), at(i + 1, 1), at(i, 1)], WATER + 0.016, C.white);
+    for (let i = 0; i < coastSteps; i++) if (i % 5) flat([at(i, 2.4), at(i + 1, 2.4), at(i + 1, 3), at(i, 3)], WATER + 0.013, tone(C.blue, 1.5));
     // grass, tufts, rocks and shells
-    t.pen(0.7, () => skin([1, 0.93, 0.7, 0.35].map((k, i) => Array.from({ length: 26 }, (_, j) => { const a = (j / 26) * PI * 2, q = (3.1 + 0.3 * Math.sin(a * 3 + 1) + 0.2 * Math.sin(a * 5)) * k; return [IX + 1.7 + Math.cos(a) * q * 1.12, [-0.02, 0.2, 0.4, 0.5][i], 2.5 + Math.sin(a) * q * 0.8]; })), "#6db37c", {})); t.bare(() => face(Array.from({ length: 26 }, (_, j) => { const a = (j / 26) * PI * 2, q = (3.1 + 0.3 * Math.sin(a * 3 + 1) + 0.2 * Math.sin(a * 5)) * 0.35; return [IX + 1.7 + Math.cos(a) * q * 1.12, 0.5, 2.5 + Math.sin(a) * q * 0.8]; }), [0, 1, 0], "#6db37c"));
+    const grass = [1, 0.93, 0.7, 0.35].map((k, i) => Array.from({ length: 26 }, (_, j) => { const a = (j / 26) * PI * 2, q = (3.1 + 0.3 * Math.sin(a * 3 + 1) + 0.2 * Math.sin(a * 5)) * k; return [IX + 1.7 + Math.cos(a) * q * 1.12, [-0.02, 0.2, 0.4, 0.5][i], 2.5 + Math.sin(a) * q * 0.8]; }));
+    t.pen(0.7, () => skin(grass, "#6db37c"));
+    t.bare(() => face(grass.at(-1), [0, 1, 0], "#6db37c"));
     const r = dice(77); t.pen(0.45, () => { for (let i = 0; i < 16; i++) { const a = r() * PI * 2, q = r() * 2.7, x = IX + 1.7 + Math.cos(a) * q, z = 2.7 + Math.sin(a) * q * 0.75; for (const d of [-0.3, 0, 0.3]) t.at([x, 0.12 + (1 - q / 3) * 0.3, z], { rz: d, ry: d * 2 }, () => pull("z", [[-0.04, 0], [0.04, 0], [0, 0.34]], -0.01, 0.01, i % 2 ? C.leaf : C.leaf3)); } });
     rock(IX - 4.6, -1.15, 9.3, 0.85, 1); rock(IX - 3.6, -1.2, 9.9, 0.55, 2); rock(IX + 5.7, -0.9, 7.2, 1.0, 3); rock(IX + 6.5, -1.3, 6.0, 0.6, 4); rock(IX + 5.4, -0.4, 0.4, 0.8, 5); rock(IX - 5.2, -0.6, 0.2, 0.7, 7);
     for (const [x, z, c, s] of [[IX - 2.2, 7.6, C.orange, 0.2], [IX + 3.6, 7.3, C.pink, 0.17]]) t.at([x, 0.02, z], { rx: -PI / 2, rz: 0.4 }, () => t.pen(0.45, () => pull("z", Array.from({ length: 10 }, (_, j) => { const a = (j * PI) / 5, q = j % 2 ? s * 0.42 : s; return [Math.cos(a) * q, Math.sin(a) * q]; }), 0, 0.05, c)));

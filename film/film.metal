@@ -206,7 +206,7 @@ C records(Tex ui,Tex tx,V p,float b){
  }
  return c;
 }
-C stickerwall(Tex tx,Tex av,V p,float b){
+C stickerwall(Tex tx,V p,float b){
  float snap=spring(11.91,13.09,b), f=out(12.1,13.6,b),ox=zip(14.37,15.97,b);
  float lift=zip(16.86,17.92,b),zoom=zip(18.64,20.18,b);
  C c=backdrop(p,b);
@@ -449,10 +449,10 @@ kernel void film(texture2d<float,access::write> dst [[texture(0)]],Tex home [[te
   else if(b<11.91)c=records(ui,type,p,b);
   else if(b<12.33){
    float split=mask(length(p)-1020.*ease(11.91,12.35,b));
-   c=mix(records(ui,type,p,b),stickerwall(type,avatar,p,b),split);
+   c=mix(records(ui,type,p,b),stickerwall(type,p,b),split);
   }
   else if(b<19.92){
-   c=stickerwall(type,avatar,p,b);
+   c=stickerwall(type,p,b);
    float d=dot(p,normalize(V(-1.,1.)))-mix(-996.,996.,ease(19.27,19.92,b));
    c=mix(c,C(.024),mask(d));
   }

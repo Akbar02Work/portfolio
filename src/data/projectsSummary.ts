@@ -24,10 +24,8 @@ const cardCopy: Record<Locale, Partial<Record<string, { lead: string; summary: s
   },
 };
 
-const leadsFor = (slug: string) => ({ en: cardCopy.en[slug]?.lead, ru: cardCopy.ru[slug]?.lead });
-
 const cardsFor = (locale: Locale) => projectsCatalogByLocale[locale].map((p) => ({
-  title: p.title, slug: p.slug, leads: leadsFor(p.slug),
+  title: p.title, slug: p.slug, leads: { en: cardCopy.en[p.slug]?.lead, ru: cardCopy.ru[p.slug]?.lead },
   summary: cardCopy[locale][p.slug]?.summary ?? p.description,
   year: p.year, media: p.media, cover: p.cover, promo: p.promo, image: p.coverImage,
 }));

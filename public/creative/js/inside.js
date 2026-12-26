@@ -1,12 +1,8 @@
 // The layers of the app: the pointer on a layer or on its name lifts it out of the pile.
-import { $$, calm, enhance } from "./core.js";
+import { $$, makeHeadingButtons, calm, enhance } from "./core.js";
 
 enhance(".in", () => {
-  for (const title of $$(".tell h3")) {
-    const button = document.createElement("button");
-    button.append(...title.childNodes);
-    title.append(button);
-  }
+  makeHeadingButtons(".tell h3");
   const layers = $$(".lay"), items = $$(".tell li"), box = document.querySelector(".in"), GAP = 62;
   let now = -1, apart = calm;
   const place = () => layers.forEach((l, i) => { // the first one lies on top; its neighbours step aside to show the open one

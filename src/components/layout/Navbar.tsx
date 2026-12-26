@@ -11,11 +11,10 @@ import { stripLocale } from "@/i18n/locales";
 import { useActiveSection } from "@/hooks/useActiveSection";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
 import { useProjectsMenu } from "@/hooks/useProjectsMenu";
+import { LazyContactDialog, loadContactDialog } from "@/components/contact/lazyContactDialog";
 
-const loadContactDialog = () => import("@/components/contact/ContactDialog").then((m) => ({ default: m.ContactDialog }));
 const loadHiddenVersions = () => import("@/components/layout/navbar/HiddenVersionsDialog").then((m) => ({ default: m.HiddenVersionsDialog }));
 const loadMobileMenu = () => import("@/components/layout/navbar/MobileMenu").then((m) => ({ default: m.MobileMenu }));
-const LazyContactDialog = lazy(loadContactDialog);
 const LazyHiddenVersionsDialog = lazy(loadHiddenVersions);
 const LazyMobileMenu = lazy(loadMobileMenu);
 
@@ -37,7 +36,8 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
     isHome, pathname: location.pathname, sectionIds: navSectionIds,
     detailSection: getDetailActiveSection(location.pathname), homeSection: "home", offsetPx: 120,
   });
-  const projectsMenu = useProjectsMenu({ projects: projectsSummaryByLocale[locale] });
+  const projects = projectsSummaryByLocale[locale];
+  const projectsMenu = useProjectsMenu();
 
   useEffect(() => {
     setMobileOpen(false); setContactOpen(false); setHiddenOpen(false);
@@ -94,7 +94,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
           <Link ref={logoRef} to={homePath} state={{ scrollTo: "home" }} onClick={handleLogoClick} onPointerEnter={() => void loadHiddenVersions()} className="relative z-10 flex items-center space-x-3">
             <LogoMark />
           </Link>
-          <DesktopNav activeSection={activeSection} handleNavItemClick={handleNavItemClick} closeMobileMenu={() => setMobileOpen(false)} projectsMenu={projectsMenu} onContactClick={openContact} onContactIntent={() => void loadContactDialog()} />
+          <DesktopNav activeSection={activeSection} handleNavItemClick={handleNavItemClick} closeMobileMenu={() => setMobileOpen(false)} projects={projects} projectsMenu={projectsMenu} onContactClick={openContact} onContactIntent={() => void loadContactDialog()} />
           <div className="flex items-center gap-2 min-[901px]:hidden">
             <VersionSwitch />
             <button
@@ -111,7 +111,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
 
       {mobileMounted && (
         <Suspense fallback={null}>
-          <LazyMobileMenu activeSection={activeSection} handleLogoClick={handleLogoClick} handleNavItemClick={handleNavItemClick} mobileMenuOpen={mobileOpen} setMobileMenuOpen={setMobileOpen} projectMenu={projectsMenu.projectMenu} onContactClick={openContact} onCloseAutoFocus={onMobileCloseAutoFocus} />
+          <LazyMobileMenu activeSection={activeSection} handleLogoClick={handleLogoClick} handleNavItemClick={handleNavItemClick} mobileMenuOpen={mobileOpen} setMobileMenuOpen={setMobileOpen} projectMenu={projects} onContactClick={openContact} onCloseAutoFocus={onMobileCloseAutoFocus} />
         </Suspense>
       )}
       {contactMounted && <Suspense fallback={null}><LazyContactDialog open={contactOpen} onOpenChange={setContactOpen} returnFocusRef={contactReturnFocusRef} /></Suspense>}

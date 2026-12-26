@@ -1,9 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-export function extractInitialAssets(html) {
+function extractInitialAssets(html) {
   const clean = html.replace(/<!--[\s\S]*?-->/g, "");
   const refs = Array.from(
     clean.matchAll(/<(?:script|link)\b(?![^>]*\brel\s*=\s*["']?prefetch\b)[^>]*(?:src|href)\s*=\s*["']?([^"'\s>]+)/gi),
@@ -12,12 +11,12 @@ export function extractInitialAssets(html) {
   return [...new Set(
     refs
       .filter((ref) => /\/assets\/[^?#]+\.(?:js|css)(?:[?#].*)?$/.test(ref))
-      .map((ref) => ref.split("/assets/")[1]?.split(/[?#]/)[0])
+      .map((ref) => ref.split("/assets/")[1].split(/[?#]/)[0])
       .filter(Boolean),
   )];
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const maxKb = Number(process.env.MAX_BUNDLE_SIZE_KB ?? 150);
   const args = process.argv.slice(2);
   const checkAll = args.includes("--all");

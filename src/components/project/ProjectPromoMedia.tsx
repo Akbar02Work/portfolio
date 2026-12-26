@@ -6,8 +6,8 @@ import { lazy, Suspense } from "react";
 
 const PromoPlayer = lazy(() => import("./PromoPlayer"));
 
-export const ProjectPromoMedia = ({ promo, playable = false, className = "w-44 md:w-64" }: {
-  promo: ProjectPromo; playable?: boolean; className?: string;
+export const ProjectPromoMedia = ({ promo, playable = false, className }: {
+  promo: ProjectPromo; playable?: boolean; className: string;
 }) => {
   const { theme } = useTheme();
   const media = promo[theme];

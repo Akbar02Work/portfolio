@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, type LinkProps, type NavigateOptions, type To } from "react-router-dom";
 import { prefersReducedMotion } from "@/lib/motion";
+import { hasModifier } from "@/lib/click";
 
 type TransitionPhase = "idle" | "cover" | "reveal";
 type PageTransitionContextValue = {
@@ -105,7 +106,7 @@ export function ViewTransitionLink({ onClick, to, replace, state, preventScrollR
       to={to} replace={replace} state={state} preventScrollReset={preventScrollReset} relative={relative}
       onClick={(e) => {
         onClick?.(e);
-        if (rest.reloadDocument || (rest.target && rest.target !== "_self") || e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey) return;
+        if (rest.reloadDocument || (rest.target && rest.target !== "_self") || e.defaultPrevented || e.button !== 0 || hasModifier(e)) return;
         e.preventDefault();
         if (ctx) ctx.navigateWithTransition(to, { replace, state, preventScrollReset, relative });
         else navigate(to, { replace, state, preventScrollReset, relative });

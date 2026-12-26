@@ -22,7 +22,7 @@ const toProject = (p: (typeof projectsCatalogByLocale.en)[number]): Project => (
   screens: p.gallery.map((s, i) => ({
     id: `${p.slug}-${i + 1}`, title: s.caption, image: s.imageUrl, darkImage: s.darkImageUrl, device: s.device,
   })),
-  links: { ...p.links }, engineeringNote: p.engineeringNote,
+  links: p.links, engineeringNote: p.engineeringNote,
 });
 
 export const projectsByLocale: Record<Locale, Project[]> = {

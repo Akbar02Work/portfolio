@@ -2,10 +2,9 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { SITE_URL } from "@/data/siteMetadata";
 import { useI18n } from "@/i18n/useI18n";
-import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath } from "@/i18n/locales";
-import { withBase } from "@/lib/urls";
+import { LOCALES, OG_IMAGE, OG_LOCALE, localizePath } from "@/i18n/locales";
+import { trimSlash, withBase } from "@/lib/urls";
 
-const normalizePathname = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p);
 const absoluteUrl = (path: string) => new URL(withBase(path), SITE_URL).href;
 type HeadTag = ["meta" | "link", Record<string, string>];
 const SEO_ATTR = "data-seo";
@@ -28,20 +27,20 @@ export const syncHeadTags = (tags: HeadTag[]) => {
 export const PageSeo = ({ title, description, image, noIndex = false }: { title?: string; description?: string; image?: string; noIndex?: boolean }) => {
   const { pathname } = useLocation();
   const { locale, t } = useI18n();
-  const cleanPath = normalizePathname(pathname);
+  const cleanPath = trimSlash(pathname);
   const pageTitle = title ?? t.seo.homeTitle, pageDescription = description ?? t.seo.homeDescription;
   const canonicalUrl = absoluteUrl(cleanPath), imageUrl = absoluteUrl(image ?? OG_IMAGE[locale]);
-  const lang = HTML_LANG[locale], ogLocale = OG_LOCALE[locale], siteName = t.seo.siteName;
+  const ogLocale = OG_LOCALE[locale], siteName = t.seo.siteName;
 
   useEffect(() => {
     document.title = pageTitle;
-    document.documentElement.lang = lang;
+    document.documentElement.lang = locale;
     syncHeadTags([
       ["meta", { name: "title", content: pageTitle }], ["meta", { name: "description", content: pageDescription }],
       ["meta", { name: "robots", content: noIndex ? "noindex, nofollow" : "index, follow" }],
       ["link", { rel: "canonical", href: canonicalUrl }],
       ...(noIndex ? [] : [
-        ...LOCALES.map((alt): HeadTag => ["link", { rel: "alternate", hreflang: HTML_LANG[alt], href: absoluteUrl(localizePath(cleanPath, alt)) }]),
+        ...LOCALES.map((alt): HeadTag => ["link", { rel: "alternate", hreflang: alt, href: absoluteUrl(localizePath(cleanPath, alt)) }]),
         ["link", { rel: "alternate", hreflang: "x-default", href: absoluteUrl(localizePath(cleanPath, "en")) }] as HeadTag,
       ]),
       ["meta", { property: "og:type", content: "website" }], ["meta", { property: "og:url", content: canonicalUrl }],
@@ -50,7 +49,7 @@ export const PageSeo = ({ title, description, image, noIndex = false }: { title?
       ["meta", { name: "twitter:card", content: "summary_large_image" }], ["meta", { name: "twitter:url", content: canonicalUrl }],
       ["meta", { name: "twitter:title", content: pageTitle }], ["meta", { name: "twitter:description", content: pageDescription }], ["meta", { name: "twitter:image", content: imageUrl }],
     ]);
-  }, [canonicalUrl, cleanPath, imageUrl, lang, noIndex, ogLocale, pageDescription, pageTitle, siteName]);
+  }, [canonicalUrl, cleanPath, imageUrl, locale, noIndex, ogLocale, pageDescription, pageTitle, siteName]);
 
   return null;
 };

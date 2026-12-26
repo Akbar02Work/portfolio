@@ -1,7 +1,8 @@
 import { isAllowedExternalUrl } from "@/lib/externalLinks";
 import { sanitizeUrl } from "@/lib/urlSanitizer";
 
-export const CONTACT_EMAIL = "Akbar02work@gmail.com";
+export const EMAIL_USER = "Akbar02work", EMAIL_DOMAIN = "@gmail.com";
+export const CONTACT_EMAIL = EMAIL_USER + EMAIL_DOMAIN;
 export const EMAIL_HREF = `mailto:${CONTACT_EMAIL.toLowerCase()}`;
 export type ContactLink = { id: "telegram" | "linkedin" | "github"; label: string; handle: string; href: string };
 

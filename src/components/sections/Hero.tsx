@@ -1,14 +1,13 @@
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowUpRight, Download, User } from "lucide-react";
-import { lazy, Suspense, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { withBase } from "@/lib/urls";
 import { rememberLocale, useI18n } from "@/i18n/useI18n";
 import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "@/data/heroPortrait";
 import { eagerPictureRef } from "@/lib/picture";
 import { getCreativeUrl } from "@/constants/siteVersions";
+import { LazyContactDialog, loadContactDialog } from "@/components/contact/lazyContactDialog";
 
-const loadContactDialog = () => import("@/components/contact/ContactDialog").then((m) => ({ default: m.ContactDialog }));
-const LazyContactDialog = lazy(loadContactDialog);
 const CTA = "touch-no-ring select-none h-[3.25rem] px-6 lg:px-8 rounded-full text-[0.9375rem] font-medium flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-volt-ink dark:focus-visible:outline-volt";
 
 export const Hero = () => {

@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { HOME_DESCRIPTION, HOME_TITLE, SITE_URL } from "../../src/data/siteMetadata";
+import { SITE_URL } from "../../src/data/siteMetadata";
 import { messages } from "../../src/i18n/messages";
 
 const ru = messages.ru;
@@ -32,10 +32,10 @@ test("follows the editorial project detail flow with consistent route metadata",
   await expect(ogImage).toHaveAttribute("content", `${SITE_URL}/og-voicenotes.png`);
 
   await page.getByRole("link", { name: "Back to projects", exact: true }).click();
-  await expect(page).toHaveTitle(HOME_TITLE);
+  await expect(page).toHaveTitle(messages.en.seo.homeTitle);
   await expect(canonical).toHaveAttribute("href", `${SITE_URL}/`);
-  await expect(description).toHaveAttribute("content", HOME_DESCRIPTION);
-  await expect(ogTitle).toHaveAttribute("content", HOME_TITLE);
+  await expect(description).toHaveAttribute("content", messages.en.seo.homeDescription);
+  await expect(ogTitle).toHaveAttribute("content", messages.en.seo.homeTitle);
 });
 
 test("persists theme across reload", async ({ page }) => {

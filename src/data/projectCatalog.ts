@@ -149,12 +149,12 @@ export const projectsCatalog: CatalogProject[] = projectDefinitions.map((project
   coverImage: project.gallery[0]?.imageUrl ?? "",
 }));
 
-const localizeProject = (project: CatalogProject, locale: Locale): CatalogProject => {
-  const tr = locale === "ru" ? projectTranslationsRu[project.slug] : undefined;
+const localizeRussianProject = (project: CatalogProject): CatalogProject => {
+  const tr = projectTranslationsRu[project.slug];
   if (!tr) return project;
   const { mediaAlt, promoAlt, website, galleryCaptions, ...fields } = tr;
   const gallery = galleryCaptions
-    ? galleryBySlug[project.slug]?.(galleryCaptions, locale) ?? project.gallery
+    ? galleryBySlug[project.slug]?.(galleryCaptions, "ru") ?? project.gallery
     : project.gallery;
   return {
     ...project,
@@ -169,5 +169,5 @@ const localizeProject = (project: CatalogProject, locale: Locale): CatalogProjec
 
 export const projectsCatalogByLocale: Record<Locale, CatalogProject[]> = {
   en: projectsCatalog,
-  ru: projectsCatalog.map((p) => localizeProject(p, "ru")),
+  ru: projectsCatalog.map(localizeRussianProject),
 };

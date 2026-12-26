@@ -4,12 +4,11 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { STRAY, neighbours, releaseCreative } from "../creative-pages.mjs";
 import { compileRoute } from "../serve-static.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = path.resolve(import.meta.dirname, "../..");
 const dist = path.join(root, "dist"), pub = path.join(root, "public");
 const config = JSON.parse(readFileSync(path.join(root, "vercel.json"), "utf8"));
 

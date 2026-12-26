@@ -440,10 +440,10 @@ enhance(".town", (signal) => {
   };
   const point = (e) => {
     if (!world) return;
-    const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = world?.sign(x, y);
+    const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, s = world.sign(x, y);
     if (!calm && e.pointerType === "mouse") {
       aim = [x / r.width - 0.5, y / r.height - 0.5];
-      if (world?.lazy) loop.kick();
+      if (world.lazy) loop.kick();
     }
     if ((s ?? null) === lastSign) return;
     if (!s) return hideGloss();

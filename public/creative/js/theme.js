@@ -58,17 +58,18 @@ export function makeTheme(tr, flat) {
     list.append(b);
     return [m, b];
   });
-  const box = document.createElement("div"), button = document.createElement("button");
-  const paint = () => { for (const [m, b] of items) b.setAttribute("aria-pressed", String(m === mode)); button.innerHTML = icon(mode); };
+  const button = flat ? null : document.createElement("button");
+  const paint = () => { for (const [m, b] of items) b.setAttribute("aria-pressed", String(m === mode)); if (button) button.innerHTML = icon(mode); };
   paint(); paints.push(paint);
-  if (flat) { for (const [m, b] of items) b.onclick = () => choose(m); return list; }
+  if (!button) { for (const [m, b] of items) b.onclick = () => choose(m); return list; }
 
+  const box = document.createElement("div");
   let timer = 0, hovered = false;
   const open = (on) => { clearTimeout(timer); if (!on) hovered = false; box.classList.toggle("open", on); button.setAttribute("aria-expanded", String(on)); };
   box.className = "look"; button.className = "theme"; button.type = "button"; button.setAttribute("aria-label", tr("Выбрать тему"));
   box.append(button, list); open(false);
   // As in Business: it opens under the mouse, a press keeps it open.
-  button.onclick = () => { const stay = hovered; hovered = false; clearTimeout(timer); open(stay || !box.classList.contains("open")); };
+  button.onclick = () => { const stay = hovered; hovered = false; open(stay || !box.classList.contains("open")); };
   box.addEventListener("pointerenter", (e) => { clearTimeout(timer); if (e.pointerType === "mouse" && !box.classList.contains("open")) { open(true); hovered = true; } });
   box.addEventListener("pointerleave", () => { if (hovered) timer = setTimeout(open, 220, false); });
   box.addEventListener("focusout", (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) open(false); });

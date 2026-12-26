@@ -1,7 +1,7 @@
 // Everything that is built onto a wall: openings, windows, shutters, balconies, doors, shop fronts, awnings and roofs. The wall is z = 0, x runs to the right, things stand out towards the viewer.
 import { C, GLASS, INK, LAMP, ROOM, arch, dice, mix, rect, round, tone } from "./town-kit.js";
 
-/** `print(name, [x, y, z], width, { own, wind })` puts a drawing from the sheet on a wall, `sign(text, ...)` a word that explains itself under the pointer. */
+/** `print(name, [x, y, z], width, { own, tall, night })` puts a drawing from the sheet on a wall, `sign(text, ...)` a word that explains itself under the pointer. */
 export const mason = (t, print, sign) => {
   const { box, pull, tube, turned, ball, face, plate, trace, stroke, rim } = t;
 
@@ -18,7 +18,7 @@ export const mason = (t, print, sign) => {
       for (let i = 0; i < 12; i++) { const p = top[i], q = top[i + 1], n = [(a + b) / 2 - (p[0] + q[0]) / 2, s - (p[1] + q[1]) / 2, 0], l = Math.hypot(...n) || 1; face([[...p, 0], [...q, 0], [...q, -d], [...p, -d]], n.map((v) => v / l), reveal); }
     }
   });
-  const shape = (h, g = 0) => (h.rise ? arch(h.x0 - g, h.x1 + g, h.y0 - g, h.y1 + g, h.rise + g, 12) : rect(h.x0 - g, h.x1 + g, h.y0 - g, h.y1 + g));
+  const shape = ({ x0, x1, y0, y1, rise }) => rise ? arch(x0, x1, y0, y1, rise, 12) : rect(x0, x1, y0, y1);
 
   /* ---------- Windows ---------- */
   const curtains = (h, z, c, r) => t.quiet(() => {
@@ -88,14 +88,15 @@ export const mason = (t, print, sign) => {
   };
 
   /* ---------- Balconies: a slab on brackets, and a railing that goes back to the wall on both sides ---------- */
-  const bracket = (x, y, z, c, k = 1) => t.pen(0.6, () => t.at([x, y, z], { s: k }, () => pull("x", [[0, 0], [0.66, 0], [0.66, -0.09], [0.5, -0.12], [0.3, -0.22], [0.2, -0.36], [0.17, -0.5], [0.08, -0.58], [0, -0.58]], -0.075, 0.075, c)));
-  const railing = (path, y, h, c = INK, gap = 0.125) => {
+  const bracket = (x, y, z, c, k) => t.pen(0.6, () => t.at([x, y, z], { s: k }, () => pull("x", [[0, 0], [0.66, 0], [0.66, -0.09], [0.5, -0.12], [0.3, -0.22], [0.2, -0.36], [0.17, -0.5], [0.08, -0.58], [0, -0.58]], -0.075, 0.075, c)));
+  const railing = (path, y, h) => {
+    const gap = 0.125;
     t.bare(() => {
       for (let i = 0; i + 1 < path.length; i++) {
         const [a, b] = path[i], [e, f] = path[i + 1], l = Math.hypot(e - a, f - b), n = Math.round(l / gap), turn = Math.atan2(-(f - b), e - a);
-        t.at([a, y, b], { ry: turn }, () => { for (let j = 1; j < n; j++) { const q = (l * j) / n; box(q - 0.013, q + 0.013, 0.09, h, -0.013, 0.013, c, { back: false }); if (j % 3 === 0) t.fine(() => ball(q, h * 0.55, 0, 0.034, c, { n: 5, rows: 4 })); } box(0, l, 0.07, 0.1, -0.02, 0.02, c); box(-0.03, l + 0.03, h, h + 0.055, -0.035, 0.035, c); });
+        t.at([a, y, b], { ry: turn }, () => { for (let j = 1; j < n; j++) { const q = (l * j) / n; box(q - 0.013, q + 0.013, 0.09, h, -0.013, 0.013, INK, { back: false }); if (j % 3 === 0) t.fine(() => ball(q, h * 0.55, 0, 0.034, INK, { n: 5, rows: 4 })); } box(0, l, 0.07, 0.1, -0.02, 0.02, INK); box(-0.03, l + 0.03, h, h + 0.055, -0.035, 0.035, INK); });
       }
-      for (const [a, b] of path) { box(a - 0.028, a + 0.028, 0 + y, y + h + 0.06, b - 0.028, b + 0.028, c); ball(a, y + h + 0.11, b, 0.055, c, { n: 7, rows: 5 }); }
+      for (const [a, b] of path) { box(a - 0.028, a + 0.028, y, y + h + 0.06, b - 0.028, b + 0.028, INK); ball(a, y + h + 0.11, b, 0.055, INK, { n: 7, rows: 5 }); }
     });
   };
   const balcony = (x0, x1, y, c, { deep = 0.98, seed = 1, cloth = null } = {}) => {

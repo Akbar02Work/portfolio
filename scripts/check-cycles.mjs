@@ -1,12 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const allTypeOnly = (bindings) =>
   bindings?.elements?.length > 0 && bindings.elements.every((item) => item.isTypeOnly);
 
-export function extractRuntimeSpecifiers(source, filename = "source.ts") {
+function extractRuntimeSpecifiers(source, filename) {
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest);
   const specs = [];
 
@@ -29,8 +28,7 @@ export function extractRuntimeSpecifiers(source, filename = "source.ts") {
   return specs;
 }
 
-export const canonicalizeCycle = (nodes) => {
-  if (!nodes.length) return "";
+const canonicalizeCycle = (nodes) => {
   let best = nodes.join("->");
   for (let i = 1; i < nodes.length; i++) {
     const rot = [...nodes.slice(i), ...nodes.slice(0, i)].join("->");
@@ -40,7 +38,7 @@ export const canonicalizeCycle = (nodes) => {
 };
 
 /** Enumerate all elementary directed cycles via Tarjan SCC + Johnson-bounded DFS. */
-export function findCycles(graph, formatNode = (n) => n) {
+function findCycles(graph, formatNode) {
   let index = 0;
   const indices = new Map(), lowlink = new Map(), onStack = new Set(), stack = [], sccs = [];
   const strongConnect = (v) => {
@@ -59,12 +57,12 @@ export function findCycles(graph, formatNode = (n) => n) {
 
   const cycles = new Map();
   for (const scc of sccs) {
-    const members = new Set(scc), ordered = [...scc].sort();
+    const ordered = [...scc].sort();
     for (let s = 0; s < ordered.length; s++) {
       const start = ordered[s], allowed = new Set(ordered.slice(s)), pathStack = [start], inPath = new Set([start]);
       const dfs = (u) => {
         for (const v of graph.get(u) ?? []) {
-          if (!members.has(v) || !allowed.has(v)) continue;
+          if (!allowed.has(v)) continue;
           if (v === start) {
             const sig = canonicalizeCycle(pathStack.map(formatNode));
             if (!cycles.has(sig)) cycles.set(sig, `${sig.split("->").join(" -> ")} -> ${sig.split("->")[0]}`);
@@ -104,9 +102,9 @@ export function checkProjectCycles(projectArg = "tsconfig.app.json", cwd = proce
   return findCycles(graph, (f) => path.relative(cwd, f).split(path.sep).join("/"));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   try {
-    const cycles = checkProjectCycles(process.argv[2] || "tsconfig.app.json");
+    const cycles = checkProjectCycles(process.argv[2] || undefined);
     if (cycles.length) { console.error("Import cycles detected:"); cycles.forEach((c, i) => console.error(`${i + 1}) ${c}`)); process.exit(1); }
     console.log("No import cycles found.");
   } catch (err) { console.error(err instanceof Error ? err.message : String(err)); process.exit(1); }

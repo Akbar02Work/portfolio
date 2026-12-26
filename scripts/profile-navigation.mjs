@@ -40,20 +40,17 @@ try {
     await page.waitForTimeout(2500);
     for (const stage of (projectFlow ? ["project-open", "project-return"] : ["creative-first", "business-return", "creative-return"])) {
       const started = projectFlow ? await page.evaluate(() => performance.now()) : 0;
-      const linkName = stage === "project-open" ? "Open case study" : "Back to projects";
-      if (!projectFlow) {
-        const link = stage === "business-return" ? ".nav .vs a:visible" : "[data-version-switch] a:visible";
-        await page.locator(link).click();
-      } else {
-        await page.getByRole("link", { name: linkName, exact: true }).click();
-      }
       if (projectFlow) {
+        const linkName = stage === "project-open" ? "Open case study" : "Back to projects";
+        await page.getByRole("link", { name: linkName, exact: true }).click();
         await page.waitForURL((u) => u.pathname === (stage === "project-open" ? "/projects/voicenotes" : "/"));
         await page.waitForFunction(() => {
           const ov = document.querySelector(".page-transition-overlay"), img = document.querySelector('[aria-label="Show screen 1"] img');
           return ov && getComputedStyle(ov).pointerEvents === "none" && (!img || (img.complete && img.naturalWidth > 0));
         });
       } else {
+        const link = stage === "business-return" ? ".nav .vs a:visible" : "[data-version-switch] a:visible";
+        await page.locator(link).click();
         await page.waitForURL(origin + (stage.startsWith("creative") ? "/creative/" : "/"));
         await page.waitForFunction(() => window.__usable !== null);
       }

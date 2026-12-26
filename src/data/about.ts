@@ -1,7 +1,7 @@
 import type { Locale } from "@/i18n/locales";
 
-type Entry = { period: string; role: string; place: string; note?: string; badge?: string };
-type AboutContent = { bio: string[]; principles: Array<{ title: string; text: string }>; experience: Entry[]; education: Entry[]; meta: string[] };
+export type TimelineEntry = { period: string; role: string; place: string; note?: string; badge?: string };
+type AboutContent = { bio: string[]; principles: Array<{ title: string; text: string }>; experience: TimelineEntry[]; education: TimelineEntry[]; meta: string[] };
 
 export const aboutContent: Record<Locale, AboutContent> = {
   en: {

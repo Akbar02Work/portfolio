@@ -11,8 +11,9 @@ import { useI18n } from "@/i18n/useI18n";
 const LazyMediaFrame = lazy(() => import("@/components/project/ProjectMediaFrame"));
 const MEDIA_LINK = "relative block rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-volt-ink dark:focus-visible:outline-volt";
 
-const EditorialCard = ({ project, index, reversed = false }: { project: ProjectSummary; index: number; reversed?: boolean }) => {
+const EditorialCard = ({ project, index }: { project: ProjectSummary; index: number }) => {
   const { localize, t } = useI18n();
+  const reversed = index % 2 === 1;
   const href = localize(buildProjectUrl(project.slug));
 
   return (

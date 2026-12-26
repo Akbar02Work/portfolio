@@ -1,7 +1,7 @@
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { Moon, Sun, SunMoon } from "lucide-react";
-import { useTheme, type ThemeMode } from "@/hooks/useTheme";
+import { resolveTheme, useTheme, type ThemeMode } from "@/hooks/useTheme";
 import { useI18n } from "@/i18n/useI18n";
 import { PageTransitionContext } from "@/hooks/usePageTransition";
 import { moveMenuFocus } from "@/hooks/useProjectsMenu";
@@ -44,7 +44,7 @@ export const ThemeMenu = ({ direction = "down" }: { direction?: "up" | "down" })
     if (transition?.isTransitioning) return;
     closeMenu();
     triggerRef.current?.focus({ preventScroll: true });
-    const nextTheme = nextMode === "system" ? (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light") : nextMode;
+    const nextTheme = resolveTheme(nextMode);
     if (transition && nextTheme !== theme) transition.runWithTransition(() => setTheme(nextMode), { waitForMedia: true, instantStyles: true });
     else setTheme(nextMode);
   };

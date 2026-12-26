@@ -1,13 +1,14 @@
+import { SectionLabel } from "./SectionLabel";
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getLocalizedProject, type Project, type ProjectScreen } from "@/data/projects";
 import { deviceTabId } from "@/components/project/deviceTabId";
 import { DeviceTabs } from "@/components/project/DeviceTabs";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import type { ProjectPromo, ScreenDevice } from "@/data/projectCatalog";
 import { ProjectPromoMedia } from "@/components/project/ProjectPromoMedia";
-import { cn } from "@/lib/utils";
+import { clsx as cn } from "clsx";
 import { useI18n } from "@/i18n/useI18n";
 import { useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { useTheme } from "@/hooks/useTheme";
@@ -19,13 +20,6 @@ const splitCaption = (caption: string) => {
   const detail = rest.join(" — ").trim();
   return { title, detail: detail.charAt(0).toLocaleUpperCase() + detail.slice(1) };
 };
-
-const GalleryHeading = ({ children }: { children: ReactNode }) => (
-  <div className="flex items-center gap-4 min-w-0">
-    <span className="inline-block h-px w-8 shrink-0 bg-volt-ink dark:bg-volt" aria-hidden="true" />
-    <h2 className="text-heading-2 text-gray-900 dark:text-white">{children}</h2>
-  </div>
-);
 
 const ProjectGallery = ({ project }: { project: Project }) => {
   const { t } = useI18n();
@@ -60,7 +54,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
   }, [scrollerRef, total]);
 
   const loopedScreens = useMemo(() => (
-    total === 0 ? [] : Array.from({ length: total * loopCopies }, (_, index) => {
+    Array.from({ length: total * loopCopies }, (_, index) => {
       const realIndex = index % total, screen = screens[realIndex]!;
       return { ...screen, loopIndex: index, realIndex };
     })
@@ -70,7 +64,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
     return (
       <section data-chapter={t.project.screens} className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pb-16 md:pb-24">
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16">
-          <div className="mb-6"><GalleryHeading><LocalizedText>{(c) => c.project.screens}</LocalizedText></GalleryHeading></div>
+          <div className="mb-6"><SectionLabel className="min-w-0"><LocalizedText>{(c) => c.project.screens}</LocalizedText></SectionLabel></div>
           <p className="font-mono text-caption text-neutral-500 dark:text-neutral-400"><LocalizedText>{(c) => c.project.screensSoon}</LocalizedText></p>
         </div>
       </section>
@@ -86,7 +80,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
       <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16">
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 md:mb-10">
-            <GalleryHeading><LocalizedText>{(c) => (project.promo ? c.project.filmAndScreens : c.project.screens)}</LocalizedText></GalleryHeading>
+            <SectionLabel className="min-w-0"><LocalizedText>{(c) => (project.promo ? c.project.filmAndScreens : c.project.screens)}</LocalizedText></SectionLabel>
             {hasTabs && <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />}
             <div className="flex items-center gap-4 shrink-0">
               <p className="font-mono text-caption tabular-nums text-neutral-500 dark:text-neutral-400 hidden sm:block">

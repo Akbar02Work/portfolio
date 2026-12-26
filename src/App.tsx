@@ -26,7 +26,7 @@ const ClientRouter = ({ children }: { children: ReactNode }) => (
   <BrowserRouter basename={import.meta.env.BASE_URL}>{children}</BrowserRouter>
 );
 
-export const AppTree = ({ router: Router = ClientRouter }: { router?: ComponentType<{ children: ReactNode }> }) => {
+export default function App({ router: Router = ClientRouter }: { router?: ComponentType<{ children: ReactNode }> }) {
   useEffect(finishHydration, []);
   return (
     <ThemeProvider>
@@ -48,6 +48,4 @@ export const AppTree = ({ router: Router = ClientRouter }: { router?: ComponentT
       </ErrorBoundary>
     </ThemeProvider>
   );
-};
-
-export default function App() { return <AppTree />; }
+}

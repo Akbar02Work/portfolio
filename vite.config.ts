@@ -6,7 +6,7 @@ import path from "path";
 import { projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
 import { projectsCatalogByLocale } from "./src/data/projectCatalog.ts";
 import { SITE_URL } from "./src/data/siteMetadata.ts";
-import { HTML_LANG, LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } from "./src/i18n/locales.ts";
+import { LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } from "./src/i18n/locales.ts";
 import { messages } from "./src/i18n/messages.ts";
 import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait.ts";
 import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
@@ -53,7 +53,7 @@ const creativeRelease = (): Plugin => {
 };
 
 const alternatesFor = (neutralPath: string) => [
-  ...LOCALES.map((locale) => ({ hrefLang: HTML_LANG[locale], path: localizePath(neutralPath, locale) })),
+  ...LOCALES.map((locale) => ({ hrefLang: locale, path: localizePath(neutralPath, locale) })),
   { hrefLang: "x-default", path: localizePath(neutralPath, "en") },
 ];
 
@@ -66,7 +66,7 @@ export default defineConfig(({ mode }) => {
   const localeFields = (locale: Locale, neutralPath: string) => ({
     path: localizePath(neutralPath, locale),
     preloadFonts: locale === "ru" ? [withRouteBase("/fonts/Geist-cyrillic.woff2")] : undefined,
-    lang: HTML_LANG[locale],
+    lang: locale,
     ogLocale: OG_LOCALE[locale],
     siteName: messages[locale].seo.siteName,
     alternates: alternatesFor(neutralPath),

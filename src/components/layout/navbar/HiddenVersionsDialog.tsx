@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, X } from "lucide-react";
 import { useEffect, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { getCreativeUrl, getOldUrl } from "@/constants/siteVersions";
+import { getCreativeUrl, OLD_URL } from "@/constants/siteVersions";
 import { rememberLocale, useI18n } from "@/i18n/useI18n";
 import { NAV_FOCUS } from "./navigation";
 
@@ -19,7 +19,7 @@ export const HiddenVersionsDialog = ({ open, onOpenChange, returnFocusRef }: { o
   }, [open, onOpenChange]);
   const versions = open ? [
     { title: "Creative", description: "creative" as const, href: getCreativeUrl("/", locale), onClick: () => rememberLocale(locale) },
-    { title: "Old", description: "old" as const, href: getOldUrl() },
+    { title: "Old", description: "old" as const, href: OLD_URL },
   ] : [];
 
   return (

@@ -4,22 +4,21 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const frozenSnapshotRef = "c148376";
 const archivePatch = path.join(root, "scripts", "archive-old-no-easter.patch");
 const siteUrl = "https://www.akbar02work.com";
 
-export const enforceArchiveHtml = (html, canonicalSiteUrl = siteUrl) => {
+const enforceArchiveHtml = (html) => {
   const robotsTag = '<meta name="robots" content="noindex, nofollow" />';
   let out = /<meta\b[^>]*\bname\s*=\s*["']robots["'][^>]*>/i.test(html)
     ? html.replace(/<meta\b[^>]*\bname\s*=\s*["']robots["'][^>]*>/gi, () => robotsTag)
     : html.replace("<head>", () => `<head>\n  ${robotsTag}`);
-  for (const src of ["https://www.akbar02work.xyz", canonicalSiteUrl]) {
+  for (const src of ["https://www.akbar02work.xyz", siteUrl]) {
     out = out
-      .replaceAll(`content="${src}/"`, `content="${canonicalSiteUrl}/old/"`)
-      .replaceAll(`content="${src}/og-image.png"`, `content="${canonicalSiteUrl}/old/og-image.png"`);
+      .replaceAll(`content="${src}/"`, `content="${siteUrl}/old/"`)
+      .replaceAll(`content="${src}/og-image.png"`, `content="${siteUrl}/old/og-image.png"`);
   }
   if (!out.includes("archive-return.css")) {
     out = out.replace("</head>", () => '  <link rel="stylesheet" href="/styles/archive-return.css" />\n</head>');
@@ -37,7 +36,7 @@ const runNpm = (args, cwd, env = {}) => {
   return execFileSync("npm", args, { ...opts, shell: process.platform === "win32" });
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const ref = process.argv[2] || frozenSnapshotRef;
   const commit = execFileSync("git", ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`], {
     cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"],

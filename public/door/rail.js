@@ -75,7 +75,7 @@
     };
 
     /* ---------- Drawing ---------- */
-    const draw = (now = performance.now()) => {
+    const draw = (now) => {
       if (now - measured > 250) measure(now);
       const at = scrollY, l = len - Math.min(Math.max(0, -at, at - max) * 0.4, len * 0.5); // pulled past the end it gives way, as on a phone
       y = (max > 0 ? clamp(at / max) : 0) * (H - l);

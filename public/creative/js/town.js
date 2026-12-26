@@ -124,14 +124,14 @@ const built = async (signal) => {
   }
 };
 
-export const poses = (names = ["main", "wink", "cool", "support"]) => names.map((n) => {
+const poses = (names) => names.map((n) => {
   const m = new Image();
   m.fetchPriority = "high";
   m.src = `img/lumi-${n}.webp`;
   return { n, m };
 });
 
-export function artwork(world, pets, scale) {
+function artwork(world, pets, scale) {
   const signs = new Map();
   for (const { text, ink } of world.signs) {
     const key = text + ink;
@@ -141,7 +141,7 @@ export function artwork(world, pets, scale) {
 }
 
 /** Opens the town on a canvas. Resolves to null without WebGL 2, and where the processor would have to draw instead of a graphics card. */
-export async function town(cv, signal = new AbortController().signal, redraw) {
+export async function town(cv, signal, redraw) {
   // The worker, the letters and the pictures of Lumi come while the page is still arriving. What needs this thread is done afterwards, in pieces.
   const [main] = poses(["main"]);
   const decode = ({ m }) => m.decode().catch(() => null);
@@ -211,7 +211,7 @@ export async function town(cv, signal = new AbortController().signal, redraw) {
   /* ---------- Drawings: signs and posters, then the faces of the words, then a square for Lumi ---------- */
   const Q = [], quad = ({ c, u, v, n, w, h }, cell, own = 0, wind = 0) => { const at = (a, b) => [0, 1, 2].map((i) => c[i] + u[i] * a * w + v[i] * b * h); for (const [a, b] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) Q.push([at(a, b), n, own, cell.u + (a + 0.5) * cell.w, cell.v + (0.5 - b) * cell.h, Array.isArray(wind) ? wind[a < 0 ? 0 : 1] : wind]); };
   const Z = { u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1] }, signs = world.signs, count = {};
-  for (const s of world.prints) if (s.own >= 0) quad(s, cells.get(s.name), s.own, s.wind);
+  for (const s of world.prints) if (s.own >= 0) quad(s, cells.get(s.name), s.own);
   for (const s of signs) {
     const c = cells.get(s.text + s.ink); s.w = Math.min(s.w, s.tall * c.ratio); s.h = s.w / c.ratio; if (!s.cloth) { quad(s, c, 0.5); continue; }
     const n = 10, a = 0.5 - s.w / s.cloth.w / 2; for (let i = 0; i < n; i++) { const at = (k) => Math.min(1, (a + (k * s.w) / s.cloth.w) * 1.7), q = (i + 0.5) / n; quad({ ...s, c: s.c.map((v, j) => v + s.u[j] * (q - 0.5) * s.w), w: s.w / n }, { ...c, u: c.u + (c.w * i) / n, w: c.w / n }, 0.5, [at(i / n), at((i + 1) / n)]); } // letters on a flag bend with it

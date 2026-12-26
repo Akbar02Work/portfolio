@@ -1,8 +1,7 @@
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom";
-import type { ReactNode } from "react";
-import { AppTree } from "./App";
+import App from "./App";
 
 /** Build-time markup for a prerendered route (see scripts/prerender.ts). */
 export const render = (url: string): string => {
@@ -13,7 +12,7 @@ export const render = (url: string): string => {
   );
   return renderToString(
     <StrictMode>
-      <AppTree router={Router} />
+      <App router={Router} />
     </StrictMode>
   );
 };

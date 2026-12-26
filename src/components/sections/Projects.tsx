@@ -21,7 +21,7 @@ export const Projects = ({ projects }: { projects: ProjectSummary[] }) => {
         </header>
         <div>
           {projects.map((project, index) => (
-            <EditorialCard key={project.slug} project={project} index={index} reversed={index % 2 === 1} />
+            <EditorialCard key={project.slug} project={project} index={index} />
           ))}
         </div>
       </div>
