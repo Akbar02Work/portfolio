@@ -156,11 +156,18 @@ test.describe("the phone menu of Creative", () => {
   });
 
   test("About leads to its section from the home page and from a project", async ({ page }) => {
+    // The 3 s fallback of early.js must not end the start of the page on a slow machine.
+    await page.addInitScript(() => { const later = window.setTimeout; window.setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => (ms === 3000 ? 0 : later(fn, ms, ...rest))) as typeof setTimeout; });
+    const away = () => page.evaluate(() => Math.abs(document.querySelector("#about")!.getBoundingClientRect().top));
     for (const path of ["", "voicenotes"]) {
       const menu = await openMenu(page, path);
       await menu.getByRole("link", { name: "Обо мне" }).click();
       await expect(page).toHaveURL(/\/creative\/#about$/);
-      await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector("#about")!.getBoundingClientRect().top))).toBeLessThan(2);
+      if (path) { // the new page opens there at once, without a ride through its scenes
+        await expect(page.locator("html")).not.toHaveClass(/boot/);
+        expect(await away()).toBeLessThan(2);
+      }
+      await expect.poll(away).toBeLessThan(2);
       await expect(page.getByRole("dialog", { name: "Меню" })).toBeHidden();
     }
   });
