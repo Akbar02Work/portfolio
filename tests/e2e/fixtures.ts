@@ -4,6 +4,12 @@ import { release } from "node:os";
 
 export { expect, type Page } from "@playwright/test";
 
+export function blockStorage() {
+  for (const key of ["sessionStorage", "localStorage"]) {
+    Object.defineProperty(window, key, { get() { throw new DOMException("blocked", "SecurityError"); } });
+  }
+}
+
 /** The last restore runs on a frame, which can be much later than its timer. */
 export async function resizeAndSettle(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });

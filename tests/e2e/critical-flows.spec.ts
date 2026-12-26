@@ -132,6 +132,11 @@ test("mobile gallery loads adjacent screenshots, then fetches more as needed", a
   expect([...requests].some((url) => url.endsWith(".mp4"))).toBe(false);
   await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
   await expect.poll(screens).toContain("/projects/voicenotes/screen-02-dark.avif");
+
+  // The last screen was beside the film. It is now out of view and needs no light copy.
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(screens).toContain("/projects/voicenotes/screen-02-light.avif");
+  expect(screens()).not.toContain("/projects/voicenotes/screen-08-light.avif");
 });
 
 test("the Lumingo gallery keeps the screen when the device changes", async ({ page }) => {
@@ -145,6 +150,12 @@ test("the Lumingo gallery keeps the screen when the device changes", async ({ pa
   await page.getByRole("tab", { name: "Computer" }).click();
   await expect(shown).toHaveAttribute("src", "/creative/img/lumingo-2-en.webp");
   await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+  // Enter after an arrow key must not activate a screen that has slid out of view.
+  await page.getByRole("button", { name: "Show screen 2", pressed: true }).press("ArrowRight");
+  await expect(page.getByRole("button", { name: "Show screen 3", pressed: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(shown).toHaveAttribute("src", "/creative/img/lumingo-3-en.webp");
 });
 
 test("touch drag from the language link switches the mobile menu to Russian", async ({ browser, browserName }) => {

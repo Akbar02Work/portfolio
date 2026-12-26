@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { blockStorage, expect, test } from "./fixtures";
 import { projectsCatalog } from "../../src/data/projectCatalog";
 import { SITE_URL } from "../../src/data/siteMetadata";
 import { messages } from "../../src/i18n/messages";
@@ -6,6 +6,8 @@ import { messages } from "../../src/i18n/messages";
 const ru = messages.ru;
 
 test("serves localized static 404 pages with noindex and working home links", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(blockStorage);
   for (const [route, locale, label, home] of [
     ["/missing-release-page", "en", "Return home", "/"],
     ["/ru/projects/missing-release-page", "ru", "На главную", "/ru"],
@@ -13,6 +15,7 @@ test("serves localized static 404 pages with noindex and working home links", as
     const response = await page.goto(route);
     expect(response?.status(), route).toBe(404);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
     await expect(page).toHaveTitle(messages[locale].seo.pageNotFound);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
     const link = page.getByRole("link", { name: label, exact: true });
