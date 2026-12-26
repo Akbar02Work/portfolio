@@ -32,7 +32,7 @@ test("Lumingo town: what was right at the start stays in the order, only the res
   await order(page, ["hola", "cafe", "quisiera", "favor"]);
   await expect(page.locator(".tell")).toHaveText("Good start. “Можно” comes next.");
   await expect(page.locator(".line .chip")).toHaveText(["Здравствуйте!"]);
-  await order(page, ["quisiera", "cafe", "favor"]);
+  await order(page, ["quisiera", "favor", "cafe"]); // Russian allows more than one order
   await expect(page.locator(".order")).toHaveClass(/done/);
 });
 

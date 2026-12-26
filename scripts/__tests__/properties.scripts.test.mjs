@@ -72,7 +72,7 @@ test("prerendering puts any title into the page as text", () => {
 });
 
 test("the phone number is not in the prerendered pages", () => {
-  for (const page of ["index.html", "ru/index.html", "projects/voicenotes/index.html", "projects/lumingo/index.html"]) {
+  for (const page of ["", "ru/"].flatMap((lang) => ["index.html", "projects/voicenotes/index.html", "projects/lumingo/index.html"].map((name) => lang + name)).concat("404.html")) {
     assert.doesNotMatch(readFileSync(path.join(distDir, page), "utf8"), /\+998\s?90/, page);
   }
 });

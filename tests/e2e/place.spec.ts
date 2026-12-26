@@ -45,6 +45,10 @@ test("Creative: the link to the projects returns to the scene of the project", a
   await click(page, '.pin.lu a[href="lumingo"]'); await page.waitForURL(/lumingo/);
   await click(page, '.nav a[href="./#work"]'); await page.waitForURL(/\/creative\/$/);
   await expect.poll(() => top(page)).toBe(left);
+  // opened by its own address: to the start of its scene
+  await page.goto("/creative/lumingo"); await page.evaluate(() => sessionStorage.clear());
+  await click(page, '.nav a[href="./#work"]'); await page.waitForURL(/\/creative\/$/);
+  await expect.poll(() => through(page, ".pin.lu").then(Math.abs)).toBeLessThan(0.01);
 });
 
 test("another language keeps the scene, the colour and the minutes", async ({ page }) => {
