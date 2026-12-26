@@ -1,6 +1,6 @@
 /* The door between Business and Creative, see door.js. */
 @view-transition{navigation:auto}
-:root{--door-shut:xywh(50% 50% 0px 0px round 14px);--door-open:xywh(-60vmax -60vmax 220vmax 220vmax round 110vmax);--door-time:.9s;--door-ease:cubic-bezier(.6,0,.2,1);--door-to:#dba63a}
+:root{--door-shut:xywh(50% 50% 0px 0px round 14px);--door-open:xywh(-60vmax -60vmax 220vmax 220vmax round 110vmax);--door-time:.9s;--door-cool:.3s;--door-cool-at:var(--door-time);--door-ease:cubic-bezier(.6,0,.2,1);--door-to:#dba63a}
 @property --door-low{syntax:"<length>";inherits:false;initial-value:9999px}
 @property --door-colour{syntax:"<color>";inherits:false;initial-value:#dba63a}
 html.dark{--door-to:#222b8e}
@@ -20,11 +20,14 @@ html.dark{--door-to:#222b8e}
 @media(hover:hover) and (pointer:fine){.door-link{display:block}}
 html.dark .door-glow{background:linear-gradient(#3a49cb,#222b8e 52%,#222b8e00)}/* the cover of Creative is blue in the dark theme */
 /* The photo and the switch are one control: reaching for either lights both. */
-html:has(:is(.door-link,[data-version-switch] a):is(:hover,:focus-visible)) .door-glow,.door-arch.door-out .door-glow{opacity:1}
+html:has(:is(.door-link,[data-version-switch] a):is(:hover,:focus-visible)) .door-glow{opacity:1}
 html:has(:is(.door-link,[data-version-switch] a):is(:hover,:focus-visible)) .door-label{opacity:1;transform:translate(-50%,0)}
 html:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{color:#111827}
 html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{color:#fff}
-.door-arch.door-out .door-glow{transition:none}/* still yellow when the colour has drawn together in it, then it cools down */
+/* Back in Business the colour draws together into the arch and cools down to its resting tint in one go. The glow stays out of it: lit under the
+   sheet it would flare up as the sheet fades. Only a pointer that already waits on the photo lights it, before the sheet is gone. */
+.door-arch.door-out{--door-cool:.6s;--door-cool-at:calc(var(--door-time) - .1s)}
+.door-near .door-glow{opacity:1;transition-duration:.3s}
 
 /* ---------- Creative: the portrait has arrived with the transition ---------- */
 [data-door-arrived] .man{animation:none}
@@ -59,10 +62,10 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 .door-sheet[data-to=voicenotes]{--door-to:#c52c5e}.door-sheet[data-to=lumingo]{--door-to:#f0761f}/* their icons */
 .door-out::view-transition-old(root){z-index:1;animation:door-hide .22s ease-out both}
 .door-out::view-transition-old(door-copy){animation:door-hide .22s ease-out both}
-.door-out:not(.door-wait) .door-sheet{animation:door-gather var(--door-time) var(--door-ease) both,door-tint .4s calc(var(--door-time) - .4s) both,door-hide .3s var(--door-time) both,door-melt var(--door-time) var(--door-ease) both}
+.door-out:not(.door-wait) .door-sheet{animation:door-gather var(--door-time) var(--door-ease) both,door-tint .4s calc(var(--door-time) - .4s) both,door-hide var(--door-cool) var(--door-cool-at) both,door-melt var(--door-time) var(--door-ease) both}
 .door-out:not(.door-wait)::view-transition-old(door-nav){animation:door-gather var(--door-time) var(--door-ease) both,door-hide .3s var(--door-time) both}
 /* lasts as long as the sheet is there, and as long as the next page is not drawn */
-.door-out::view-transition-image-pair(root){animation:door-keep calc(var(--door-time) + .3s) both}
+.door-out::view-transition-image-pair(root){animation:door-keep calc(var(--door-cool-at) + var(--door-cool)) both}
 .door-wait::view-transition-image-pair(root){animation-play-state:paused}
 /* coming from another scene there is no portrait to bring along: it rises from the edge of the window in front of the closing arch */
 .door-rise::view-transition-image-pair(door-man){animation:door-rise .9s .3s cubic-bezier(.16,1,.3,1) both}

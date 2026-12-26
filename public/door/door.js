@@ -65,6 +65,16 @@
     const stop = () => removeEventListener("click", press);
     addEventListener("click", press); transition.finished.then(stop, stop);
   };
+  // The root also takes the pointer meanwhile, so :hover is silent. A pointer on the photo keeps the arch lit instead of letting it cool and light up again.
+  const watch = (transition) => {
+    const over = (e) => {
+      const r = $(".door-link")?.getBoundingClientRect();
+      root.classList.toggle("door-near", Boolean(r?.width) && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom);
+    };
+    const types = ["pointermove", "pointerover"], stop = () => { for (const type of types) removeEventListener(type, over); };
+    for (const type of types) addEventListener(type, over, { passive: true });
+    transition.finished.then(stop, stop);
+  };
   const aim = ({ door, ...way }) => {
     if (!["arch", "icon", "switch"].includes(door)) return;
     for (const name of ["shut", "open", "foot", "soft"]) {
@@ -107,7 +117,7 @@
     sheet.className = "door-sheet"; sheet.setAttribute("aria-hidden", "true"); if (project) sheet.dataset.to = project;
     if (left.colour) sheet.style.setProperty("--door-from", left.colour);
     root.append(sheet);
-    mark(e.viewTransition, "door-out", portraitInView()); interrupt(e.viewTransition);
+    mark(e.viewTransition, "door-out", portraitInView()); interrupt(e.viewTransition); watch(e.viewTransition);
     root.classList.add("door-new", "door-wait"); root.classList.toggle("door-rise", !left.portrait); // nothing moves before the door is measured
     // A project page is drawn by its script. Until the door is there the plain colour stays, under the header of Creative.
     const start = performance.now(), wanted = project ? "[data-door-icon]" : "[data-door-arch]";
