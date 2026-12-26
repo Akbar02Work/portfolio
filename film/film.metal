@@ -31,9 +31,6 @@ float glyph(Tex type,int n,V p,V wh){
  if(any(abs(uv-.5)>.505))return 0.;
  return type.sample(sm,(V(n%2*2048,n/2*256)+16.+uv*V(2016,224))/4096.).r;
 }
-float text(Tex type,int n,V p,float x,float y,float w,float h){
- return glyph(type,n,p-V(x,y),V(w,h));
-}
 float noise(V p){
  V i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+V(1,0)),f.x),mix(hash(i+V(0,1)),hash(i+1.),f.x),f.y);
@@ -434,7 +431,7 @@ C endCard(Tex tx,Tex av,Tex sdf,V p,float b){
  }
  return c;
 }
-kernel void film(texture2d<float,access::write> dst [[texture(0)]],Tex home [[texture(1)]],Tex study [[texture(2)]],Tex choice [[texture(3)]],Tex lab [[texture(4)]],Tex ui [[texture(5)]],Tex type [[texture(6)]],Tex avatar [[texture(7)]],Tex sdf [[texture(8)]],constant float4 &param [[buffer(0)]],uint2 xy [[thread_position_in_grid]]){
+kernel void film(texture2d<float,access::write> dst [[texture(0)]],Tex home [[texture(1)]],Tex lab [[texture(2)]],Tex ui [[texture(3)]],Tex type [[texture(4)]],Tex avatar [[texture(5)]],Tex sdf [[texture(6)]],constant float4 &param [[buffer(0)]],uint2 xy [[thread_position_in_grid]]){
  V pixel=V(xy)+.5;
 
  C sum=0.;

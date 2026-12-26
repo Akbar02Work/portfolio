@@ -98,6 +98,30 @@ export function rotateGesture(el, signal, begin, move, end) {
   addEventListener("blur", release, { signal });
 }
 
+/** The spring of a device that a hand turns like something heavy: it follows without overshoot and never faster than 170 degrees a second.
+ *  It is tipped, no faster than `tipping`, only while a hand holds it: let go, it slowly stands up again. */
+export function turntable(tipping) {
+  const REST = { at: 0, v: 0, goal: 0, whirl: 0, tip: 0, tv: 0, tgoal: 0 }, s = { ...REST, held: false };
+  s.rest = () => Object.assign(s, REST);
+  /** Says whether it still moves. */
+  s.step = (dt) => {
+    if (s.at !== s.goal || s.v) {
+      s.v += s.held ? ((s.goal - s.at) * 26 - s.v * 10.2) * dt : ((s.goal - s.at) * 17 - s.v * 7.3) * dt;
+      if (s.held) s.v = clamp(s.v, -170, 170);
+      s.at += s.v * dt;
+      s.whirl += (clamp(s.v / 620, -1, 1) - s.whirl) * (1 - Math.exp(-dt * 9));
+      if (Math.abs(s.goal - s.at) < 0.05 && Math.abs(s.v) < 0.5) { if (s.goal % 360 === 0) s.goal = 0; s.at = s.goal; s.v = s.whirl = 0; }
+    }
+    if (s.tip !== s.tgoal || s.tv) {
+      s.tv = clamp(s.tv + (s.tgoal ? (s.tgoal - s.tip) * 26 - s.tv * 10.2 : s.tip * -12 - s.tv * 7) * dt, -tipping, tipping);
+      s.tip += s.tv * dt;
+      if (Math.abs(s.tgoal - s.tip) < 0.03 && Math.abs(s.tv) < 0.3) { s.tip = s.tgoal; s.tv = 0; }
+    }
+    return s.at !== s.goal || s.v !== 0 || s.tip !== s.tgoal || s.tv !== 0;
+  };
+  return s;
+}
+
 /** Draw only on progress changes. Interactive scenes can kick the same loop and return true to keep it running. `soft`: ms it takes to catch up with the page, the same on 60 and 120 Hz. */
 export function scrub(el, draw, { enter = false, measure, soft = 38, signal } = {}) {
   let cur = 0, target = 0, raf = 0, last = 0, range = 1, pending = false;

@@ -20,7 +20,7 @@ const ProjectDetail = () => {
   useScrollMemory(slug);
 
   return (
-    <MainLayout variant="detail" className="bg-background text-gray-900 dark:text-white" showFooter={Boolean(project)} showBackToTop={Boolean(project)}>
+    <MainLayout variant="detail" className="bg-background text-gray-900 dark:text-white" showFooter={Boolean(project)}>
       <PageSeo
         title={project ? t.seo.projectTitle(project.title) : t.seo.projectNotFound}
         description={project ? project.summary : t.seo.defaultDescription}
@@ -40,7 +40,7 @@ const ProjectDetail = () => {
           </>
         ) : (
           <Suspense fallback={null}>
-            <NotFoundView eyebrow={t.project.notFoundEyebrow} hint={t.project.notFoundHint} actionLabel={t.project.backToProjects} scrollTo="projects" />
+            <NotFoundView scrollTo="projects" />
           </Suspense>
         )}
       </div>

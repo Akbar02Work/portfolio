@@ -11,6 +11,15 @@ export const nextMenuIndex = (key: string, current: number, length: number): num
   return null;
 };
 
+/** Arrow, Home and End keys inside a menu. */
+export const moveMenuFocus = (e: KeyboardEvent<HTMLElement>) => {
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  const next = nextMenuIndex(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);
+  if (next === null) return;
+  e.preventDefault();
+  items[next]?.focus({ preventScroll: true });
+};
+
 export const useProjectsMenu = ({ projects }: { projects: ProjectSummary[] }) => {
   const [isProjectsMenuOpen, setOpen] = useState(false);
   const projectsMenuRef = useRef<HTMLDivElement | null>(null);
@@ -58,11 +67,7 @@ export const useProjectsMenu = ({ projects }: { projects: ProjectSummary[] }) =>
       projectsTriggerRef.current?.focus({ preventScroll: true });
       return;
     }
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-    const next = nextMenuIndex(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);
-    if (next === null) return;
-    e.preventDefault();
-    items[next]?.focus({ preventScroll: true });
+    moveMenuFocus(e);
   }, [closeProjectsMenuNow]);
 
   return {

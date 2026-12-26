@@ -44,12 +44,6 @@ def pad(at,chord,d,vol,rough):
             y=sum(np.sin(j*p+.23*np.sin(2.35*x+i))*np.exp(-x*(j-1)*.39)*rough**(j-1)/j for j in range(1,8))
             y*=env(x,.16,d+.86,.98)*(.69+.23*np.sin(tau*.42*x+.7*i))
             put(music,at,y,vol,side*.73,.28)
-def bass(at,n,d,vol,drive):
-    x=clock(d)
-    p=tau*hz(n)*x
-    y=np.sin(p)+.36*np.sin(2*p)+drive*(.35*np.sin(3*p)+.19*np.sin(4.01*p)+.12*np.sin(5.02*p))
-    y=np.tanh(y*1.35)*env(x,.012,d,.078)
-    put(music,at,y,vol)
 def kick(at,v=1):
     x=clock(.55)
     p=tau*(45*x+3.46*(1-np.exp(-x/.026))+.64*(1-np.exp(-x/.0021)))

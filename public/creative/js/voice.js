@@ -1,6 +1,6 @@
 import { STORY, createApp } from "./app.js";
 import { loudAt, trace } from "./trace.js";
-import { $, $$, calm, clamp, ease, lerp, motion, out, scrub, span, enhance, rotateGesture, paused, onPause, arrived } from "./core.js";
+import { $, $$, calm, clamp, ease, lerp, motion, out, scrub, span, enhance, rotateGesture, turntable, paused, onPause, arrived } from "./core.js";
 import { lang, tr } from "./lang.js";
 import { onTheme } from "./theme.js";
 import { current, onTint, swatches } from "./tint.js";
@@ -171,7 +171,7 @@ enhance(".story", (signal) => {
       { x: home[0], y: home[1], s: 0.02, ry: 0, rx: 0, rz: 0, img: 0 }, // folds into the icon
     ];
   };
-  let poses, spin = 0, whirl = 0, text = null, lean = [0, 0], stage = -1;
+  let poses, text = null, lean = [0, 0], stage = -1;
   const cream = $(".cream"), paint = $(".paint"), place = $(".place"), steps = $$(".steps li"), tintBox = $(".tint"), pick = $(".pick"), grab = $(".grab"), fin = $(".fin"), logo = $(".logo"), disc = $(".disc");
   poses = POSE();
   /* One way to appear and to leave for every text: word by word up into place, then on up and away (css: .wo). */
@@ -188,7 +188,7 @@ enhance(".story", (signal) => {
   $$(".pl").forEach((p, n) => { words($(".t", p), n * 3); $$(".bl", p).forEach((b, i) => b.style.setProperty("--o", 4 + i * 2 + n)); }); $(".or .wo").style.setProperty("--o", 3);
   const cue = (n) => {
     if (n === text) return; text = n;
-    rig.classList.toggle("free", n === 5); if (n !== 5) { held = false; face(); }
+    rig.classList.toggle("free", n === 5); if (n !== 5) { hand.held = false; face(); }
     CUES.forEach((g, i) => g.forEach((el) => { el.classList.toggle("on", n === i); el.classList.toggle("was", n > i); if (el !== place) el.inert = n !== i; }));
     for (const b of $$(".pl")) b.inert = n !== 4;
   };
@@ -214,33 +214,10 @@ enhance(".story", (signal) => {
   };
 
   // Scroll, pointer tilt, the colour fade and the spring share one frame and one WebGL draw.
-  let goalTurn = 0, speed = 0, tip = 0, goalTip = 0, tipSpeed = 0, held = false, tone = current(), previous = 0, to = [0, 0];
-  const SWING = 170, TIP = 42, TIPPING = 80;
+  let tone = current(), previous = 0, to = [0, 0];
+  const TIP = 42, hand = turntable(80);
   /** The phone comes back to face the visitor by the shortest way. */
-  const face = () => { goalTurn = Math.round(goalTurn / 360) * 360; goalTip = 0; };
-  const advanceSpin = (now) => {
-    const dt = clamp((now - previous) / 1000, 0, 0.032);
-    previous = now;
-    if (calm) {
-      spin = goalTurn = speed = whirl = tip = goalTip = tipSpeed = 0;
-      to = lean = [0, 0];
-    }
-    if (spin !== goalTurn || speed) {
-      // A hand turns the phone like something heavy: it follows without overshoot and never faster than SWING degrees a second.
-      speed += held ? ((goalTurn - spin) * 26 - speed * 10.2) * dt : ((goalTurn - spin) * 17 - speed * 7.3) * dt;
-      if (held) speed = clamp(speed, -SWING, SWING);
-      spin += speed * dt;
-      whirl += (clamp(speed / 620, -1, 1) - whirl) * (1 - Math.exp(-dt * 9));
-      if (Math.abs(goalTurn - spin) < 0.05 && Math.abs(speed) < 0.5) { if (goalTurn % 360 === 0) goalTurn = 0; spin = goalTurn; speed = whirl = 0; }
-    }
-    if (tip !== goalTip || tipSpeed) { // tipped only while a hand holds it: let go, it slowly stands up again
-      tipSpeed = clamp(tipSpeed + (goalTip ? (goalTip - tip) * 26 - tipSpeed * 10.2 : tip * -12 - tipSpeed * 7) * dt, -TIPPING, TIPPING);
-      tip += tipSpeed * dt;
-      if (Math.abs(goalTip - tip) < 0.03 && Math.abs(tipSpeed) < 0.3) { tip = goalTip; tipSpeed = 0; }
-    }
-    return dt;
-  };
-
+  const face = () => { hand.goal = Math.round(hand.goal / 360) * 360; hand.tgoal = 0; };
   const sceneAt = (s) => {
     let k = 0; while (k < 6 && s >= START[k + 1]) k++;
     const u = k ? span(s, START[k], START[k] + TURN) : 1;
@@ -248,16 +225,19 @@ enhance(".story", (signal) => {
   };
 
   const positionPhone = ({ k, u, said }, now) => {
-    const dt = advanceSpin(now), P = ease(span(said, 0.14, 0.44));
+    const dt = clamp((now - previous) / 1000, 0, 0.032), P = ease(span(said, 0.14, 0.44));
+    previous = now;
+    if (calm) { hand.rest(); to = lean = [0, 0]; }
+    const turning = hand.step(dt);
     const e = ease(u), a = poses[Math.max(0, k - 1)], b = poses[k];
     const dir = b.x >= a.x ? 1 : -1;
-    const round = k === 5, turn = calm || !k ? 0 : (round ? dir * 360 * e : 0) + spin, mix = (q) => lerp(a[q], b[q], e);
+    const round = k === 5, turn = calm || !k ? 0 : (round ? dir * 360 * e : 0) + hand.at, mix = (q) => lerp(a[q], b[q], e);
     const arc = Math.sin(e * Math.PI);
     if (!k || k === 6) to = [0, 0];
     const tilting = Math.abs(to[0] - lean[0]) + Math.abs(to[1] - lean[1]) > 0.05;
     lean = tilting ? lean.map((v, i) => v + (to[i] - v) * (1 - Math.exp(-dt / 0.14))) : to;
     const yaw = mix("ry") + turn + lean[0], sink = (1 - P) * 1.15 * innerHeight;
-    const fading = shell.pose({ x: mix("x"), y: sink + lerp(a.y ?? 0, b.y ?? 0, e), s: mix("s") * (1 - arc * 0.1 - Math.abs(whirl) * 0.09), rz: mix("rz") + (1 - P) * -9 + arc * dir * 5 + whirl * 5, rx: mix("rx") + lean[1] + tip, ry: yaw }, now);
+    const fading = shell.pose({ x: mix("x"), y: sink + lerp(a.y ?? 0, b.y ?? 0, e), s: mix("s") * (1 - arc * 0.1 - Math.abs(hand.whirl) * 0.09), rz: mix("rz") + (1 - P) * -9 + arc * dir * 5 + hand.whirl * 5, rx: mix("rx") + lean[1] + hand.tip, ry: yaw }, now);
     if (said !== talk.progress) {
       talk.progress = said;
       talk(said, mix("rz") + (1 - P) * -9, sink + poses[0].y);
@@ -265,7 +245,7 @@ enhance(".story", (signal) => {
     const seen = e < 0.5 ? a.img : b.img;
     slide(a.img, b.img, round || calm ? +(e >= 0.5) : ease(span(u, 0.12, 0.8)));
     pick.classList.toggle("off", seen !== 4); rig.classList.toggle("gone", k === 6 && u >= 1);
-    return fading || tilting || spin !== goalTurn || speed !== 0 || tip !== goalTip || tipSpeed !== 0;
+    return fading || tilting || turning;
   };
 
   const paintScene = ({ s, k }) => {
@@ -492,7 +472,7 @@ enhance(".story", (signal) => {
     else if (stage === 4) fly.start();
   }, signal);
   onTint((i) => {
-    if (!calm && stage === 5) { held = false; face(); goalTurn += i < tone ? -360 : 360; }
+    if (!calm && stage === 5) { hand.held = false; face(); hand.goal += i < tone ? -360 : 360; }
     tone = i;
     kick();
   }, signal);
@@ -500,19 +480,19 @@ enhance(".story", (signal) => {
   {
     let x = 0, y = 0, at = 0, v = 0;
     rotateGesture(grab, signal, (e) => {
-      x = e.clientX; y = e.clientY; at = e.timeStamp; v = 0; held = true; goalTurn = spin; to = [0, 0];
+      x = e.clientX; y = e.clientY; at = e.timeStamp; v = 0; hand.held = true; hand.goal = hand.at; to = [0, 0];
     }, (e) => {
-      if (!held) return;
+      if (!hand.held) return;
       e.stopPropagation(); // the page must not tilt the phone towards the pointer meanwhile
       const d = (e.clientX - x) * (170 / rig.offsetWidth), dt = Math.max(1, e.timeStamp - at);
       x = e.clientX; at = e.timeStamp; v = lerp(v, d / dt, 0.3);
-      goalTurn = clamp(goalTurn + d, spin - 110, spin + 110); // a fast swipe does not wind it up
-      goalTip = -TIP * Math.tanh(((e.clientY - y) * 110) / rig.offsetHeight / TIP); // the further, the heavier
+      hand.goal = clamp(hand.goal + d, hand.at - 110, hand.at + 110); // a fast swipe does not wind it up
+      hand.tgoal = -TIP * Math.tanh(((e.clientY - y) * 110) / rig.offsetHeight / TIP); // the further, the heavier
       kick();
     }, (e) => {
-      goalTip = 0;
-      if (e.type !== "pointerup") { held = false; face(); }
-      if (held && e.type === "pointerup" && e.timeStamp - at < 80) goalTurn += clamp(v * 160, -70, 70);
+      hand.tgoal = 0;
+      if (e.type !== "pointerup") { hand.held = false; face(); }
+      if (hand.held && e.type === "pointerup" && e.timeStamp - at < 80) hand.goal += clamp(v * 160, -70, 70);
       kick();
     });
   }

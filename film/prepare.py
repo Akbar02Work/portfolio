@@ -8,7 +8,7 @@ D=pathlib.Path("cache")
 D.mkdir(exist_ok=True)
 def write(name,im):
     (D/name).write_bytes(struct.pack('<II',*im.size)+im.convert("RGBA").tobytes())
-for n in ("home","case","choice","lab","avatar"):
+for n in ("home","lab","avatar"):
     write(n,Image.open(P/(n+".png")))
 phones=Image.new("RGB",(900*2,1900))
 for i,n in enumerate(("01-light","05-dark")):

@@ -2,9 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBrowserState } from "@/lib/hydration";
 import { prefersReducedMotion } from "@/lib/motion";
 
-export const AnimatedSection = ({ children, className = "", delay = 0 }: {
-  children: ReactNode; className?: string; delay?: number;
-}) => {
+export const AnimatedSection = ({ children, delay }: { children: ReactNode; delay: number }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [reduceMotion, setReduceMotion] = useBrowserState(prefersReducedMotion, false);
   const [state, setState] = useState<{ visible: boolean; instant: boolean }>(() => ({
@@ -47,7 +45,7 @@ export const AnimatedSection = ({ children, className = "", delay = 0 }: {
   return (
     <div
       ref={ref}
-      className={`${instant ? "transition-none" : "transition-[opacity,transform] duration-700 ease-out"} ${className} ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
+      className={`${instant ? "transition-none" : "transition-[opacity,transform] duration-700 ease-out"} ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
       style={{ transitionDelay: instant ? "0ms" : `${delay}ms` }}
     >
       {children}

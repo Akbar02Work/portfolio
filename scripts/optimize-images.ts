@@ -9,7 +9,7 @@ const rasterExts = new Set([".png", ".jpg", ".jpeg"]);
 const excluded = new Set([
   "android-chrome-192x192.png", "android-chrome-512x512.png", "apple-touch-icon.png",
   "favicon-16x16.png", "favicon-32x32.png", "og-image.png", "og-image-ru.png",
-  "og-voicenotes.png", "og-voicenotes-ru.png", "og-lumingo.png", "og-lumingo-ru.png", "promo-v3-social.png",
+  "og-voicenotes.png", "og-voicenotes-ru.png", "og-lumingo.png", "og-lumingo-ru.png",
 ]);
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
 

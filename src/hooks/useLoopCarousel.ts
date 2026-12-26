@@ -24,18 +24,18 @@ export const stepCriticallyDampedSpring = (pos: number, vel: number, target: num
   };
 };
 
-type Metrics = { nodes: HTMLElement[]; centers: number[]; targets: number[]; indices: number[]; copyWidth: number; maxScroll: number };
+type Metrics = { nodes: HTMLElement[]; targets: number[]; indices: number[]; copyWidth: number; maxScroll: number };
 type Motion = { frame: number | null; pos: number; vel: number; target: number; lastTime: number; onDone?: () => void };
 
 export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: number) => {
   const loopCopies = total === 1 ? 1 : LOOP_COPIES;
   const middleStart = total === 1 ? 0 : total;
   const scrollerRef = useRef<T>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [activeLoopIndex, setActiveLoopIndex] = useState(middleStart);
+  const activeIndex = wrapRealIndex(activeLoopIndex, total);
 
   const stateRef = useRef({
-    metrics: { nodes: [], centers: [], targets: [], indices: [], copyWidth: 0, maxScroll: 0 } as Metrics,
+    metrics: { nodes: [], targets: [], indices: [], copyWidth: 0, maxScroll: 0 } as Metrics,
     motion: { frame: null, pos: 0, vel: 0, target: 0, lastTime: 0 } as Motion,
     jumping: false, dragging: false, animatingTo: null as number | null,
     settleTimer: 0, settleRaf: 0, freezeRaf: 0, activeLoop: middleStart,
@@ -45,9 +45,7 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
   const ctrl = useRef({
     total, loopCopies, middleStart,
     applyActive: (loopIndex: number) => {
-      if (ctrl.current.total <= 0) return;
-      setActiveLoopIndex(loopIndex);
-      setActiveIndex(wrapRealIndex(loopIndex, ctrl.current.total));
+      if (ctrl.current.total > 0) setActiveLoopIndex(loopIndex);
     },
     measure: (): Metrics => {
       const el = scrollerRef.current;
@@ -55,17 +53,16 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
       const nodes = Array.from(el.querySelectorAll<HTMLElement>("[data-loop-index]"));
       const half = el.clientWidth / 2;
       const baseOffset = nodes[0]?.offsetParent === el ? 0 : el.offsetLeft;
-      const centers: number[] = [], targets: number[] = [], indices: number[] = [];
+      const targets: number[] = [], indices: number[] = [];
       for (const node of nodes) {
         const idx = Number(node.dataset.loopIndex);
         if (!Number.isFinite(idx)) continue;
-        const center = node.offsetLeft - baseOffset + node.offsetWidth / 2;
-        centers.push(center); targets.push(center - half); indices.push(idx);
+        targets.push(node.offsetLeft - baseOffset + node.offsetWidth / 2 - half); indices.push(idx);
       }
       const n = ctrl.current.total;
       const copyWidth = n > 1 && targets.length >= n * 2 ? targets[n]! - targets[0]! : 0;
       const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-      return (stateRef.current.metrics = { nodes, centers, targets, indices, copyWidth, maxScroll });
+      return (stateRef.current.metrics = { nodes, targets, indices, copyWidth, maxScroll });
     },
     getTarget: (loopIndex: number) => {
       let m = stateRef.current.metrics;
@@ -77,12 +74,11 @@ export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: n
       const el = scrollerRef.current;
       if (!el) return ctrl.current.middleStart;
       let m = stateRef.current.metrics;
-      if (!m.centers.length) m = ctrl.current.measure();
-      if (!m.centers.length) return ctrl.current.middleStart;
-      const viewCenter = el.scrollLeft + (m.centers[0]! - m.targets[0]!);
+      if (!m.targets.length) m = ctrl.current.measure();
+      const left = el.scrollLeft;
       let best = ctrl.current.middleStart, bestDist = Infinity;
-      for (let i = 0; i < m.centers.length; i++) {
-        const dist = Math.abs(m.centers[i]! - viewCenter);
+      for (let i = 0; i < m.targets.length; i++) {
+        const dist = Math.abs(m.targets[i]! - left);
         if (dist < bestDist) { bestDist = dist; best = m.indices[i]!; }
       }
       return best;

@@ -1,6 +1,6 @@
 // Lumingo's 13-inch MacBook Air M4, lit by the same studio as the phone (WebGL 2).
 import { breathe, clamp, lookUp } from "./core.js";
-import { STUDIO, adaptiveViewport, linear } from "./body.js";
+import { STUDIO, adaptiveViewport, linear, link, program } from "./body.js";
 import { isDark, onTheme } from "./theme.js";
 
 /* Units: the laptop is 1 wide (304 mm). x to the right, y up, z towards you, the deck is y = 0 and the hinge is z = 0. The lid has its own axes: y along it from the hinge, z out of the screen. */
@@ -241,16 +241,6 @@ export function laptop(st, { screens, mark, bar, paint, signal, onDisplay, onDea
     if (G.an) gl.texParameterf(gl.TEXTURE_2D, G.an.TEXTURE_MAX_ANISOTROPY_EXT, unit === 1 ? 8 : 4);
     return t;
   };
-  const link = (vs, fs) => {
-    const p = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); }
-    gl.linkProgram(p);
-    return p;
-  };
-  const program = (p) => {
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
-    return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) };
-  };
   const load = async (src) => { const im = new Image(); im.src = src; await im.decode(); return im; };
   /** A picture of the web version under the menu bar of the system. */
   const desktop = (c, im) => {
@@ -262,7 +252,7 @@ export function laptop(st, { screens, mark, bar, paint, signal, onDisplay, onDea
   let turn = 0;
   const build = async () => {
     const mine = ++turn, late = () => mine !== turn || signal.aborted || gl.isContextLost();
-    const programs = [link(VERT, FRAG), link(SVERT, SFRAG)], parallel = gl.getExtension("KHR_parallel_shader_compile");
+    const programs = [link(gl, VERT, FRAG), link(gl, SVERT, SFRAG)], parallel = gl.getExtension("KHR_parallel_shader_compile");
     await breathe();
     if (late()) return;
     geometry ??= mesh();
@@ -272,7 +262,7 @@ export function laptop(st, { screens, mark, bar, paint, signal, onDisplay, onDea
     await breathe();
     while (!late() && parallel && !programs.every((p) => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))) await new Promise((r) => { setTimeout(r, 30); });
     if (late()) return;
-    fill(...programs.map(program), letters);
+    fill(...programs.map((p) => program(gl, p)), letters);
     render();
   };
   const fill = (body, shade, letters) => {

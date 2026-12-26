@@ -110,11 +110,11 @@ export const mason = (t, print, sign) => {
   /* ---------- Doors ---------- */
   const knob = (x, y, z) => t.pen(0.35, () => { box(x - 0.035, x + 0.035, y - 0.11, y + 0.11, z, z + 0.02, C.brass); ball(x, y, z + 0.06, 0.045, C.brass, { n: 8, rows: 5 }); });
   /** A wooden door at the back of its opening: panels, a glazed top, a letter slot, a step. */
-  const door = (h, c, { step = true, glass = true } = {}) => {
+  const door = (h, c, { step = true } = {}) => {
     const { x0, x1, y0, y1, d, rise = 0 } = h, z = -d, m = (x0 + x1) / 2, top = y0 + 2.12, dark = tone(c, 0.62);
     t.bare(() => { pull("z", rect(x0, x1, y0, top), z - 0.02, z, c, { back: false }); pull("z", rise ? arch(x0, x1, top, y1, rise, 12) : rect(x0, x1, top, y1), z - 0.02, z, C.glass, { k: GLASS, back: false }); box(x0, x1, top - 0.05, top + 0.05, z, z + 0.09, C.white, { back: false }); box(x0, x0 + 0.06, y0, y1 - rise, z, z + 0.08, C.white, { back: false }); box(x1 - 0.06, x1, y0, y1 - rise, z, z + 0.08, C.white, { back: false }); if (rise) for (const a of [-0.24, 0, 0.24]) box(m + a - 0.018, m + a + 0.018, top, y1 - 0.02 - Math.abs(a) * 0.5, z, z + 0.04, C.white, { back: false }); });
     const w = (x1 - x0 - 0.12) / 2;
-    for (const a of [x0 + 0.06, m]) { const e = a + 0.07, f = a + w - 0.07; for (const [u, v] of [[0.14, 0.72], [0.86, 1.02]]) { t.quiet(() => face([[e, y0 + u, z + 0.006], [f, y0 + u, z + 0.006], [f, y0 + v, z + 0.006], [e, y0 + v, z + 0.006]], [0, 0, 1], tone(c, 1.16))); stroke("z", rect(e, f, y0 + u, y0 + v), z + 0.012, 0.16, { loop: true, c: dark }); } if (glass) { t.quiet(() => face([[e, y0 + 1.16, z + 0.006], [f, y0 + 1.16, z + 0.006], [f, y0 + 1.96, z + 0.006], [e, y0 + 1.96, z + 0.006]], [0, 0, 1], C.glass, GLASS)); stroke("z", rect(e, f, y0 + 1.16, y0 + 1.96), z + 0.012, 0.2, { loop: true }); } else { t.quiet(() => face([[e, y0 + 1.16, z + 0.006], [f, y0 + 1.16, z + 0.006], [f, y0 + 1.96, z + 0.006], [e, y0 + 1.96, z + 0.006]], [0, 0, 1], tone(c, 1.16))); stroke("z", rect(e, f, y0 + 1.16, y0 + 1.96), z + 0.012, 0.16, { loop: true, c: dark }); } }
+    for (const a of [x0 + 0.06, m]) { const e = a + 0.07, f = a + w - 0.07; for (const [u, v] of [[0.14, 0.72], [0.86, 1.02]]) { t.quiet(() => face([[e, y0 + u, z + 0.006], [f, y0 + u, z + 0.006], [f, y0 + v, z + 0.006], [e, y0 + v, z + 0.006]], [0, 0, 1], tone(c, 1.16))); stroke("z", rect(e, f, y0 + u, y0 + v), z + 0.012, 0.16, { loop: true, c: dark }); } t.quiet(() => face([[e, y0 + 1.16, z + 0.006], [f, y0 + 1.16, z + 0.006], [f, y0 + 1.96, z + 0.006], [e, y0 + 1.96, z + 0.006]], [0, 0, 1], C.glass, GLASS)); stroke("z", rect(e, f, y0 + 1.16, y0 + 1.96), z + 0.012, 0.2, { loop: true }); }
     stroke("z", [[m, y0], [m, top - 0.05]], z + 0.012, 0.2); knob(m + 0.09, y0 + 1.06, z); t.fine(() => t.pen(0.3, () => box(m - 0.3, m - 0.1, y0 + 0.75, y0 + 0.81, z, z + 0.02, C.brass)));
     if (step) t.pen(0.75, () => { box(x0 - 0.18, x1 + 0.18, 0, y0, -d, 0.42, C.stone); });
   };
@@ -186,5 +186,5 @@ export const mason = (t, print, sign) => {
     if (s.board) { t.pen(0.85, () => { box(b0, b1, 3.14, 3.92, 0, 0.16, s.board); box(b0 - 0.05, b1 + 0.05, 3.92, 4.04, 0, 0.3, light); }); stroke("z", rect(b0 + 0.09, b1 - 0.09, 3.23, 3.83), 0.166, 0.12, { loop: true, c: s.ink ?? C.cream }); sign(s.sign, [(b0 + b1) / 2 + (s.shift ?? 0), 3.53, 0.172], b1 - b0 - 0.5 - (s.less ?? 0), s.ink ?? C.cream); if (s.lamps) for (let i = 0; i < s.lamps; i++) goose(mix(b0, b1, (i + 0.5) / s.lamps), 4.0, s.lampTone); }
     if (s.awn) awning(x0 - 0.12, x1 + 0.12, 3.1, 1.32, 0.52, s.awn);
   };
-  return { bush, flower, pane, eye, wall, shape, sash, curtains, blind, surround, sill, lintel, shutter, shutters, blooms, flowerbox, pot, potted, bracket, railing, balcony, knob, door, lantern, awning, tiles, ridge, gutter, chimney, cornice, bricks, quoins, vine, goose, shop };
+  return { bush, flower, pane, eye, wall, sash, curtains, blind, surround, sill, lintel, shutters, blooms, flowerbox, pot, potted, balcony, door, lantern, awning, tiles, ridge, gutter, chimney, cornice, bricks, quoins, vine, shop };
 };
