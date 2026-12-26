@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, resizeAndSettle, test } from "./fixtures";
 
 const PAGES = [
   { path: "", ru: "Akbar, Android-разработчик", en: "Akbar, Android engineer" },
@@ -119,6 +119,24 @@ test("Creative home keeps the CV, the project links and the contacts reachable o
       await expect(page.locator(control), `${width}x${height} ${control}`).toBeInViewport({ ratio: 0.99 });
     }
   }
+});
+
+test("Creative Voice Notes keeps the phone in sync through colour changes, resize and reverse scrolling", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/creative/voicenotes");
+  const seek = (screens: number) => page.evaluate((n) => scrollTo({ top: innerHeight * n, behavior: "instant" }), screens);
+  await seek(7.9);
+  const swatch = page.locator('[data-tint="3"]');
+  await swatch.click();
+  await expect(swatch).toHaveAttribute("aria-pressed", "true");
+  await resizeAndSettle(page, 390, 844);
+  await expect(swatch).toHaveAttribute("aria-pressed", "true");
+  await seek(4.5);
+  await expect(page.locator(".find.on mark").first()).toBeVisible();
+  await expect(page.locator(".ph")).not.toHaveCSS("transform", "none");
+  await seek(0);
+  await expect(page.locator(".say.main")).toBeVisible();
+  await expect(page.locator(".list.on")).toBeAttached();
 });
 
 test("Creative Voice Notes keeps both players silent until explicitly started", async ({ page }) => {

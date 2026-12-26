@@ -96,8 +96,8 @@ const weak = (page: Page, pairs: string[][]) => page.evaluate((pairs) => {
 
 for (const [path, pairs] of [
   ["", [[".job", ".hero"], [".vn .cap p", ".vn"], [".vn .btn"], [".lu .cap p", ".lu"], [".lu .btn"], [".cards>li:nth-child(1) p", ".cards>li:nth-child(1)"], [".cards>li:nth-child(2) p", ".cards>li:nth-child(2)"], [".cards>li:nth-child(3) p", ".cards>li:nth-child(3)"], [".bio p", ".ab"], [".q", ".ab"], ...[1, 2, 3, 4, 5].map((i) => [`footer .rows li:nth-child(${i}) .hd`, `footer .rows li:nth-child(${i})`])]],
-  ["voicenotes", [[".say.main", ".story"], [".who h1", ".story"], [".e1 h2", ".story"], [".e2 p", ".story"], [".gh"], [".steps h2", ".cream"], [".steps p", ".cream"], [".pl.a .t", ".hf.a"], [".pl.b .t", ".hf.b"], [".fc"], [".tint h2", ".paint"], [".tint p", ".paint"], [".wm", ".fin"], [".in h2", ".in"], [".tell p", ".in"], [".nx .lb", ".nx"]]],
-  ["lumingo", [[".card h2", ".card"], [".card p", ".card"], [".sum b", ".mins"], [".verdict span", ".mins"], [".where h2", ".where"], [".where p", ".where"], [".btn.go"], [".floors h2", ".inner"], [".floors p", ".inner"], [".floors li.on"], [".floors li:not(.on) button", ".inner"]]],
+  ["voicenotes", [[".say.main", ".story"], [".who h1", ".story"], [".e1 h2", ".story"], [".e2 p", ".story"], [".gh"], [".steps h2", ".cream"], [".steps p", ".cream"], [".pl.a .t", ".hf.a"], [".pl.b .t", ".hf.b"], [".fc"], [".tint h2", ".paint"], [".tint p", ".paint"], [".wm", ".fin"], [".in h2", ".in"], [".tell p", ".in"], [".nx .lb", ".nx"], [".ftr"]]],
+  ["lumingo", [[".card h2", ".card"], [".card p", ".card"], [".sum b", ".mins"], [".verdict span", ".mins"], [".where h2", ".where"], [".where p", ".where"], [".btn.go"], [".floors h2", ".inner"], [".floors p", ".inner"], [".floors li.on"], [".floors li:not(.on) button", ".inner"], [".ftr"]]],
 ] as [string, string[][]][]) {
   test(`the dark theme keeps the text readable on /creative/${path}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -171,6 +171,9 @@ test.describe("the phone menu of Creative", () => {
     await expect(menu.locator(".hello-box")).toHaveAttribute("lang", "en");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.getByRole("button", { name: "Open menu" }).click();
-    await expect(page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Projects" })).toBeVisible();
+    const english = page.getByRole("dialog", { name: "Menu" });
+    await english.getByRole("button", { name: "Projects" }).click();
+    await expect(english.getByRole("link", { name: "Lumingo" })).toHaveAttribute("href", "lumingo/en");
+    await expect(english.getByRole("link", { name: "Business" })).toHaveAttribute("href", /^\.\.\/(?!ru)/);
   });
 });

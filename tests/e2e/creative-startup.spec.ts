@@ -125,6 +125,28 @@ test("missing menu retains real project links and access to contacts", { tag: "@
   await expect(page.locator("dialog.ct[open] [href^='mailto:']")).toBeVisible();
 });
 
+test("a failed first measure restores moved images and unregisters the scene", async ({ page }) => {
+  await page.addInitScript(() => {
+    const rect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      if (this.matches(".show.live")) throw Error("interrupted measurement");
+      return rect.call(this);
+    };
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const failed = page.waitForEvent("console", (message) => message.text().includes("interrupted measurement"));
+  await page.goto("/creative/lumingo");
+  await failed;
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.locator(".show").scrollIntoViewIfNeeded();
+  await readable(page, ".show:not(.live) .demo li img", 6);
+  await expect(page.locator(".show .rig, .show canvas")).toHaveCount(0);
+  await page.locator(".floors button").last().click();
+  await expect(page.locator(".floors li").last().locator("p")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("invalid saved fields do not erase valid siblings or become styles", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("locale", "unsupported");
