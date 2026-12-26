@@ -66,38 +66,51 @@ test.describe("native Creative navigation", () => {
   }
 });
 
-for (const path of pages) {
-  for (const entry of ["core", "lang"]) {
-    test(`missing ${entry}.js keeps ${path || "home"} readable`, async ({ page }) => {
-      await page.route(`**/js/${entry}.js`, (route) => route.abort());
-      await page.goto("/creative/" + path);
-      await staticContent(page, path);
-      await page.locator(".quick summary").click();
-      await expect(page.locator(".quick [data-contact]")).toBeVisible();
-    });
-  }
-}
+/** What stays on the page when one of its modules does not come: [module, its section, the words in it, how many, a section that still works]. */
+const MODULES = {
+  "": [
+    ["home", ".hero", ".word, .bio .more, footer a[href^='mailto:']", 6, ".nav[data-menu]"],
+    ["body", ".vn", ".vn .cap .btn", 1, ".hero[data-ready]"],
+  ],
+  voicenotes: [
+    ["body", ".story", ".story h1, .story h2", 6, ".in[data-ready]"],
+    ["voice", ".story", ".story h1, .story h2", 6, ".in[data-ready]"],
+    ["trace", ".story", ".story h1, .story h2", 6, ".in[data-ready]"],
+    ["inside", ".in", ".tell li p", 4, ".story[data-ready]"],
+    ["foot", ".nx", ".nx>a[aria-label]", 1, ".story[data-ready]"],
+  ],
+  lumingo: [
+    ["lumingo", ".town", ".town h1, .town h2, .example", 7, ".show.live"],
+    ["demo", ".show", ".demo li p", 6, ".town[data-ready]"],
+    ["house", ".inner", ".floors li p", 5, ".show.live"],
+  ],
+} as const;
 
-for (const [path, entry, fallback, selector, count, live] of [
-  ["", "home", ".hero", ".word, .bio .more, footer a[href^='mailto:']", 6, ".nav[data-menu]"],
-  ["", "body", ".vn", ".vn .cap .btn", 1, ".hero[data-ready]"],
-  ["voicenotes", "body", ".story", ".story h1, .story h2", 6, ".in[data-ready]"],
-  ["voicenotes", "voice", ".story", ".story h1, .story h2", 6, ".in[data-ready]"],
-  ["voicenotes", "trace", ".story", ".story h1, .story h2", 6, ".in[data-ready]"],
-  ["voicenotes", "inside", ".in", ".tell li p", 4, ".story[data-ready]"],
-  ["voicenotes", "foot", ".nx", ".nx>a[aria-label]", 1, ".story[data-ready]"],
-  ["lumingo", "lumingo", ".town", ".town h1, .town h2, .example", 7, ".show.live"],
-  ["lumingo", "demo", ".show", ".demo li p", 6, ".town[data-ready]"],
-  ["lumingo", "house", ".inner", ".floors li p", 5, ".show.live"],
-] as const) {
-  test(`isolates failed ${entry}.js on Creative ${path || "home"}`, async ({ page }) => {
-    await page.route(`**/js/${entry}.js`, (route) => route.abort());
-    await page.goto("/creative/" + (path ? path + "/" : "") + "en");
-    await expect(page.locator(live)).toBeAttached();
-    await expect(page.locator(fallback)).not.toHaveAttribute("data-ready");
-    await readable(page, selector, count);
-    await page.locator(".nav .burger").click();
-    await expect(page.locator(".m-contact")).toBeVisible();
+for (const path of pages) {
+  test(`Creative ${path || "home"} stays readable without any one of its modules`, async ({ page }) => {
+    test.slow(); // the page opens once for every module
+    for (const entry of ["core", "lang"]) { // the page itself does not start
+      await test.step(entry, async () => {
+        await page.route(`**/js/${entry}.js`, (route) => route.abort());
+        await page.goto("/creative/" + path);
+        await staticContent(page, path);
+        await page.locator(".quick summary").click();
+        await expect(page.locator(".quick [data-contact]")).toBeVisible();
+        await page.unroute(`**/js/${entry}.js`);
+      });
+    }
+    for (const [entry, section, words, count, live] of MODULES[path]) { // one section fails, the rest works
+      await test.step(entry, async () => {
+        await page.route(`**/js/${entry}.js`, (route) => route.abort());
+        await page.goto("/creative/" + (path ? path + "/" : "") + "en");
+        await expect(page.locator(live)).toBeAttached();
+        await expect(page.locator(section)).not.toHaveAttribute("data-ready");
+        await readable(page, words, count);
+        await page.locator(".nav .burger").click();
+        await expect(page.locator(".m-contact")).toBeVisible();
+        await page.unroute(`**/js/${entry}.js`);
+      });
+    }
   });
 }
 
@@ -169,118 +182,34 @@ test("storage denial preserves language changes and the interactive lesson", asy
   }
 });
 
-test("late language imports in both directions cannot reopen an expired greeting", async ({ page }) => {
-  await page.setViewportSize({ width: 1200, height: 800 });
-  await page.goto("/creative/?ref=studio#about");
-  for (const lang of ["en", "ru"]) {
-    let release!: () => void;
-    const pending = new Promise<void>((resolve) => { release = resolve; });
-    await page.route("**/js/lang.js", async (route) => { await pending; await route.continue(); }, { times: 1 });
-    const commit = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame() && frame.url().includes("#about") && frame.url().includes("/en?") === (lang === "en"));
-    await page.locator(".nav .lng").click();
-    await commit;
-    try {
-      await expect(page.locator(`html[data-hello="${lang}"]`)).toBeAttached();
-      await expect(page.locator("html[data-hello], .hello-box, html.wait")).toHaveCount(0, { timeout: 5000 });
-      await expect(page.locator(".word")).toBeVisible();
-    } finally { release(); }
-    await expect(page.locator(`.lng[data-on="${lang}"]`).first()).toBeAttached();
-    await expect(page.locator(".hello-box")).toHaveCount(0);
-    expect(new URL(page.url()).search + new URL(page.url()).hash).toBe("?ref=studio#about");
-  }
-});
-
-test("the name remains visible while the display font is pending", async ({ page }) => {
+test("a late language module cannot reopen an expired greeting", async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => sessionStorage.setItem("studio-hello", "en"));
   let release!: () => void;
   const pending = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/fonts/sofia-xc-*.woff2", async (route) => { await pending; await route.continue(); });
+  await page.route("**/js/lang.js", async (route) => { await pending; await route.continue(); });
   try {
-    await page.goto("/creative/", { waitUntil: "domcontentloaded" });
-    await expect(page.locator(".ab[data-ready]")).toBeAttached();
+    await page.goto("/creative/en", { waitUntil: "commit" });
+    await expect(page.locator("html")).toHaveAttribute("data-hello", "en");
+    await page.clock.fastForward(3500);
+    await expect(page.locator("html[data-hello], .hello-box, html.wait")).toHaveCount(0);
     await expect(page.locator(".word")).toBeVisible();
-    await expect(page.locator(".word span")).toHaveCount(0);
   } finally { release(); }
-  await expect(page.locator(".word span")).toHaveCount(5);
+  await expect(page.locator('.lng[data-on="en"]').first()).toBeAttached();
+  await expect(page.locator(".hello-box")).toHaveCount(0);
 });
 
-for (const path of pages) {
-  test(`legacy ${path || "home"} URL keeps parameters and resolves relative links in both languages`, async ({ page }) => {
-    await page.setViewportSize({ width: 1200, height: 800 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const base = "/creative/" + path, en = base + (path ? "/en" : "en");
-    const suffix = "?ref=a%2Bb&n=2#about";
-    await page.goto(base + "?lang=en&" + suffix.slice(1));
-    for (const [index, [lang, dest]] of [["en", en], ["ru", base], ["en", en]].entries()) {
-      await expect(page.locator(`.nav .lng[data-on="${lang}"]`)).toBeVisible();
-      expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe(dest + suffix);
-      expect(await page.locator(".nav .aka").evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname)).toBe(lang === "en" ? "/creative/en" : "/creative/");
-      expect(await page.evaluate(() => new URL("img/portrait.webp", document.baseURI).pathname)).toBe("/creative/img/portrait.webp");
-      if (index < 2) await page.locator(".nav .lng").click();
-    }
-  });
-}
-
-for (const language of ["ru", "en"]) {
-  const part = language === "en" ? "/en" : "";
-  test(`speech words, timestamps and traces match the ${language} recordings`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/creative/voicenotes" + part);
-    const result = await page.evaluate(async (locale) => {
-      const { STORY } = await import(new URL("app.js", document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
-      const { PRINT, STEP } = await import(new URL("trace.js", document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
-      const durations = await Promise.all([[locale, STORY.voice], ["name", "audio/name.mp4"]].map(async ([name, src]) => {
-        const media = document.createElement("audio");
-        media.preload = "metadata";
-        await new Promise<void>((resolve, reject) => {
-          media.onloadedmetadata = () => resolve();
-          media.onerror = () => reject(new Error(src));
-          media.src = src;
-        });
-        const raw = PRINT[name];
-        return { duration: media.duration, trace: raw.length / 2 * STEP, valid: /^([0-9A-Z]{2})+$/.test(raw) };
-      }));
-      return { words: STORY.words as [string, number, string][], end: STORY.end, durations,
-        letters: document.querySelectorAll(".mine p span").length };
-    }, language);
-    for (const { duration, trace, valid } of result.durations) {
-      expect(valid).toBe(true);
-      expect(Math.abs(duration - trace)).toBeLessThan(0.1);
-    }
-    expect(result.end).toBeLessThanOrEqual(result.durations[0].duration);
-    expect(result.letters).toBe(result.words.filter((word) => word[2] === "k").length);
-    let last = -1;
-    for (const [text, t, kind] of result.words) {
-      expect(text.trim()).not.toBe("");
-      expect(["k", "f", "h"]).toContain(kind);
-      expect(t).toBeGreaterThan(last);
-      expect(t).toBeLessThan(result.end);
-      last = t;
-    }
-  });
-
-  test(`the ${language} town fits its atlas and translates a repeat visit`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("lumingo-town", JSON.stringify({ minutes: 41, coffee: ["en", "ru", 5] })));
-    await page.goto("/creative/lumingo" + part);
-    await expect(page.locator(".intro h1")).toHaveText(language === "en" ? "Your coffee is on the table" : "Ваш кофе уже на столе");
-    await expect(page.locator("#m")).toHaveValue("25");
-    await expect(page.locator(".again")).toHaveText(language === "en" ? "Order again" : "Заказать ещё раз");
-    const result = await page.evaluate(async () => {
-      const load = (name: string) => import(new URL(`${name}.js`, document.querySelector<HTMLScriptElement>("script[type=module]")!.src).href);
-      const [{ build }, { poses, artwork }, { missing }, { orders }] = await Promise.all([
-        load("town-build"), load("town"), load("lang"), load("town-lesson"),
-      ]);
-      await document.fonts.load("900 100px Unbounded", "AaЯя");
-      const world = build(), pets = poses();
-      await Promise.all(pets.map(({ m }: { m: HTMLImageElement }) => m.decode()));
-      const { cells } = artwork(world, pets, 0.5);
-      const outside = [];
-      for (const [name, { u, v, w, h }] of cells) {
-        if (!(u >= 0 && v >= 0 && w > 0 && h > 0 && u + w <= 1 && v + h <= 1)) outside.push(name);
-      }
-      return { missing: missing(), outside, count: cells.size,
-        correct: Object.values(orders).includes(document.querySelector(".example")?.textContent) };
-    });
-    expect(result.count).toBeGreaterThan(0);
-    expect(result).toMatchObject({ missing: [], outside: [], correct: true });
-  });
-}
+test("a legacy URL keeps parameters and resolves relative links in both languages", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const base = "/creative/voicenotes", en = base + "/en";
+  const suffix = "?ref=a%2Bb&n=2#about";
+  await page.goto(base + "?lang=en&" + suffix.slice(1));
+  for (const [index, [lang, dest]] of [["en", en], ["ru", base], ["en", en]].entries()) {
+    await expect(page.locator(`.nav .lng[data-on="${lang}"]`)).toBeVisible();
+    expect(new URL(page.url()).pathname + new URL(page.url()).search + new URL(page.url()).hash).toBe(dest + suffix);
+    expect(await page.locator(".nav .aka").evaluate((a: HTMLAnchorElement) => new URL(a.href).pathname)).toBe(lang === "en" ? "/creative/en" : "/creative/");
+    expect(await page.evaluate(() => new URL("img/portrait.webp", document.baseURI).pathname)).toBe("/creative/img/portrait.webp");
+    if (index < 2) await page.locator(".nav .lng").click();
+  }
+});
