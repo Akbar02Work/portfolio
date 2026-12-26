@@ -15,6 +15,7 @@ describe("smoke", () => {
     expect(screen.getByRole("heading", { level: 1, name: /android engineer/i })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: /about me/i })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Selected Projects" })).toBeTruthy();
+    expect(document.querySelector(".door-link")).toHaveAttribute("href", "/creative/en");
     expect(screen.getAllByRole("link", { name: "Open case study" }).map((link) => link.getAttribute("href"))).toEqual(["/projects/voicenotes", "/projects/lumingo"]);
   });
 });

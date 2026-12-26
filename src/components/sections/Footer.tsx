@@ -1,5 +1,5 @@
 import { LocalizedText } from "@/components/ui/LocalizedText";
-import { useState, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { CopySwap } from "@/components/ui/CopySwap";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
@@ -13,14 +13,13 @@ const socialLinks = footerLinkOrder.flatMap((id) => { const l = contactLinks.fin
 
 export const Footer = () => {
   const { t } = useI18n();
-  const { copiedKeys, checkedKeys, copy } = useCopyFeedback<"email">();
+  const { copiedKeys, checkedKeys, failedKey, copy } = useCopyFeedback<"email">();
   const emailCopied = copiedKeys.has("email"), emailChecked = checkedKeys.has("email");
-  const [copyFailed, setCopyFailed] = useState(false);
 
   const onEmailClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || emailCopied) return;
-    e.preventDefault(); setCopyFailed(false);
-    void copy("email", EMAIL).then((ok) => setCopyFailed(!ok));
+    e.preventDefault();
+    void copy("email", EMAIL);
   };
 
   const icon = "w-[0.6em] h-[0.6em] text-volt-ink dark:text-volt";
@@ -40,7 +39,7 @@ export const Footer = () => {
             </span>
           </a>
           <span className="sr-only" aria-live="polite">{emailChecked ? t.contact.emailCopied : ""}</span>
-          {copyFailed && <CopyFailure message={t.contact.emailCopyFailed} href={EMAIL_HREF} action={t.contact.openMail} />}
+          {failedKey === "email" && <CopyFailure message={t.contact.emailCopyFailed} href={EMAIL_HREF} action={t.contact.openMail} />}
 
           <nav className="mt-8 md:mt-10 flex flex-wrap items-center gap-4" aria-label={t.footer.socialLinks}>
             {socialLinks.map((link) => (

@@ -29,12 +29,13 @@ const copyWithSelection = (text: string): boolean => {
 };
 
 /** Async Clipboard on HTTPS, selection-based copying for local HTTP previews. */
-export const copyText = async (text: string): Promise<boolean> => {
+export const copyText = async (text: string, canFallback = () => true): Promise<boolean> => {
   try {
     if (typeof navigator.clipboard?.writeText === "function") {
       await navigator.clipboard.writeText(text);
       return true;
     }
   } catch { /* Fall back to selection copy below. */ }
-  return copyWithSelection(text);
+  // A delayed rejection must not overwrite a newer copy via execCommand.
+  return canFallback() && copyWithSelection(text);
 };
