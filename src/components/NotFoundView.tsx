@@ -7,11 +7,10 @@ import { localizePath } from "@/i18n/locales";
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { prefersReducedMotion } from "@/lib/motion";
 
-export const NotFoundView = ({ eyebrow, hint, actionLabel, scrollTo }: {
-  eyebrow: string; hint: string; actionLabel: string; scrollTo: "home" | "projects";
-}) => {
+export const NotFoundView = ({ scrollTo }: { scrollTo: "home" | "projects" }) => {
   const { pathname } = useLocation();
-  const { locale, localize } = useI18n();
+  const { localize } = useI18n();
+  const isProject = scrollTo === "projects";
   const magnetRef = useRef<HTMLDivElement>(null);
   const rectRef = useRef<DOMRect | null>(null);
 
@@ -27,7 +26,7 @@ export const NotFoundView = ({ eyebrow, hint, actionLabel, scrollTo }: {
     <section className="flex min-h-[calc(100svh-88px)] min-h-[calc(100dvh-88px)] max-w-full items-center justify-center overflow-hidden px-4 py-[clamp(0.75rem,2.2vh,2rem)]">
       <div className="flex w-full max-w-4xl flex-col items-center gap-[clamp(0.75rem,2vh,1.75rem)]">
         <p className="font-mono text-caption uppercase tracking-[0.2em] text-volt-ink dark:text-volt">
-          <LocalizedText>{(copy, lang) => (lang === locale ? eyebrow : scrollTo === "projects" ? copy.project.notFoundEyebrow : copy.notFound.eyebrow)}</LocalizedText>
+          <LocalizedText>{(copy) => (isProject ? copy.project.notFoundEyebrow : copy.notFound.eyebrow)}</LocalizedText>
         </p>
         <h1 className="max-w-full select-none text-[clamp(7rem,38vw,15rem)] font-bold leading-[0.85] tracking-[-0.02em] text-gray-200 opacity-60 dark:text-slate-800">404</h1>
         <div className="my-1 scale-105 transform sm:scale-115 md:scale-125"><ServerLoader /></div>
@@ -38,7 +37,7 @@ export const NotFoundView = ({ eyebrow, hint, actionLabel, scrollTo }: {
             )}</LocalizedText>
           </p>
           <p className="mx-auto max-w-[46rem] text-body-base">
-            <LocalizedText>{(copy, lang) => (lang === locale ? hint : scrollTo === "projects" ? copy.project.notFoundHint : copy.notFound.hint)}</LocalizedText>
+            <LocalizedText>{(copy) => (isProject ? copy.project.notFoundHint : copy.notFound.hint)}</LocalizedText>
           </p>
         </div>
         <div
@@ -49,7 +48,7 @@ export const NotFoundView = ({ eyebrow, hint, actionLabel, scrollTo }: {
           className="mt-3 transition-transform duration-200 ease-out"
         >
           <Link to={localize(ROUTES.HOME)} state={{ scrollTo }} className="inline-flex items-center justify-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-button text-background transition-[transform,opacity] duration-300 hover:scale-105 hover:opacity-90 sm:px-8 sm:py-3">
-            <LocalizedText>{(copy, lang) => (lang === locale ? actionLabel : scrollTo === "projects" ? copy.project.backToProjects : copy.notFound.returnHome)}</LocalizedText>
+            <LocalizedText>{(copy) => (isProject ? copy.project.backToProjects : copy.notFound.returnHome)}</LocalizedText>
           </Link>
         </div>
       </div>

@@ -4,7 +4,7 @@ import { Moon, Sun, SunMoon } from "lucide-react";
 import { useTheme, type ThemeMode } from "@/hooks/useTheme";
 import { useI18n } from "@/i18n/useI18n";
 import { PageTransitionContext } from "@/hooks/usePageTransition";
-import { nextMenuIndex } from "@/hooks/useProjectsMenu";
+import { moveMenuFocus } from "@/hooks/useProjectsMenu";
 import { GLASS_MENU, NAV_FOCUS } from "./navigation";
 
 const OPTIONS = [{ value: "light", Icon: Sun }, { value: "dark", Icon: Moon }, { value: "system", Icon: SunMoon }] as const;
@@ -92,13 +92,7 @@ export const ThemeMenu = ({ direction = "down" }: { direction?: "up" | "down" })
 
       <div
         id={menuId} ref={menuRef} role="menu" aria-hidden={!isOpen}
-        onKeyDown={(e) => {
-          const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-          const next = nextMenuIndex(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);
-          if (next === null) return;
-          e.preventDefault();
-          items[next]?.focus({ preventScroll: true });
-        }}
+        onKeyDown={moveMenuFocus}
         className={`absolute right-0 z-50 w-36 ${GLASS_MENU} ${
           direction === "down" ? "top-full mt-5 before:-top-6" : "bottom-full mb-5 before:-bottom-6"
         } ${

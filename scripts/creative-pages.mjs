@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { JSDOM } from "jsdom";
+import postcss from "postcss";
 import { minify } from "vite";
 import { rolldown } from "rolldown";
 import { translate, untranslated } from "../public/creative/js/en.js";
@@ -91,6 +92,13 @@ function inlineIcons(css, creative) {
   });
 }
 
+/** Explanatory comments stay in the source, licences go along. */
+function withoutComments(css) {
+  const root = postcss.parse(css);
+  root.walkComments((comment) => { if (!/^!|@license|@preserve|copyright/i.test(comment.text)) comment.remove(); });
+  return root.toString();
+}
+
 function sharedDoor(html) {
   return html.replace(/<script src="[^"]*\/door\/(?:place|rail)\.js"><\/script>|<link rel="stylesheet" href="[^"]*\/door\/rail\.css"\s*\/?>/g, "");
 }
@@ -110,7 +118,7 @@ export async function releaseCreative(dist, base = "/") {
         for (const target of pointed(source, `/${from}`)) {
           if (/^\/(creative\/(js|css)|door)\//.test(target) || !existsSync(path.join(dist, target))) throw new Error(`${from}/${name}: ${target} is not in the release`);
         }
-        files.set(`${folder}/${name}`, moveStyle(inlineIcons(source, creative), `/${from}`));
+        files.set(`${folder}/${name}`, moveStyle(inlineIcons(folder === "css" ? withoutComments(source) : source, creative), `/${from}`));
         continue;
       }
       const { code, errors } = await minify(name, source, { module: false });

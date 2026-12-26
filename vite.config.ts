@@ -1,8 +1,7 @@
 import { defineConfig, loadEnv, normalizePath, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import postcss from "postcss";
+import { readFileSync } from "node:fs";
 import path from "path";
 import { projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
 import { projectsCatalogByLocale } from "./src/data/projectCatalog.ts";
@@ -13,28 +12,6 @@ import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait
 import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
 import { ENGLISH, englishPage, releaseCreative } from "./scripts/creative-pages.mjs";
 import vercelConfig from "./vercel.json" with { type: "json" };
-
-// These public styles bypass Vite's CSS pipeline. Drop explanatory comments
-// in the release copy only, before the files are fingerprinted.
-const creativeStyles = (): Plugin => {
-  let dir: string;
-  return {
-    name: "creative-release-styles",
-    apply: "build",
-    configResolved(config) { dir = path.resolve(config.root, config.build.outDir, "creative/css"); },
-    writeBundle() {
-      for (const file of readdirSync(dir)) {
-        if (!file.endsWith(".css")) continue;
-        const source = path.join(dir, file);
-        const root = postcss.parse(readFileSync(source, "utf8"), { from: source });
-        root.walkComments((comment) => {
-          if (!/^!|@license|@preserve|copyright/i.test(comment.text)) comment.remove();
-        });
-        writeFileSync(source, root.toString());
-      }
-    },
-  };
-};
 
 function configureCreativeRoutes(server: ViteDevServer | PreviewServer) {
   const isCreativePath = (rule: { source: string }) => rule.source === "/creative" || rule.source.startsWith("/creative/");
@@ -132,7 +109,6 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       projectSummaryPlugin,
-      creativeStyles(),
       {
         name: "static-version-dev-routes",
         apply: "serve",

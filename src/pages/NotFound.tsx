@@ -10,9 +10,9 @@ const NotFound = () => {
   const { t } = useI18n();
   useEffect(() => { if (import.meta.env.DEV) console.error("404 Error:", pathname); }, [pathname]);
   return (
-    <MainLayout variant="detail" className="bg-background text-gray-900 dark:text-white" showFooter={false} showBackToTop={false}>
+    <MainLayout variant="detail" className="bg-background text-gray-900 dark:text-white" showFooter={false}>
       <PageSeo title={t.seo.pageNotFound} noIndex />
-      <NotFoundView eyebrow={t.notFound.eyebrow} hint={t.notFound.hint} actionLabel={t.notFound.returnHome} scrollTo="home" />
+      <NotFoundView scrollTo="home" />
     </MainLayout>
   );
 };

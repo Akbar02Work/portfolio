@@ -18,7 +18,7 @@ func load(_ name:String) -> MTLTexture {
         return tex
     }
 }
-let assets = ["home","case","choice","lab","phones","type","avatar","sdf"].map {load($0)}
+let assets = ["home","lab","phones","type","avatar","sdf"].map {load($0)}
 let args=CommandLine.arguments
 let w=Int(args[1])!, h=w*9/16, fps=Int(args[2])!
 let samples=Int(args[3])!

@@ -155,8 +155,6 @@ export const kit = () => {
     plate(shape, a, b, c, { k = PLAIN, weight = 1, smooth = false } = {}) { t.trace("z", shape, a + 0.006, weight); t.bare(() => t.pull("z", shape, a, b, c, { k, back: false, smooth })); },
     /** One flat face. `p`: corners in order, `g`: its normal. */
     face(p, g, c, k = PLAIN) { const o = n; for (const q of p) put(q[0], q[1], q[2], g[0], g[1], g[2], 0, 0, 0, c, k); for (let i = 1; i + 1 < p.length; i++) tri(o, o + i, o + i + 1); },
-    /** A leaf, a scrap of cloth: a flat face seen from both sides. */
-    leaf(p, c, k = PLAIN) { const g = norm(cross(less(p[1], p[0]), less(p[p.length - 1], p[0]))); t.face(p, g, c, k); t.face(p, g.map((v) => -v), c, k); },
     /** A turned shape: [[radius, y], ...] from the bottom up around (x, z). `sx`, `sz` squeeze it. */
     turned(x, z, prof, c, { n: q = 20, smooth = false, k = PLAIN, sx = 1, sz = 1, from = 0 } = {}) {
       const S = [], M = [], l = prof.length;
@@ -193,13 +191,13 @@ export const kit = () => {
       if (caps && !loop) for (const [i, s] of [[0, -1], [l - 1, 1]]) { const d = dirs[i].map((v) => v * s), f = n; for (let j = 0; j < q; j++) { const a = (o + i * q + j) * 6; const inv = t.back(P[a], P[a + 1], P[a + 2]); put(...inv, ...d, ...d, c, k); } for (let j = 1; j + 1 < q; j++) tri(f, f + j, f + j + 1); }
     },
     /** A skin over rings of points, all of one length: hulls, sails, cloth. `loop`: is every ring closed. */
-    skin(rings, c, { k = PLAIN, smooth = true, loop = true, caps = false, both = false } = {}) {
+    skin(rings, c, { k = PLAIN, smooth = true, loop = true, caps = false } = {}) {
       const l = rings.length, q = rings[0].length, s = loop ? q : q - 1, F = [], mid = [0, 0, 0]; for (const r of rings) for (const p of r) for (let i = 0; i < 3; i++) mid[i] += p[i] / l / q;
       let out = 0;
       for (let i = 0; i + 1 < l; i++) { F.push([]); for (let j = 0; j < s; j++) { const a = rings[i][j], b = rings[i][(j + 1) % q], d = rings[i + 1][(j + 1) % q], e = rings[i + 1][j], g = norm(cross(less(d, a), less(e, b))); F[i].push(g); out += dot(g, less(a, mid)); } }
       const flip = out < 0 ? -1 : 1, N = rings.map((r, i) => r.map((_, j) => { const g = [0, 0, 0]; for (const y of [i - 1, i]) for (const x of [j - 1, j]) { const f = F[y]?.[loop ? (x + q) % q : x]; if (f) for (let e = 0; e < 3; e++) g[e] += f[e] * flip; } return norm(g); }));
-      for (const d of both ? [1, -1] : [1]) for (let i = 0; i + 1 < l; i++) for (let j = 0; j < s; j++) {
-        const h = (j + 1) % q, g = F[i][j], v = (y, x) => { const p = rings[y][x], e = N[y][x], f = smooth ? e : g.map((o) => o * flip); return put(p[0], p[1], p[2], f[0] * d, f[1] * d, f[2] * d, e[0] * 1.1, e[1] * 1.1, e[2] * 1.1, c, k); };
+      for (let i = 0; i + 1 < l; i++) for (let j = 0; j < s; j++) {
+        const h = (j + 1) % q, g = F[i][j], v = (y, x) => { const p = rings[y][x], e = N[y][x], f = smooth ? e : g.map((o) => o * flip); return put(p[0], p[1], p[2], f[0], f[1], f[2], e[0] * 1.1, e[1] * 1.1, e[2] * 1.1, c, k); };
         four(v(i, j), v(i, h), v(i + 1, h), v(i + 1, j));
       }
       if (caps) for (const [i, e] of [[0, 1], [l - 1, l - 2]]) { const g = norm(less(rings[i][0], rings[e][0])); let w = norm(cross(less(rings[i][1], rings[i][0]), less(rings[i][Math.floor(q / 2) + 1] ?? rings[i][2], rings[i][0]))); if (dot(w, g) < 0) w = w.map((o) => -o); const f = n; rings[i].forEach((p, j) => put(...p, ...w, ...N[i][j].map((o, x) => o * 0.8 + w[x] * 0.8), c, k)); for (let j = 1; j + 1 < q; j++) tri(f, f + j, f + j + 1); }
@@ -220,10 +218,10 @@ export const kit = () => {
     light(value, fn) { const was = light; light = byte(value * 127); fn(); light = was; },
     /** `f(x, y, z)`, 0..1: how much of the wind every point of the shape takes. */
     wind(f, fn) { const was = wind; wind = f; fn(); wind = was; },
-    /** Shapes made inside `fn` stand at a place of their own; `ry`, `rx`, `rz` turn them, `s` scales them, `flip` mirrors them left to right. */
-    at([x, y, z], { rx = 0, ry = 0, rz = 0, s = 1, flip = false } = {}, fn) {
-      const was = m, old = size, a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz), g = flip ? -s : s;
-      const r = [(c * e + d * b * f) * g, (-c * f + d * b * e) * s, d * a * s, a * f * g, a * e * s, -b * s, (-d * e + c * b * f) * g, (d * f + c * b * e) * s, c * a * s];
+    /** Shapes made inside `fn` stand at a place of their own; `ry`, `rx`, `rz` turn them, `s` scales them. */
+    at([x, y, z], { rx = 0, ry = 0, rz = 0, s = 1 } = {}, fn) {
+      const was = m, old = size, a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz);
+      const r = [(c * e + d * b * f) * s, (-c * f + d * b * e) * s, d * a * s, a * f * s, a * e * s, -b * s, (-d * e + c * b * f) * s, (d * f + c * b * e) * s, c * a * s];
       m = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m[i * 3 + j] = was[i * 3] * r[j] + was[i * 3 + 1] * r[3 + j] + was[i * 3 + 2] * r[6 + j];
       const p = [x, y, z]; for (let i = 0; i < 3; i++) m[9 + i] = was[i * 3] * p[0] + was[i * 3 + 1] * p[1] + was[i * 3 + 2] * p[2] + was[9 + i];
       size *= s; fn(); m = was; size = old;

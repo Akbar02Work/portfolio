@@ -1,5 +1,5 @@
 // "Take a look inside the app": six screens. A phone shows them all; on a computer a laptop shows the first three, closes, and the phone takes over. The words stand beside the device, it turns by hand.
-import { $, $$, calm, clamp, ease, lerp, scrub, span, enhance, rotateGesture } from "./core.js";
+import { $, $$, calm, clamp, ease, lerp, scrub, span, enhance, rotateGesture, turntable } from "./core.js";
 import { lang } from "./lang.js";
 import { isDark, onTheme } from "./theme.js";
 import { screenURL } from "./screens.js";
@@ -116,22 +116,14 @@ enhance(".show", (signal) => {
   /** What a hand takes hold of: the laptop or the phone. */
   const front = (w, h) => { if (front.is === w) return; front.is = w; front.h = h; grab.style.width = `${w}px`; grab.style.height = `${h}px`; };
   // the phone leans to the pointer and turns by hand
-  const SWING = 170, TIP = 45, TIPPING = 90, hand = { at: 0, v: 0, goal: 0, tip: 0, tv: 0, tgoal: 0, held: false }, lean = { x: 0, y: 0, tx: 0, ty: 0 };
+  const TIP = 45, hand = turntable(90), lean = { x: 0, y: 0, tx: 0, ty: 0 };
   const springs = (now) => {
     const dt = step = clamp((now - prev) / 1000, 0.004, 0.032); prev = now;
-    if (calm) { Object.assign(hand, { at: 0, v: 0, goal: 0, tip: 0, tv: 0, tgoal: 0 }); Object.assign(lean, { x: 0, y: 0, tx: 0, ty: 0 }); return false; }
-    // like something heavy: it follows without overshoot and never faster than SWING degrees a second; tipped only while it is held, let go it slowly stands up again
-    if (hand.at !== hand.goal || hand.v) {
-      hand.v += hand.held ? ((hand.goal - hand.at) * 26 - hand.v * 10.2) * dt : ((hand.goal - hand.at) * 17 - hand.v * 7.3) * dt; if (hand.held) hand.v = clamp(hand.v, -SWING, SWING);
-      hand.at += hand.v * dt; if (Math.abs(hand.goal - hand.at) < 0.05 && Math.abs(hand.v) < 0.5) { hand.at = hand.goal; hand.v = 0; if (!hand.held) hand.at = hand.goal = 0; }
-    }
-    if (hand.tip !== hand.tgoal || hand.tv) {
-      hand.tv = clamp(hand.tv + (hand.tgoal ? (hand.tgoal - hand.tip) * 26 - hand.tv * 10.2 : hand.tip * -12 - hand.tv * 7) * dt, -TIPPING, TIPPING);
-      hand.tip += hand.tv * dt; if (Math.abs(hand.tgoal - hand.tip) < 0.03 && Math.abs(hand.tv) < 0.3) { hand.tip = hand.tgoal; hand.tv = 0; }
-    }
+    if (calm) { hand.rest(); Object.assign(lean, { x: 0, y: 0, tx: 0, ty: 0 }); return false; }
+    const turning = hand.step(dt);
     const k = 1 - Math.exp(-dt * 7); lean.x += (lean.tx - lean.x) * k; lean.y += (lean.ty - lean.y) * k;
     if (Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y) < 0.004) { lean.x = lean.tx; lean.y = lean.ty; }
-    return hand.at !== hand.goal || hand.v !== 0 || hand.tip !== hand.tgoal || hand.tv !== 0 || lean.x !== lean.tx || lean.y !== lean.ty;
+    return turning || lean.x !== lean.tx || lean.y !== lean.ty;
   };
   /** Lumi on the upper edge of the phone: where she stands on the stage. `v` is the pose of the phone, `at` her seat. */
   const perch = (v, at) => {

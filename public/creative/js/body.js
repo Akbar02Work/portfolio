@@ -228,6 +228,18 @@ void main(){ float r = min(A.z * .7, min(B.z, B.w)); vec2 q = abs(p) - B.zw + r;
   a += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.; O = vec4(vec3(.011, .0015, .005) * 6. * a, a); }`;
 
 export const linear = (h) => [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+/** Starts compiling: a browser may do it aside, so the result is asked for later. */
+export const link = (gl, vs, fs) => {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); }
+  gl.linkProgram(p);
+  return p;
+};
+/** A linked program and its uniforms, looked up by name once. */
+export const program = (gl, p) => {
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
+  return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) };
+};
 
 /** One measurement per moving scene, even when several canvases draw the frame. */
 export function frameBudget() {
@@ -312,19 +324,9 @@ export function adaptiveViewport(cv, render, budget = frameBudget()) {
 export function phone(rig, { lazy = false, after = null, paint = null, mark = "", maxDpr = 3, maxPixels = 6.5e6, frontOnly = false, budget, signal } = {}) {
   const st = rig.parentNode, ph = $(".ph", rig), cv = document.createElement("canvas"), G = {};
   let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(paint ?? COLORS[current()][1]), fade = null;
-  const link = (gl, vs, fs) => {
-    const p = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); }
-    gl.linkProgram(p);
-    return p;
-  };
   const shape = () => (frontOnly ? (frontGeometry ??= mesh(true)) : (geometry ??= mesh(false)));
   const build = (gl, programs) => {
-    const make = (p) => {
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((o) => gl.getShaderInfoLog(o)).join("\n"));
-      return { p, u: new Proxy({}, { get: (c, k) => Object.hasOwn(c, k) ? c[k] : (c[k] = gl.getUniformLocation(p, k)) }) };
-    };
-    G.body = make(programs[0]); G.shade = make(programs[1]); G.none = gl.createVertexArray(); G.vao = gl.createVertexArray();
+    G.body = program(gl, programs[0]); G.shade = program(gl, programs[1]); G.none = gl.createVertexArray(); G.vao = gl.createVertexArray();
     const m = shape();
     G.count = m.i.length; gl.bindVertexArray(G.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.i, gl.STATIC_DRAW);

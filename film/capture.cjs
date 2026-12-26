@@ -17,9 +17,5 @@ const fs=require('fs'), path=require('path');
  await load('');
  await p.addStyleTag({content:'.logo-cursor{animation:none!important;opacity:1!important}'});
  await shot('home');
- const logo=p.locator('.logo-cursor').first();console.log(await logo.boundingBox());
- await logo.click({clickCount:3});await p.waitForTimeout(400);await shot('choice');
- await p.keyboard.press('Escape');
- await load('projects/voicenotes/');await shot('case');
  }finally{await browser.close()}
 })()

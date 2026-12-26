@@ -5,10 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:business": "vite",
     "build": "vite build",
-    "build:all": "npm run build",
-    "build:business": "npm run build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "lint:cycles": "node scripts/check-cycles.mjs",
@@ -22,7 +19,6 @@
     "analyze": "ANALYZE=true vite build",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.vitest.json",
     "check:bundle": "node scripts/check-bundle.js",
-    "ci:business": "npm run ci",
     "ci:full": "npm run ci && playwright test",
     "ci": "npm run lint:all && npm run typecheck && npm run test && npm run test:scripts && npm run check:bundle",
     "test:scripts": "npm run build && node --test scripts/__tests__/*.test.mjs"

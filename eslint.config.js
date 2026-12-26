@@ -5,7 +5,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "logs"] },
+  { ignores: ["dist", "logs", "public/old"] },
   {
     ...js.configs.recommended,
     files: ["public/creative/js/*.js", "public/door/*.js", "public/scripts/*.js"],
