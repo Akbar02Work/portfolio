@@ -220,6 +220,95 @@ enhance(".town", (signal) => {
   let plain = false, preview = false, still = -1, pending = null, leaving = false;
   const picture = (name) => `img/town/${name === "sea" || name === "island" ? "" : `${target}/`}${name}.webp`;
   const sceneNow = () => Math.max(0, stage === 5 && done ? 7 : stage === 6 && laid === PLANKS ? 8 : stage);
+  // Both frames use real buttons for touch and keyboard access. Only one preview can be open.
+  let activeFilm = null;
+  const closeFilm = () => {
+    if (!activeFilm) return;
+    activeFilm.preview.hidden = true;
+    activeFilm.poster.setAttribute("aria-expanded", "false");
+    activeFilm = null;
+  };
+  const makeFilm = (slot, id, rect, title, story, schedule) => {
+    const poster = document.createElement("button"), preview = document.createElement("aside"), art = new Image();
+    const film = { poster, preview, art, slot, id, rect, printed: null, lastFrame: null };
+    poster.className = "film-poster";
+    poster.hidden = preview.hidden = true;
+    poster.type = "button";
+    poster.setAttribute("aria-label", title);
+    poster.setAttribute("aria-expanded", "false");
+    poster.setAttribute("aria-controls", id);
+    preview.className = "film-preview";
+    preview.id = id;
+    art.alt = "";
+    const copy = document.createElement("p"), heading = document.createElement("strong");
+    heading.textContent = title;
+    copy.append(heading, story);
+    preview.append(art, copy);
+    if (schedule) {
+      const note = document.createElement("span");
+      note.textContent = schedule;
+      preview.append(note);
+    }
+    st.append(preview);
+    const open = () => {
+      if (activeFilm === film) return;
+      closeFilm();
+      activeFilm = film;
+      const box = poster.getBoundingClientRect();
+      preview.hidden = false;
+      poster.setAttribute("aria-expanded", "true");
+      const x = clamp(box.left + box.width / 2 - preview.offsetWidth / 2, 10, st.clientWidth - preview.offsetWidth - 10);
+      const above = box.top - preview.offsetHeight - 10;
+      const y = above >= 64 ? above : clamp(box.bottom + 10, 64, st.clientHeight - preview.offsetHeight - 8);
+      preview.style.transform = `translate(${x}px,${y}px)`;
+    };
+    const close = () => { if (activeFilm === film) closeFilm(); };
+    poster.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") open(); });
+    poster.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") close(); });
+    poster.addEventListener("focus", () => { if (poster.matches(":focus-visible")) open(); });
+    poster.addEventListener("blur", close);
+    poster.addEventListener("click", () => preview.hidden ? open() : close());
+    art.addEventListener("load", () => placePoster(film), { signal });
+    return film;
+  };
+  const films = [
+    makeFilm("poster1", "violet-eye", [939, 454, 70, 122], tr("Пурпурное око"),
+      tr("Каждую ночь на этой дороге исчезают люди. Сегодня в зеркале мотоцикла она увидела одного из них.")),
+    makeFilm("poster2", "unity-in-difference", [1227, 462, 84, 135], tr("Единство в различиях"),
+      tr("Один строит миры за экраном. Другой наслаждается миром за его пределами. Что, если это один и тот же человек?"),
+      tr("По многочисленным просьбам мы теперь показываем этот фильм ежедневно с 6 утра до 12 ночи.")),
+  ];
+  cv.after(...films.map((film) => film.poster));
+  addEventListener("pointerdown", (e) => { if (e.target !== activeFilm?.poster) closeFilm(); }, { signal });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") closeFilm(); }, { signal });
+  addEventListener("scroll", closeFilm, { passive: true, signal });
+  addEventListener("resize", closeFilm, { signal });
+
+  // Match object-fit: cover and object-position on the 1440 × 900 fallback still.
+  const stillFrame = ([left, top, width, height]) => {
+    if (!pending?.isConnected || pending.dataset.scene !== "favor") return;
+    const w = pending.clientWidth, h = pending.clientHeight, scale = Math.max(w / 1440, h / 900);
+    return [left * scale + (w - 1440 * scale) * STILLS[4][2] / 100, top * scale + (h - 900 * scale) * 0.8, width * scale, height * scale];
+  };
+  const placePoster = (film) => {
+    const { poster, art, slot } = film;
+    if (!art.naturalWidth) return;
+    if (world && film.printed !== world) { world.showFilm(slot, art); film.printed = world; }
+    const frame = world ? stage === 4 && world.filmFrame(slot) : stillFrame(film.rect);
+    if (!frame) {
+      if (!poster.hidden) poster.hidden = true;
+      if (activeFilm === film) closeFilm();
+      return;
+    }
+    if (poster.hidden) poster.hidden = false;
+    if (film.lastFrame && frame.every((v, i) => v === film.lastFrame[i])) return;
+    film.lastFrame = frame;
+    const [x, y, w, h] = frame;
+    poster.style.transform = `translate(${x}px,${y}px)`;
+    poster.style.width = `${w}px`;
+    poster.style.height = `${h}px`;
+  };
+
   const paint = (n) => {
     if (n === still) return; still = n; const [name, , focus] = STILLS[n], m = new Image();
     m.className = "still"; m.alt = ""; m.src = picture(name); m.style.setProperty("--focus", `${focus}%`);
@@ -229,6 +318,7 @@ enhance(".town", (signal) => {
     m.decode().then(() => {
       if (signal.aborted || pending !== m || world) return;
       cv.before(m);
+      films.forEach(placePoster);
       if (!calm && !preview && !leaving) m.animate({ opacity: [0, 1] }, 400);
       leaving = false;
     }, () => { if (pending === m) pending = null; });
@@ -301,6 +391,10 @@ enhance(".town", (signal) => {
     const ink = dark ? "light" : "dark";
     if (root.dataset.bar !== ink) root.dataset.bar = ink;
     st.classList.toggle("dark", dark);
+    if (s > 2.5 && s < 7.3) {
+      for (const { art, id } of films) if (!art.src) art.src = `img/town/${id}.webp`;
+    }
+    if (!world) films.forEach(placePoster);
     if (!world || !here) return false;
 
     // planks fall one after another, each with a small bounce
@@ -333,6 +427,7 @@ enhance(".town", (signal) => {
       flat();
       return false;
     }
+    films.forEach(placePoster);
     if (world.tired) tire();
     if (!root.classList.contains("ready")) {
       root.classList.add("ready");
@@ -376,6 +471,7 @@ enhance(".town", (signal) => {
   signal.addEventListener("abort", stop);
   const flat = () => {
     stop();
+    for (const film of films) film.printed = null;
     world = null; plain = true; preview = false;
     root.classList.remove("ready");
     root.classList.add("plain");

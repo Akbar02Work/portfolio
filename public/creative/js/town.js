@@ -228,12 +228,8 @@ export async function town(cv, signal, redraw) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D); art.width = art.height = 1;
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, small ? 2 : 4);
 
-  // Patch just the new face, including in reduced motion where there may be no next frame.
-  const preparePose = (name) => {
-    const i = later.indexOf(name);
-    if (i < 0) return;
-    later.splice(i, 1);
-    const [{ m }] = poses([name]);
+  // Patch one atlas cell without blocking the first frame.
+  const patchCell = (name, m) => {
     m.decode().then(() => {
       if (signal.aborted || gl.isContextLost()) return;
       const cell = cells.get(name), patch = document.createElement("canvas");
@@ -244,8 +240,17 @@ export async function town(cv, signal, redraw) {
       gl.generateMipmap(gl.TEXTURE_2D);
       cast = "";
       redraw?.();
-    }).catch(() => { /* The original expression stays visible on failure. */ });
+    }).catch(() => { /* The original drawing stays visible on failure. */ });
   };
+
+  const preparePose = (name) => {
+    const i = later.indexOf(name);
+    if (i < 0) return;
+    later.splice(i, 1);
+    const [{ m }] = poses([name]);
+    patchCell(name, m);
+  };
+  const films = new Map(world.prints.filter((s) => s.name.startsWith("poster")).map((s) => [s.name, s]));
 
   /* ---------- Shadows ---------- */
   const fb = gl.createFramebuffer(); let D = 0, depth = null;
@@ -336,6 +341,13 @@ export async function town(cv, signal, redraw) {
     size,
     get reduced() { return scale < 1; },
     preparePose,
+    showFilm: patchCell,
+    filmFrame(name) {
+      const film = films.get(name);
+      const corner = (k) => this.project(film.c.map((v, i) => v + k * (film.u[i] * film.w - film.v[i] * film.h)));
+      const [x, y, depth] = corner(-0.5), [right, bottom] = corner(0.5);
+      if (depth > 1 && x < W && right > 0 && y < H && bottom > 0) return [x, y, right - x, bottom - y];
+    },
     /** Too slow for a picture that never stops: it should only be drawn again when something happens. */
     get lazy() { return lazy; },
     /** Too slow even for the smallest picture while the page moves. */
