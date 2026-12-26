@@ -110,5 +110,6 @@ jobs:
           BUILD: ${{ needs.build.result }}
           BROWSER: ${{ needs.browser.result }}
         run: |
-          test "$CHANGES" = success && test "$BUILD" = success
+          test "$CHANGES" = success
+          test "$BUILD" = success
           if [ "$TEXT_ONLY" = true ]; then test "$BROWSER" = skipped; else test "$BROWSER" = success; fi
