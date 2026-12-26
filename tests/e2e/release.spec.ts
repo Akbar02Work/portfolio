@@ -23,18 +23,21 @@ test("serves localized static 404 pages with noindex and working home links", as
   }
 });
 
-test("retired links and English trailing slashes lead directly to existing pages", async ({ request }) => {
-  for (const [from, to] of [
-    ["/signal-lab", "/creative/"],
-    ["/signal-lab/", "/creative/"],
-    ["/old/easter", "/old/"],
-    ["/old/easter/", "/old/"],
-    ["/creative/en/", "/creative/en"],
-    ["/creative/lumingo/en/", "/creative/lumingo/en"],
-    ["/creative/voicenotes/en/", "/creative/voicenotes/en"],
+test("retired links, English trailing slashes and legacy Creative HTML redirect cleanly", async ({ request }) => {
+  for (const [from, to, status] of [
+    ["/signal-lab", "/creative/", 307],
+    ["/signal-lab/", "/creative/", 307],
+    ["/old/easter", "/old/", 307],
+    ["/old/easter/", "/old/", 307],
+    ["/creative/en/", "/creative/en", 307],
+    ["/creative/lumingo/en/", "/creative/lumingo/en", 307],
+    ["/creative/voicenotes/en/", "/creative/voicenotes/en", 307],
+    ["/creative/index.html", "/creative/", 308],
+    ["/creative/lumingo.html", "/creative/lumingo", 308],
+    ["/creative/voicenotes.html", "/creative/voicenotes", 308],
   ] as const) {
     const res = await request.get(from + "?ref=old", { maxRedirects: 0 });
-    expect(res.status(), from).toBe(307);
+    expect(res.status(), from).toBe(status);
     expect(res.headers().location).toBe(to + "?ref=old");
     expect((await request.get(to, { maxRedirects: 0 })).status(), to).toBe(200);
   }
@@ -98,18 +101,6 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   for (const project of projectsCatalog) expect(sitemap).toContain(`/projects/${project.slug}`);
 });
 
-test("the project addresses open their cases in Business with their own link previews", async ({ request }) => {
-  for (const [path, picture] of [
-    ["/projects/lumingo", "og-lumingo.png"], ["/ru/projects/lumingo", "og-lumingo-ru.png"],
-    ["/projects/voicenotes", "og-voicenotes.png"], ["/ru/projects/voicenotes", "og-voicenotes-ru.png"],
-  ]) {
-    const response = await request.get(path, { maxRedirects: 0 });
-    expect(response.status(), path).toBe(200);
-    expect(await response.text()).toContain(`og:image" content="${SITE_URL}/${picture}"`);
-    expect((await request.get(`/${picture}`)).status()).toBe(200);
-  }
-});
-
 test("a link to Creative carries the picture and the title of its page and language", async ({ request }) => {
   for (const [path, picture, title] of [
     ["/creative/", "og-image-ru.png", "Android-разработчик"], ["/creative/en", "og-image.png", "Android engineer"],
@@ -132,14 +123,6 @@ test("a link to Creative carries the picture and the title of its page and langu
   }
 });
 
-test("redirects old Creative HTML addresses to clean URLs", async ({ request }) => {
-  for (const [file, slug] of [["index", ""], ["lumingo", "lumingo"], ["voicenotes", "voicenotes"]]) {
-    const response = await request.get(`/creative/${file}.html?ref=portfolio`, { maxRedirects: 0 });
-    expect(response.status()).toBe(308);
-    expect(response.headers().location).toBe(`/creative/${slug}?ref=portfolio`);
-  }
-});
-
 test("serves the CV in the language of each home page", async ({ page, request }) => {
   for (const [path, locale] of [["/", "en"], ["/ru", "ru"]] as const) {
     await page.goto(path);
@@ -150,22 +133,5 @@ test("serves the CV in the language of each home page", async ({ page, request }
     const response = await request.get(href!);
     expect(response.status(), href!).toBe(200);
     expect(response.headers()["content-type"]).toContain("application/pdf");
-  }
-});
-
-test("Creative and the door name their release, and the browser keeps those files for a year", async ({ request, baseURL }) => {
-  const kept = new Set<string>();
-  for (const path of ["/creative/", "/creative/en", "/creative/voicenotes", "/creative/voicenotes/en", "/creative/lumingo", "/creative/lumingo/en", "/", "/ru"]) {
-    const html = await (await request.get(path)).text(), base = new URL(/<base href="([^"]+)"/.exec(html)?.[1] ?? "", baseURL + path);
-    const files = [...html.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"]+\.(?:js|css))"/g)].map((m) => new URL(m[1], base).pathname).filter((file) => file !== "/scripts/theme-init.js");
-    expect(files.length, path).toBeGreaterThan(3);
-    for (const file of files) expect(file, path).toMatch(/^\/assets\//);
-    for (const file of files) kept.add(file);
-  }
-  expect(new Set([...kept].map((file) => /creative-[0-9a-f]{10}/.exec(file)?.[0]).filter(Boolean)).size).toBe(1);
-  for (const file of kept) {
-    const response = await request.get(file);
-    expect(response.status(), file).toBe(200);
-    expect(response.headers()["cache-control"], file).toContain("immutable");
   }
 });

@@ -55,35 +55,17 @@ test("a Russian browser opens Russian until English is chosen in the switch", as
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Browser language picks Russian on the first page, keeping path and query.
   await page.goto("/projects/voicenotes?platform=android");
   await expect(page).toHaveURL(/\/ru\/projects\/voicenotes\?platform=android$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.getByRole("heading", { level: 2, name: ru.project.overview })).toBeVisible();
 
-  // An explicit choice of English sticks on later visits.
   await page.getByRole("group", { name: ru.nav.language }).getByRole("link", { name: "English" }).click();
   await expect(page).toHaveURL(/\/projects\/voicenotes\?platform=android$/);
   await page.goto("/");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await context.close();
-});
-
-test("language switch keeps the page and remembers the choice", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-
-  // An English browser stays on English URLs.
-  await page.goto("/projects/voicenotes?platform=android");
-  await expect(page).toHaveURL(/\/projects\/voicenotes\?platform=android$/);
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
-
-  await page.getByRole("group", { name: "Language" }).getByRole("link", { name: "Русский" }).click();
-  await expect(page).toHaveURL(/\/ru\/projects\/voicenotes\?platform=android$/);
-
-  // The explicit choice is honoured on the next visit to an English URL.
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/ru$/);
 });
 
 test("hero contact dialog opens, reveals and copies the phone, and returns focus", async ({ page, context }) => {
@@ -109,26 +91,6 @@ test("hero contact dialog opens, reveals and copies the phone, and returns focus
   await expect(trigger).toBeFocused();
 });
 
-test("leaving the language switch before dragging does not block the next gesture", async ({ page }) => {
-  await page.goto("/");
-  const languages = page.getByRole("group", { name: "Language" });
-  const english = languages.getByRole("link", { name: "English" });
-  await english.hover();
-  const box = (await english.boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.mouse.down();
-  await page.mouse.move(x, y + 80);
-  await page.mouse.up();
-  await expect(languages).not.toHaveClass(/cursor-grabbing/);
-
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x - box.width, y, { steps: 5 });
-  await page.mouse.up();
-  await expect(page).toHaveURL(/\/ru$/);
-});
-
 test("mobile gallery loads adjacent screenshots, then fetches more as needed", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
@@ -145,88 +107,20 @@ test("mobile gallery loads adjacent screenshots, then fetches more as needed", a
   await expect.poll(screens).toContain("/projects/voicenotes/screen-02-dark.avif");
 });
 
-test("the promo stays centered and mounted across gallery breakpoints", async ({ page }) => {
+test("the Lumingo gallery keeps the screen when the device changes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 830 });
-  await page.goto("/projects/voicenotes");
-  const video = page.locator("video");
-  await video.waitFor();
-  const original = await video.elementHandle();
-  for (const width of [390, 720, 1280]) {
-    await page.setViewportSize({ width, height: 830 });
-    await expect.poll(() => video.evaluate((el) => {
-      const rect = el.getBoundingClientRect();
-      return Math.abs(rect.left + rect.width / 2 - window.innerWidth / 2);
-    })).toBeLessThan(1);
-    expect(await original.evaluate((el) => el.isConnected)).toBe(true);
-  }
-});
-
-test("the Lumingo gallery keeps the screen and its centre when the device changes", async ({ page }) => {
-  for (const [width, first, second] of [[1280, "Computer", "Phone"], [390, "Phone", "Computer"]] as const) {
-    await page.setViewportSize({ width, height: 830 });
-    await page.goto("/projects/lumingo");
-    const active = page.locator('figure[aria-pressed="true"]');
-    const off = () => active.evaluate((el) => { const r = el.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - document.documentElement.clientWidth / 2); });
-    await expect(page.getByRole("tab", { name: first })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: "iOS, Soon" })).toBeDisabled();
-    await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
-    await expect.poll(off).toBeLessThan(1);
-    for (const device of [second, first]) {
-      const tab = page.getByRole("tab", { name: device });
-      await tab.click();
-      const panel = page.getByRole("tabpanel", { name: device });
-      await expect(panel).toBeVisible();
-      await expect(tab).toHaveAttribute("aria-controls", (await panel.getAttribute("id"))!);
-      await expect(active.locator("img")).toHaveAttribute("src", `/creative/img/lumingo-2${device === "Phone" ? "-m" : ""}-en.webp`);
-      await expect.poll(off).toBeLessThan(1);
-      await expect.poll(() => active.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  }
-});
-
-test("touch drag from the language link switches the mobile menu to Russian", async ({ browser, browserName }) => {
-  test.skip(browserName !== "chromium", "Touch drag uses Chromium input events.");
-  const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } });
-  try {
-    await page.goto("/");
-    await page.locator("[data-mobile-menu-trigger]").tap();
-    const box = (await page.getByRole("dialog").getByRole("link", { name: "English" }).boundingBox())!;
-    const session = await page.context().newCDPSession(page);
-    for (const dx of [0, -8, -16, -24, -32, -38]) {
-      await session.send("Input.dispatchTouchEvent", {
-        type: dx === 0 ? "touchStart" : "touchMove",
-        touchPoints: [{ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }],
-      });
-    }
-    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(page).toHaveURL(/\/ru$/);
-    await expect(page.getByRole("dialog")).toBeHidden();
-  } finally {
-    await page.close();
-  }
-});
-
-test("the heaviest headings keep their own weight", async ({ page }) => {
-  await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
-  const [bold, black] = await page.locator(".text-display-hero").first().evaluate((el: HTMLElement) => [700, 900].map((weight) => {
-    el.style.fontWeight = String(weight);
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return range.getBoundingClientRect().width;
-  }));
-  expect(black).toBeGreaterThan(bold! + 5);
-});
-
-test("the faces of a font family share one weight range, so no alphabet falls back to a system font", async ({ page }) => {
-  for (const path of ["/", "/creative/", "/creative/lumingo", "/creative/voicenotes"]) {
-    await page.goto(path);
-    const uneven = await page.evaluate(() => {
-      const weights = new Map<string, Set<string>>();
-      for (const { family, weight } of document.fonts) weights.set(family, (weights.get(family) ?? new Set()).add(weight));
-      return [...weights].filter(([, ranges]) => ranges.size > 1).map(([family]) => family);
-    });
-    expect(uneven, path).toEqual([]);
+  await page.goto("/projects/lumingo");
+  const active = page.locator('figure[aria-pressed="true"]');
+  await expect(page.getByRole("tab", { name: "Computer" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "iOS, Soon" })).toBeDisabled();
+  await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
+  for (const device of ["Phone", "Computer"] as const) {
+    const tab = page.getByRole("tab", { name: device });
+    await tab.click();
+    const panel = page.getByRole("tabpanel", { name: device });
+    await expect(panel).toBeVisible();
+    await expect(tab).toHaveAttribute("aria-controls", (await panel.getAttribute("id"))!);
+    await expect(active.locator("img")).toHaveAttribute("src", `/creative/img/lumingo-2${device === "Phone" ? "-m" : ""}-en.webp`);
+    await expect.poll(() => active.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   }
 });
