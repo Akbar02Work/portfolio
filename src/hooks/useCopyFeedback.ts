@@ -34,15 +34,14 @@ export const useCopyFeedback = <Key extends string>(resetMs = 1800) => {
     dismiss();
     const opId = opIdRef.current;
     const current = () => mountedRef.current && opId === opIdRef.current;
-    let ok = false;
-    try { ok = await copyText(text, current); } catch { ok = false; }
-    if (!mountedRef.current) return ok;
+    const ok = await copyText(text, current).catch(() => false);
+    if (!mountedRef.current) return;
     if (!ok) {
       if (current()) setFailedKey(key);
-      return false;
+      return;
     }
     setCopiedKeys((prev) => new Set(prev).add(key));
-    if (!current()) return true;
+    if (!current()) return;
     setCheckedKeys((prev) => new Set(prev).add(key));
     const prevCheck = checkTimeoutsRef.current.get(key);
     if (prevCheck !== undefined) window.clearTimeout(prevCheck);
@@ -52,7 +51,6 @@ export const useCopyFeedback = <Key extends string>(resetMs = 1800) => {
     }, 1500));
     setCopiedKey(key);
     timeoutRef.current = window.setTimeout(() => { setCopiedKey(null); timeoutRef.current = null; }, resetMs);
-    return true;
   }, [dismiss, resetMs]);
 
   return { copiedKey, failedKey, copiedKeys, checkedKeys, copy, dismiss };

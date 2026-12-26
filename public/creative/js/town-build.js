@@ -11,7 +11,7 @@ const WALK = 0.14, GROUND = 4.05, FLOOR = 2.75, DEEP = 6;
 export const build = () => {
   const t = kit(), prints = [], signs = [], { box, pull, tube, turned, ball, face, stroke, plate, trace } = t;
   const flatQuad = (x, y, z, w, h) => { const c = t.spot(x, y, z), dir = (a, b, d) => t.spot(x + a, y + b, z + d).map((v, i) => v - c[i]); return { c, u: dir(1, 0, 0), v: dir(0, 1, 0), n: dir(0, 0, 1), w, h }; };
-  const print = (name, [x, y, z], w, { own = 0, wind = 0, tall, night = false } = {}) => prints.push({ name, own: night ? -1 : own, wind, ...flatQuad(x, y, z, w, tall ?? (w * SHEET[name][1]) / SHEET[name][0]) });
+  const print = (name, [x, y, z], w, { own = 0, tall, night = false } = {}) => prints.push({ name, own: night ? -1 : own, ...flatQuad(x, y, z, w, tall ?? (w * SHEET[name][1]) / SHEET[name][0]) });
   const sign = (text, [x, y, z], w, ink, tall = 0.67, cloth = null) => signs.push({ text, ink, tall, cloth, ...flatQuad(x, y, z, w, 0) });
   const M = mason(t, print, sign);
 

@@ -2,7 +2,7 @@
 export const INK = "#1f1a14";
 /* The paints of the town. */
 export const C = {
-  ink: INK, cream: "#fff3e6", white: "#fffdf8", orange: "#e85d04", salmon: "#f4a48e", pink: "#f9a8ec", yellow: "#ffd45e", blue: "#a9cbff", navy: "#23468f", green: "#4f9d69", red: "#d8402f", plum: "#8a2f5c", lilac: "#c9b4f5", sky: "#6f9df0",
+  cream: "#fff3e6", white: "#fffdf8", orange: "#e85d04", salmon: "#f4a48e", pink: "#f9a8ec", yellow: "#ffd45e", blue: "#a9cbff", navy: "#23468f", green: "#4f9d69", red: "#d8402f", plum: "#8a2f5c", lilac: "#c9b4f5", sky: "#6f9df0",
   tile: "#e2673a", tile2: "#c9522a", tile3: "#ee8355", terra: "#cf5a2c", sand: "#ffe2b8", stone: "#f3dfc4", stone2: "#e4c9a6", soil: "#6b4226",
   leaf: "#4f9d69", leaf2: "#3b8257", leaf3: "#82c98d", wood: "#d99a5b", wood2: "#b97a41", bark: "#96603a", bread: "#e6a653", crust: "#c77f33",
   brass: "#f2b632", iron: "#35496e", steel: "#c6d0e4", glass: "#3d5b9c", glow: "#fff0c2",
@@ -29,9 +29,9 @@ export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Ma
 export const rect = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 export const round = (n, rx, ry = rx, cx = 0, cy = 0, from = 0, to = TAU) => { const open = to - from < TAU - 1e-6, m = open ? n : n - 1; return Array.from({ length: m + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; }); };
 /** A rectangle with round corners; `r` is one radius or [bottom left, bottom right, top right, top left]. */
-export const soft = (x0, x1, y0, y1, r, n = 4) => { const R = Array.isArray(r) ? r : [r, r, r, r]; return [[x0, y0, 1, 1, Math.PI], [x1, y0, -1, 1, Math.PI * 1.5], [x1, y1, -1, -1, 0], [x0, y1, 1, -1, Math.PI / 2]].flatMap(([x, y, sx, sy, a], i) => (R[i] ? round(n, R[i], R[i], x + sx * R[i], y + sy * R[i], a, a + Math.PI / 2) : [[x, y]])); };
+export const soft = (x0, x1, y0, y1, r, n) => { const R = Array.isArray(r) ? r : [r, r, r, r]; return [[x0, y0, 1, 1, Math.PI], [x1, y0, -1, 1, Math.PI * 1.5], [x1, y1, -1, -1, 0], [x0, y1, 1, -1, Math.PI / 2]].flatMap(([x, y, sx, sy, a], i) => (R[i] ? round(n, R[i], R[i], x + sx * R[i], y + sy * R[i], a, a + Math.PI / 2) : [[x, y]])); };
 /** A door or a window with a curved top that rises by `h`. */
-export const arch = (x0, x1, y0, y1, h, n = 10) => [[x0, y0], [x1, y0], ...round(n, (x1 - x0) / 2, h, (x0 + x1) / 2, y1 - h, 0, Math.PI)];
+export const arch = (x0, x1, y0, y1, h, n) => [[x0, y0], [x1, y0], ...round(n, (x1 - x0) / 2, h, (x0 + x1) / 2, y1 - h, 0, Math.PI)];
 const area = (p) => { let s = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return s; };
 const ccw = (p) => (area(p) < 0 ? [...p].reverse() : p);
 /** Of an outline: the normal of every side and, for every corner, the step that moves both of its sides out by one. */

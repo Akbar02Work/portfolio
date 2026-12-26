@@ -13,6 +13,14 @@ export const out = (t) => 1 - (1 - t) ** 4;
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+export function makeHeadingButtons(selector) {
+  for (const title of $$(selector)) {
+    const button = document.createElement("button");
+    button.append(...title.childNodes);
+    title.append(button);
+  }
+}
+
 /** The page has arrived, no transition is moving it any more (early.js). Heavy work waits for this. */
 export const arrived = window.arrival ?? Promise.resolve();
 /** Lets the browser draw and answer between two pieces of heavy work. */

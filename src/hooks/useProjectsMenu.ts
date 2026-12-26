@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
-import type { ProjectSummary } from "@/data/projectsSummary";
 
 /** Roving menu-item index with proper wrap-around (including ArrowUp when index === -1). */
-export const nextMenuIndex = (key: string, current: number, length: number): number | null => {
+const nextMenuIndex = (key: string, current: number, length: number): number | null => {
   if (length <= 0) return null;
   if (key === "ArrowDown") return (current + 1) % length;
   if (key === "ArrowUp") return current < 0 ? length - 1 : (current - 1 + length) % length;
@@ -20,7 +19,7 @@ export const moveMenuFocus = (e: KeyboardEvent<HTMLElement>) => {
   items[next]?.focus({ preventScroll: true });
 };
 
-export const useProjectsMenu = ({ projects }: { projects: ProjectSummary[] }) => {
+export const useProjectsMenu = () => {
   const [isProjectsMenuOpen, setOpen] = useState(false);
   const projectsMenuRef = useRef<HTMLDivElement | null>(null);
   const projectsTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -71,7 +70,7 @@ export const useProjectsMenu = ({ projects }: { projects: ProjectSummary[] }) =>
   }, [closeProjectsMenuNow]);
 
   return {
-    projectMenu: projects, isProjectsMenuOpen, openProjectsMenu, closeProjectsMenuNow,
+    isProjectsMenuOpen, openProjectsMenu, closeProjectsMenuNow,
     scheduleCloseProjectsMenu, projectsMenuRef, projectsTriggerRef,
     handleProjectsBlur, handleProjectsKeyDown, handleProjectsMenuKeyDown,
   };

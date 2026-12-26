@@ -1,14 +1,12 @@
 import { AnimatedSection } from "@/components/AnimatedSection";
 import { LocalizedText } from "@/components/ui/LocalizedText";
-import { aboutContent } from "@/data/about";
+import { aboutContent, type TimelineEntry } from "@/data/about";
 import { useI18n } from "@/i18n/useI18n";
 
 const MONO = "font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400";
 
-const TimelineRow = ({ kind, index }: { kind: "experience" | "education"; index: number }) => {
-  const { t, locale } = useI18n();
-  const entry = aboutContent[locale][kind][index];
-  if (!entry) return null;
+const TimelineRow = ({ entry, kind, index }: { entry: TimelineEntry; kind: "experience" | "education"; index: number }) => {
+  const { t } = useI18n();
   return (
     <li className="grid grid-cols-1 sm:grid-cols-[8.5rem_1fr] md:grid-cols-1 lg:grid-cols-[8.5rem_1fr] gap-x-6 gap-y-1.5 py-5 border-b border-neutral-200 dark:border-neutral-800 last:border-b-0">
       <span className={`${MONO} sm:pt-1.5 tabular-nums`}><LocalizedText>{(_, l) => aboutContent[l][kind][index]?.period}</LocalizedText></span>
@@ -64,7 +62,7 @@ export const About = () => {
               {([["experience", experience], ["education", education]] as const).map(([kind, list]) => (
                 <div key={kind}>
                   <h3 className={`${MONO} mb-1`}><LocalizedText>{(c) => c.about[kind]}</LocalizedText></h3>
-                  <ol className="list-none">{list.map((_, i) => <TimelineRow key={i} kind={kind} index={i} />)}</ol>
+                  <ol className="list-none">{list.map((entry, i) => <TimelineRow key={i} entry={entry} kind={kind} index={i} />)}</ol>
                 </div>
               ))}
             </div>

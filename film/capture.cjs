@@ -12,10 +12,10 @@ const fs=require('fs'), path=require('path');
   if(!fs.existsSync(f))return r.abort();
   await r.fulfill({path:f});
  });
- const load=async href=>{await p.goto('http://localhost/'+href); await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(1700)};
- const shot=async n=>p.screenshot({path:'assets/'+n+'.png'});
- await load('');
+ await p.goto('http://localhost/');
+ await p.evaluate(()=>document.fonts.ready);
+ await p.waitForTimeout(1700);
  await p.addStyleTag({content:'.logo-cursor{animation:none!important;opacity:1!important}'});
- await shot('home');
+ await p.screenshot({path:'assets/home.png'});
  }finally{await browser.close()}
 })()

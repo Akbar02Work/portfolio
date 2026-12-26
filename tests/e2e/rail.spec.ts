@@ -78,11 +78,14 @@ test.describe("on a phone", () => {
     }
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
-  const swipe = (page: Page, x: number) => finger(page, [[x, 600, 16], ...Array.from({ length: 10 }, (_, i): [number, number, number] => [x, 580 - i * 30, 16])]);
+  const swipe = (page: Page) => {
+    const x = 200;
+    return finger(page, [[x, 600, 16], ...Array.from({ length: 10 }, (_, i): [number, number, number] => [x, 580 - i * 30, 16])]);
+  };
 
   test("a finger scrolls the page also over the line, holding the line grabs it", async ({ page }) => {
     await page.goto("/creative/");
-    await swipe(page, 200);
+    await swipe(page);
     await expect(rail(page)).toHaveClass(/\bon\b/);
     await expect(rail(page)).toHaveClass(/touch/);
     const before = await top(page);
@@ -95,7 +98,7 @@ test.describe("on a phone", () => {
     expect(await rail(page).getAttribute("class")).not.toContain("grab");
     expect(await top(page)).toBeGreaterThan(before); // up with the finger, down the page: an ordinary swipe
 
-    await swipe(page, 200);
+    await swipe(page);
     const hold = await grip(page), start = await top(page);
     await finger(page, [[hold.x, hold.y, 400], [hold.x, hold.y + 60, 60], [hold.x, hold.y + 160, 120]]);
     expect(await top(page)).toBeGreaterThan(start + 400);
@@ -104,7 +107,7 @@ test.describe("on a phone", () => {
 
   test("a tap on the line goes through to the link under it", async ({ page }) => {
     await page.goto("/creative/");
-    await swipe(page, 200);
+    await swipe(page);
     await page.evaluate(() => {
       const r = document.querySelector(".rail-hit")!.getBoundingClientRect(), b = document.createElement("button");
       b.id = "under"; b.style.cssText = `position:fixed;z-index:1;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; b.onclick = () => { b.dataset.hit = "yes"; }; document.body.append(b);

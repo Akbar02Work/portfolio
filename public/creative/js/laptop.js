@@ -58,7 +58,8 @@ const mesh = () => {
     });
   };
   /** The side of a plate `t` thick: the upper edge is rounded by `a`, the lower one by `b`. */
-  const side = (t, a, b, n = 3) => [...Array.from({ length: n + 1 }, (_, i) => { const q = (i / n) * Q, s = Math.sin(q), c = Math.cos(q); return [a * (1 - s), -a * (1 - c), s, c]; }), ...Array.from({ length: n + 1 }, (_, i) => { const q = (i / n) * Q, s = Math.sin(q), c = Math.cos(q); return [b * (1 - c), -t + b * (1 - s), c, -s]; })];
+  const edgeSteps = 3;
+  const side = (t, a, b) => [...Array.from({ length: edgeSteps + 1 }, (_, i) => { const q = (i / edgeSteps) * Q, s = Math.sin(q), c = Math.cos(q); return [a * (1 - s), -a * (1 - c), s, c]; }), ...Array.from({ length: edgeSteps + 1 }, (_, i) => { const q = (i / edgeSteps) * Q, s = Math.sin(q), c = Math.cos(q); return [b * (1 - c), -t + b * (1 - s), c, -s]; })];
   const horizontal = (x, y, h) => [x, h, y];
   plate([-0.5, 0, 0.5, D], R, 9, side(T, 0.0018, 0.01), horizontal, [DECK, BASE, BASE], 0);
   plate([-0.5, LID[0], 0.5, LID[1]], R, 9, side(TL, 0.0013, 0.004), (x, y, h) => [x, y, h], [GLASS, SHELL, SHELL], 1);
@@ -234,10 +235,10 @@ export function laptop(st, { screens, mark, bar, paint, signal, onDisplay, onDea
   const cv = document.createElement("canvas"), color = linear(paint); cv.className = "lap"; cv.setAttribute("aria-hidden", "true"); st.append(cv);
   let gl = null, G = null, dead = false, w = 1, bw = 1, bh = 1, now = null, was = "", shown = 0, asked = false, told = "";
   let position = "";
-  const texture = (src, unit, mip = true) => {
+  const texture = (src, unit) => {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     for (const n of ["S", "T"]) gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_WRAP_${n}`], gl.CLAMP_TO_EDGE);
-    if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     if (G.an) gl.texParameterf(gl.TEXTURE_2D, G.an.TEXTURE_MAX_ANISOTROPY_EXT, unit === 1 ? 8 : 4);
     return t;
   };

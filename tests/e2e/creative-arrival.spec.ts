@@ -101,8 +101,8 @@ test("a machine that was too slow for the town gets its pictures for the rest of
   await expect(page.locator(".tray .chip").first()).toBeEnabled();
 });
 
-/** A tab in the background: it says so and decodes no pictures until it is opened. */
-async function background(page: Page) {
+test("a town that does not come gives way to pictures eight seconds after the tab is looked at", async ({ page }) => {
+  // The background tab decodes no pictures until it becomes visible.
   await page.addInitScript(() => {
     let hidden = true;
     const decode = HTMLImageElement.prototype.decode;
@@ -116,12 +116,7 @@ async function background(page: Page) {
   await expect(page.locator(".town[data-ready]")).toBeAttached();
   await page.clock.fastForward(20_000);
   await expect(page.locator(".town")).not.toHaveClass(/ready|plain/);
-  return () => page.evaluate(() => (window as unknown as { look: () => void }).look());
-}
-
-test("a town that does not come gives way to pictures eight seconds after the tab is looked at", async ({ page }) => {
-  const look = await background(page);
-  await look();
+  await page.evaluate(() => (window as unknown as { look: () => void }).look());
   await page.clock.fastForward(7_000);
   await expect(page.locator(".town")).not.toHaveClass(/plain/);
   await page.clock.fastForward(1_500);

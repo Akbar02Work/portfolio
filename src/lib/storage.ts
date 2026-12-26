@@ -6,13 +6,10 @@ export const storage = {
       return fallback;
     }
   },
-  setString(key: string, value: string): boolean {
+  setString(key: string, value: string): void {
     try {
-      if (typeof window === "undefined") return false;
+      if (typeof window === "undefined") return;
       window.localStorage.setItem(key, value);
-      return true;
-    } catch {
-      return false;
-    }
+    } catch { /* Storage may be disabled or full. */ }
   },
 };

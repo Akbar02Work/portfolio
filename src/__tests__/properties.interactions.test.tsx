@@ -289,13 +289,12 @@ describe("Content", () => {
     });
     try {
       const { result, unmount } = renderHook(() => useCopyFeedback<"a" | "b">(5000));
-      let p1!: Promise<boolean>;
-      let p2!: Promise<boolean>;
+      let p1!: Promise<void>;
+      let p2!: Promise<void>;
       act(() => {
         p1 = result.current.copy("a", "first");
         p2 = result.current.copy("b", "second");
       });
-      // Resolve newer op FIRST, then older op SECOND
       await act(async () => { resolvers[1]!(); await p2; });
       expect(result.current.copiedKey).toBe("b");
       await act(async () => { resolvers[0]!(); await p1; });

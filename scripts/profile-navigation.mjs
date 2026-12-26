@@ -30,32 +30,38 @@ try {
       const tick = () => {
         const ready = location.pathname.startsWith("/creative/")
           ? document.querySelector(".nav .vs a") && document.querySelector(".nav .burger")?.onclick
-          : document.querySelector("h1") && !document.querySelector(".preloader") && !document.body.classList.contains("is-loading");
+          : performance.getEntriesByName("business-ready", "mark").length && document.querySelector("h1");
         if (ready) window.__usable = performance.now();
         else requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
     await page.goto(origin);
+    await page.waitForFunction(() => typeof window.__usable === "number");
     await page.waitForTimeout(2500);
     for (const stage of (projectFlow ? ["project-open", "project-return"] : ["creative-first", "business-return", "creative-return"])) {
       const started = projectFlow ? await page.evaluate(() => performance.now()) : 0;
-      const linkName = stage === "project-open" ? "Open case study" : "Back to projects";
-      if (!projectFlow) {
-        const link = stage === "business-return" ? ".nav .vs a:visible" : "[data-version-switch] a:visible";
-        await page.locator(link).click();
-      } else {
-        await page.getByRole("link", { name: linkName, exact: true }).click();
-      }
       if (projectFlow) {
-        await page.waitForURL((u) => u.pathname === (stage === "project-open" ? "/projects/voicenotes" : "/"));
-        await page.waitForFunction(() => {
-          const ov = document.querySelector(".page-transition-overlay"), img = document.querySelector('[aria-label="Show screen 1"] img');
-          return ov && getComputedStyle(ov).pointerEvents === "none" && (!img || (img.complete && img.naturalWidth > 0));
-        });
+        const opening = stage === "project-open";
+        const scope = opening ? page.locator('[data-project="voicenotes"]') : page;
+        await scope.getByRole("link", { name: opening ? "Open case study" : "Back to projects", exact: true }).click();
+        await page.waitForURL((u) => u.pathname === (opening ? "/projects/voicenotes" : "/"));
+        await page.waitForFunction((opening) => {
+          const overlay = document.querySelector(".page-transition-overlay");
+          if (!overlay || getComputedStyle(overlay).pointerEvents !== "none") return false;
+          if (!opening) return !!document.querySelector('#projects [data-project="voicenotes"]');
+          if (!document.querySelector("[data-project-detail] h1")) return false;
+
+          // Voice Notes opens on a film. Skip its poster and the carousel's hidden copies.
+          const img = document.querySelector('#project-screens figure[aria-hidden="false"] img[src*="/screen-01-"]');
+          return img?.complete && img.naturalWidth > 0;
+        }, opening);
       } else {
-        await page.waitForURL(origin + (stage.startsWith("creative") ? "/creative/" : "/"));
-        await page.waitForFunction(() => window.__usable !== null);
+        const link = page.locator(stage === "business-return" ? ".nav .vs a:visible" : "[data-version-switch] a:visible");
+        const destination = await link.evaluate((a) => a.href);
+        await link.click();
+        await page.waitForURL(destination);
+        await page.waitForFunction(() => typeof window.__usable === "number");
       }
       const usable = await page.evaluate(({ projectFlow: pf, started: s }) => (pf ? performance.now() - s : window.__usable), { projectFlow, started });
       await page.waitForTimeout(2500);

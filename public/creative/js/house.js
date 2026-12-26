@@ -1,13 +1,9 @@
 // Lumingo cut open like a house: Lumi rides the lift with an order, floor by floor, and comes back up with the coffee. A press on a room or on its name takes over.
 import { tr } from "./lang.js";
-import { $, $$, calm, motion, enhance, onPause, paused } from "./core.js";
+import { $, $$, makeHeadingButtons, calm, motion, enhance, onPause, paused } from "./core.js";
 
 enhance(".inner", (signal) => {
-  for (const title of $$(".floors h3")) {
-    const button = document.createElement("button");
-    button.append(...title.childNodes);
-    title.append(button);
-  }
+  makeHeadingButtons(".floors h3");
   const root = $(".inner"), plan = $(".plan", root), rooms = $$(".room", root), items = $$(".floors li", root), buttons = $$(".floors button", root);
   const STAY = 4600;
   const toggle = document.createElement("button");

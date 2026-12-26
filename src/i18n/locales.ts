@@ -2,7 +2,6 @@ export const LOCALES = ["en", "ru"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_STORAGE_KEY = "locale";
-export const HTML_LANG: Record<Locale, string> = { en: "en", ru: "ru" };
 export const OG_LOCALE: Record<Locale, string> = { en: "en_US", ru: "ru_RU" };
 export const OG_IMAGE: Record<Locale, string> = { en: "/og-image.png", ru: "/og-image-ru.png" };
 

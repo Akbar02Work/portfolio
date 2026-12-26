@@ -21,7 +21,7 @@ const mesh = (frontOnly) => {
   const triangle = (a, b, c, sign) => { if (sign > 0) I.push(a, c, b); else I.push(a, b, c); };
   const curve = (f, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = 1e-4, a = f(t - e), b = f(t + e); return [...f(t), b[0] - a[0], b[1] - a[1]]; });
   /** A polyline with rounded corners: [across, along, radius]. */
-  const path = (pts, n = 6) => pts.flatMap(([x, y, r = 0], i) => {
+  const path = (pts, n) => pts.flatMap(([x, y, r = 0], i) => {
     const a = pts[i - 1], b = pts[i + 1], dir = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
     if (!a) return [[x, y, ...dir(pts[0], b)]];
     if (!b) return [[x, y, ...dir(a, pts[i])]];
@@ -52,10 +52,10 @@ const mesh = (frontOnly) => {
   }, mat, -1);
   const roll = (x0, x1, z0, z1, n) => curve((t) => [x1 + (x0 - x1) * Math.sin(t * Q), z0 + (z1 - z0) * (1 - Math.cos(t * Q))], n); // the glass falls away towards the edge
   const lip = roll(0.004, 0.013, 0, -0.075 * T, 8);
-  const flat = (x, y, z, sign, mat) => { // a flat face: the outline and its middle
+  const flat = (x, z, sign, mat) => { // a flat face: the outline and its middle
     const from = V.length / 10;
     V.push(0, 0, z, 0, 0, sign, mat, 0, 0, 0);
-    for (const [c, a] of frame) V.push(SX[c] * (0.5 - R - x) + R * Math.cos(a), SY[c] * (H / 2 - R - y) + R * Math.sin(a), z, 0, 0, sign, mat, 0, 0, 0);
+    for (const [c, a] of frame) V.push(SX[c] * (0.5 - R - x) + R * Math.cos(a), SY[c] * (H / 2 - R - 0.013) + R * Math.sin(a), z, 0, 0, sign, mat, 0, 0, 0);
     for (let i = 0; i < frame.length; i++) triangle(from, from + 1 + i, from + 1 + ((i + 1) % frame.length), sign);
   };
   if (frontOnly) {
@@ -63,16 +63,16 @@ const mesh = (frontOnly) => {
     // overlap for perspective and low-resolution frames, shade only the rim.
     const rim = [[0.05, 0, -1, 0], [0.013, 0, -1, 0]];
     wrap(rim, rim, FRONT);
-  } else flat(0.013, 0.013, 0, 1, FRONT);
+  } else flat(0.013, 0, 1, FRONT);
   wrap(lip, lip, FRONT);
   const gap = (x, a, b) => path([[x, a], [x + 0.0025, (a + b) / 2, 0.0005], [x, b]], 2);
   wrap(gap(0.004, -0.075 * T, -0.1 * T), gap(0.004, -0.075 * T, -0.1 * T), SEAM);
-  const band = (a, b, soft) => curve((t) => { const q = 2 * t - 1; return [soft * q * q + 0.0034 * q ** 8, (a + (b - a) * (q + 1) / 2) * T]; }, 40);
-  wrap(band(-0.092, -0.6, 0.0026), band(-0.092, -0.925, 0.0006), METAL);
+  const band = (b, soft) => curve((t) => { const a = -0.092, q = 2 * t - 1; return [soft * q * q + 0.0034 * q ** 8, (a + (b - a) * (q + 1) / 2) * T]; }, 40);
+  wrap(band(-0.6, 0.0026), band(-0.925, 0.0006), METAL);
   wrap(gap(0.006, -0.592 * T, -0.612 * T), gap(0.004, -0.915 * T, -0.935 * T), SEAM);
   const fall = (x0, x1, z0) => curve((t) => { const a = t * Q; return [x0 + (x1 - x0) * (1 - Math.cos(a)), (z0 - (1 + z0) * Math.sin(a)) * T]; }, 20);
   wrap(fall(0.006, 0.062, -0.605), fall(0.004, 0.013, -0.93), BACK);
-  if (!frontOnly) flat(0.062, 0.013, -T, -1, BACK);
+  if (!frontOnly) flat(0.062, -T, -1, BACK);
 
   /* Lenses: a turned metal ring and the glass inside it. What is under the glass is worked out in the shader. */
   const circle = (n) => Array.from({ length: n }, (_, i) => (i / n) * Q * 4);
@@ -321,7 +321,7 @@ export function adaptiveViewport(cv, render, budget = frameBudget()) {
 }
 
 /** Draws the phone around the screen. `pose({x, y, s, rx, ry, rz})` moves both, `size()` after a change of layout. A `lazy` phone keeps its CSS body until `wake()`, one with `after` until that promise is kept. `paint`: a colour of its own instead of the picked one. `mark`: a picture for the back instead of the drawn logo. */
-export function phone(rig, { lazy = false, after = null, paint = null, mark = "", maxDpr = 3, maxPixels = 6.5e6, frontOnly = false, budget, signal } = {}) {
+export function phone(rig, { lazy = false, after = null, paint = null, mark = "", maxDpr = 3, maxPixels = 6.5e6, frontOnly = false, budget, signal }) {
   const st = rig.parentNode, ph = $(".ph", rig), cv = document.createElement("canvas"), G = {};
   let gl = null, w = 1, box = [1, 1], mid = [0, 0], st0 = [0, 0], D = 1700, now = null, color = linear(paint ?? COLORS[current()][1]), fade = null;
   const shape = () => (frontOnly ? (frontGeometry ??= mesh(true)) : (geometry ??= mesh(false)));

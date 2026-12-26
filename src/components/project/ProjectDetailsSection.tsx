@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { ArrowDown, ArrowRight } from "lucide-react";
+import { SectionLabel } from "./SectionLabel";
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { architectureBySlug, type ArchitectureNode } from "@/data/architecture";
 import { getLocalizedProject, type Project } from "@/data/projects";
@@ -14,13 +15,6 @@ const RULE = "border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16
 /** The name is what the scrollbar tells here (public/door/rail.js). */
 const Chapter = ({ name, children }: { name: (copy: Messages) => string; children: ReactNode }) => (
   <section data-chapter={name(useI18n().t)} className={SECTION}>{children}</section>
-);
-
-const SectionLabel = ({ children }: { children: ReactNode }) => (
-  <div className="flex items-center gap-4 mb-6">
-    <span className="inline-block h-px w-8 shrink-0 bg-volt-ink dark:bg-volt" aria-hidden="true" />
-    <h2 className="text-heading-2 text-gray-900 dark:text-white">{children}</h2>
-  </div>
 );
 
 const ArchNode = ({ node, translate, accent = false }: { node: ArchitectureNode; translate: (l: Locale) => ArchitectureNode | undefined; accent?: boolean }) => (

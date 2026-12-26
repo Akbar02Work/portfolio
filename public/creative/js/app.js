@@ -32,7 +32,7 @@ export const STORY = {
 export function createApp(signal) {
   const X = STORY, U = X.ui, mm = (t) => `0:${String(Math.floor(t)).padStart(2, "0")}`;
   const kept = X.words.filter((w) => w[2] === "k").map((w) => w[3] ?? w[0]), text = kept.join(" "), meta = `${X.time} · ${mm(X.length)}`;
-  const ico = (d, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+  const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const I = {
     find: ico('<circle cx="10" cy="10" r="6"/><path d="m14.500 14.500 5.500 5.500"/>'), dots: ico('<path d="M12 5.500h.01M12 12h.01M12 18.500h.01" stroke-width="4"/>'), back: ico('<path d="M20 12H4.500M11 5l-7 7 7 7"/>'),
     mic: ico('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>'), copy: ico('<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M5 16V5a2 2 0 0 1 2-2h9"/>'),

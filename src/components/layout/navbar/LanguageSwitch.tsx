@@ -3,8 +3,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { slidingIndicatorTransition, useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { rememberLocale, useI18n } from "@/i18n/useI18n";
 import { localizePath, type Locale } from "@/i18n/locales";
-import { cn } from "@/lib/utils";
-import { NAV_FOCUS } from "./navigation";
+import { clsx as cn } from "clsx";
+import { NAV_FOCUS, SWITCH_FRAME } from "./navigation";
+import { hasModifier } from "@/lib/click";
 
 const LABELS: Record<Locale, { short: string; full: string }> = { en: { short: "En", full: "English" }, ru: { short: "Ru", full: "Русский" } };
 /** The same order as in Creative. */
@@ -69,7 +70,7 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
         if (e.target === e.currentTarget || !gestureRef.current?.dragging) endGesture(e, true);
       }}
       onClickCapture={(e) => { if (suppressClickRef.current && e.detail !== 0) { suppressClickRef.current = false; e.preventDefault(); e.stopPropagation(); } }}
-      className={cn("relative inline-flex items-center gap-0.5 rounded-lg border border-gray-200/90 dark:border-gray-800/90 bg-gray-50/80 dark:bg-slate-900/60 p-0.5 font-mono text-[0.65rem] uppercase tracking-[0.12em] select-none touch-pan-y", pressed && "cursor-grabbing")}
+      className={cn(SWITCH_FRAME, "relative tracking-[0.12em] touch-pan-y", pressed && "cursor-grabbing")}
     >
       <span ref={indicatorRef} aria-hidden="true" className={cn("pointer-events-none absolute left-0 top-0 rounded-md bg-white dark:bg-black shadow-sm shadow-black/5 opacity-0", slidingIndicatorTransition)} />
       {ORDER.map((target) => {
@@ -79,7 +80,7 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
             key={target} data-indicator-value={target} to={targetPath(target)} hrefLang={target} lang={target}
             title={label.full} aria-label={label.full} aria-current={isActive ? "true" : undefined} draggable={false}
             onClick={(e) => {
-              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+              if (e.button !== 0 || hasModifier(e)) return;
               if (isActive) { e.preventDefault(); return; }
               rememberLocale(target); onSwitch?.();
             }}

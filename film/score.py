@@ -15,27 +15,26 @@ def clock(d):
 def env(x,a,d,r):
     return np.clip(x/a,0,1)*np.clip((d-x)/r,0,1)
 def hz(n):return 440*2**((n-69)/12)
-def put(dst,when,wave,vol=1,pan=0,send=0):
+def put(dst,when,wave,vol,pan=0,send=0):
     i=round(when*R)
     data=wave[max(0,-i):N-i]
     i=max(0,i)
     stereo=vol*data[:,None]*np.sqrt([1-pan,1+pan])
     dst[i:i+len(data)]+=stereo
     if send:space[i:i+len(data)]+=send*stereo
-def filt(y,f,mode='low',order=2):
-    return signal.sosfilt(signal.butter(order,f,mode,fs=R,output='sos'),y)
 def noise(x,lo,hi):
-    return filt(rng.normal(size=len(x)),[lo,hi],'bandpass')
-def pluck(at,n,vol=.09,pan=0,dec=.24,glass=1.,bus=music):
+    y=rng.normal(size=len(x))
+    return signal.sosfilt(signal.butter(2,[lo,hi],'bandpass',fs=R,output='sos'),y)
+def pluck(at,n,vol,pan,dec,glass):
     x=clock(dec*6)
     p=tau*hz(n)*x
     y=np.sin(p+glass*1.35*np.exp(-x/.052)*np.sin(2.002*p))
     y+=.38*np.sin(p*2.004)*np.exp(-x/.12)+.13*np.sin(3.003*p)*np.exp(-x/.06)
     y+=.1*np.sin(5.013*p)*np.exp(-x/.035)
     y*=np.exp(-x/dec)*env(x,.003,dec*6,.06)
-    put(bus,at,y,vol,pan,.22)
-    put(bus,at+.75*B,y,vol*.25,-pan)
-    put(bus,at+1.5*B,y,vol*.085,pan)
+    put(music,at,y,vol,pan,.22)
+    put(music,at+.75*B,y,vol*.25,-pan)
+    put(music,at+1.5*B,y,vol*.085,pan)
 def pad(at,chord,d,vol,rough):
     x=clock(d+.86)
     for i,n in enumerate(chord):
@@ -44,7 +43,7 @@ def pad(at,chord,d,vol,rough):
             y=sum(np.sin(j*p+.23*np.sin(2.35*x+i))*np.exp(-x*(j-1)*.39)*rough**(j-1)/j for j in range(1,8))
             y*=env(x,.16,d+.86,.98)*(.69+.23*np.sin(tau*.42*x+.7*i))
             put(music,at,y,vol,side*.73,.28)
-def kick(at,v=1):
+def kick(at,v):
     x=clock(.55)
     p=tau*(45*x+3.46*(1-np.exp(-x/.026))+.64*(1-np.exp(-x/.0021)))
     wave=np.tanh(1.46*np.sin(p))*np.exp(-x/.093)
@@ -56,7 +55,7 @@ def snare(at,vol):
     for delay in [0,.013,.024]:
         y+=noise(x,970,9400)*np.exp(-np.maximum(0,x-delay)/.05)*(x>=delay)*.51
     put(perc,at,y,vol,.08,.23)
-def hat(at,vol,pan,d=.019):
+def hat(at,vol,pan,d):
     x=clock(.29)
     y=noise(x,6100,15100)*np.exp(-x/d)*env(x,.0006,.29,.036)
     put(perc,at,y,vol,pan,.18)
@@ -67,13 +66,13 @@ def click(at,step,pan):
         y=noise(x,1600,9700)*np.exp(-x/.006)+.52*np.sin(tau*f*x)*np.exp(-x/.006)
         y+=.65*np.sin(tau*.236*f*x)*np.exp(-x/.013)
         put(fx,at+dt,y,.34*pitch,pan,.09)
-def whoosh(at,d,v,low=220,high=7800,pan=1):
+def whoosh(at,d,v,low,high):
     x=clock(d)
     u=x/d
     for side in (-1,1):
         col=noise(x,low,high)
         col+=noise(x,low,low*2.5)*2.1
-        col*=np.sin(np.pi*u)**2*np.exp(-((u-.59)*3.3)**2)*(.89+side*pan*(u-.5))
+        col*=np.sin(np.pi*u)**2*np.exp(-((u-.59)*3.3)**2)*(.89+side*(u-.5))
         put(fx,at-.58*d,col,v,side*.84,.35)
 def hit(at,v):
     x=clock(2.32)
@@ -81,14 +80,14 @@ def hit(at,v):
     y+=1.2*noise(x,48,210)*np.exp(-x/.45)
     y+=.24*noise(x,1200,9000)*np.exp(-x/.076)
     put(fx,at,y*env(x,.002,2.32,.22),v,0,.24)
-def bubble(b,n,vol=.16,pan=0,up=1,d=.105):
+def bubble(b,n,vol,pan,up,d):
     x=clock(d)
     f=hz(n)*np.exp(-up*1.14*np.exp(-x/.019))
     y=np.sin(tau*np.cumsum(f)/R)
     y+=.16*np.sin(tau*2.013*np.cumsum(f)/R)
     y*=env(x,.003,d,d*.65)*np.exp(-x/(d*.42))
     put(fx,b*B,y,vol,pan,.18)
-def funk(b,n,d,v=.37,slide=0):
+def funk(b,n,d,v,slide=0):
     x=clock(d*B)
     f=hz(n)*2**((slide*np.exp(-x/.049)+1.55*np.exp(-x/.008))/12)
     ph=tau*np.cumsum(f)/R
@@ -104,7 +103,7 @@ def stab(b,notes,d,gain):
             wave=sum(np.sin(j*ph)*j**(-1.16)*np.exp(-x*j*3.1) for j in range(1,10))
             wave*=env(x,.005,d*B,.079)
             put(music,B*b+.004*i,wave,gain,.64*side,.22)
-def tik(b,pan,v=1):
+def tik(b,pan,v):
     x=clock(.063)
     y=noise(x,1400,10200)*np.exp(-x/.004)
     y+=np.sin(2*np.pi*rng.uniform(880,2470)*x)*np.exp(-x/.008)

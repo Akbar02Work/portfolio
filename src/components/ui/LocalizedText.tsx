@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { LOCALES, type Locale } from "@/i18n/locales";
 import { messages, type Messages } from "@/i18n/messages";
 import { useI18n } from "@/i18n/useI18n";
-import { cn } from "@/lib/utils";
+import { clsx as cn } from "clsx";
 
 const GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&+?/";
 const KEEP_CHAR = /[\s\d/·]/u;

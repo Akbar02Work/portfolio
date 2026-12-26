@@ -26,7 +26,7 @@ dist=(distance_transform_edt(~mask)-distance_transform_edt(mask)+mask-.5)/1000
 (D/"sdf").write_bytes(gaussian_filter(dist,6.0).astype('f').tobytes())
 atlas=Image.new("L",(4096,4096))
 aspect=[]
-def word(i,s,file,size=360,w=0,kern=0,stroke=0):
+def word(i,s,file,*,kern,size=360,w=0):
     font=TTFont(next(P.glob(file+"*.woff2")))
     if w: font=instantiateVariableFont(font,{'wght':w})
     font.flavor=None
@@ -37,7 +37,7 @@ def word(i,s,file,size=360,w=0,kern=0,stroke=0):
     dc=ImageDraw.Draw(img)
     x=50
     for ch in s:
-        dc.text((x,100),ch,255,font=f,stroke_width=stroke)
+        dc.text((x,100),ch,255,font=f)
         x+=f.getlength(ch)+size*kern
     img=img.crop(img.getbbox())
     aspect.append(img.width/img.height)

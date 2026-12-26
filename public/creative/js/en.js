@@ -36,7 +36,7 @@ const EN = {
   // Lumingo
   "Город": "The town", "Приложение": "The app", "Где работает": "Where it runs", "Слова": "The words", "Кафе": "The café", "Мост": "The bridge",
   "Lumingo, проект Акбара Азизова": "Lumingo, a project by Akbar Azizov", "Lumingo превращает желание выучить язык в личный маршрут с задачей на каждый день.": "Lumingo turns the wish to learn a language into a personal route with a task for every day.",
-  "Уровень": "Level", "Сегодня": "Today", "Минут в день": "Minutes a day",
+  "Сегодня": "Today", "Минут в день": "Minutes a day",
   "Закажите кофе на английском": "Order a coffee in Russian", "Это одна задача из Lumingo, моего продукта для изучения языков. Пройдите её вместе с Люми.": "This is one task from Lumingo, my language-learning product. Walk through it with Lumi.",
   "Привет": "Hello", "Можно мне": "Can I get", "С этих трёх слов удобно начать заказ. Дальше назовите то, что хотите.": "One word starts the order. Say it, then name what you’d like.", "Кофе": "A coffee", "Здесь «a coffee» означает одну чашку кофе. Для двух скажите «two coffees».": "Russian has no articles, so one word is enough.", "Пожалуйста": "Please", "Добавьте это слово в конце, чтобы просьба прозвучала вежливо.": "It makes the request polite, before the coffee or after it.",
   "Hello! Can I get a coffee, please?": "Здравствуйте! Можно кофе, пожалуйста?",

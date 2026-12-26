@@ -5,9 +5,10 @@ import { CopySwap } from "@/components/ui/CopySwap";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { CopyFailure } from "@/components/ui/CopyNotice";
 import { ArrowUpRight, CircleCheck, Copy } from "lucide-react";
-import { CONTACT_EMAIL as EMAIL, EMAIL_HREF, contactLinks, footerLinkOrder } from "@/data/contacts";
+import { CONTACT_EMAIL as EMAIL, EMAIL_USER, EMAIL_DOMAIN, EMAIL_HREF, contactLinks, footerLinkOrder } from "@/data/contacts";
 import { useI18n } from "@/i18n/useI18n";
 import { BackToTop } from "@/components/BackToTop";
+import { hasModifier } from "@/lib/click";
 
 const socialLinks = footerLinkOrder.flatMap((id) => { const l = contactLinks.find((c) => c.id === id); return l ? [{ href: l.href, label: l.label }] : []; });
 
@@ -17,7 +18,7 @@ export const Footer = () => {
   const emailCopied = copiedKeys.has("email"), emailChecked = checkedKeys.has("email");
 
   const onEmailClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || emailCopied) return;
+    if (hasModifier(e) || emailCopied) return;
     e.preventDefault();
     void copy("email", EMAIL);
   };
@@ -28,9 +29,9 @@ export const Footer = () => {
       <footer id="contact" data-chapter={t.nav.contact} className="bg-background border-t border-neutral-200 dark:border-neutral-800">
         <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12 py-10 md:py-12">
           <a href={EMAIL_HREF} onClick={onEmailClick} aria-label={emailCopied ? t.contact.emailAria(EMAIL) : t.contact.emailCopyAria(EMAIL)} className="group inline-flex flex-wrap items-baseline font-semibold text-gray-900 dark:text-white hover:text-volt-ink dark:hover:text-volt transition-colors duration-200 text-[clamp(1.75rem,6vw,4.5rem)] leading-[1.05] tracking-tight">
-            <span className="whitespace-nowrap">Akbar02work</span>
+            <span className="whitespace-nowrap">{EMAIL_USER}</span>
             <span className="inline-flex items-center gap-2 md:gap-4 whitespace-nowrap">
-              @gmail.com
+              {EMAIL_DOMAIN}
               <CopySwap
                 active={emailChecked} className="copy-swap--footer translate-y-[0.06em] md:translate-y-[0.08em]"
                 idle={emailCopied && !emailChecked ? <ArrowUpRight className={icon} strokeWidth={2} aria-hidden="true" /> : <Copy className={icon} strokeWidth={2} aria-hidden="true" />}

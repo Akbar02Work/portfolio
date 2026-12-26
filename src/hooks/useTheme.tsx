@@ -12,16 +12,19 @@ export const parseThemeMode = (raw: string): ThemeMode => {
   const n = raw.replace(/^"(.*)"$/, "$1");
   return n === "light" || n === "dark" || n === "system" ? n : "system";
 };
-// eslint-disable-next-line react-refresh/only-export-components
-export const resolveTheme = (mode: ThemeMode, systemDark: boolean): ResolvedTheme =>
-  mode === "system" ? (systemDark ? "dark" : "light") : mode;
 
 const isSystemDark = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+// eslint-disable-next-line react-refresh/only-export-components
+export const resolveTheme = (mode: ThemeMode, systemDark?: boolean): ResolvedTheme => {
+  if (mode !== "system") return mode;
+  return (systemDark ?? isSystemDark()) ? "dark" : "light";
+};
+
 const ThemeContext = createContext<{ theme: ResolvedTheme; mode: ThemeMode; setTheme: (m: ThemeMode) => void } | null>(null);
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [mode, setMode] = useState<ThemeMode>(() => parseThemeMode(storage.getString(THEME_KEY, "system")));
-  const [resolved, setResolved] = useState<ResolvedTheme>(() => resolveTheme(mode, isSystemDark()));
+  const [resolved, setResolved] = useState<ResolvedTheme>(() => resolveTheme(mode));
   const lastStoredRef = useRef(storage.getString(THEME_KEY, ""));
 
   useEffect(() => { if (lastStoredRef.current !== mode) { storage.setString(THEME_KEY, mode); lastStoredRef.current = mode; } }, [mode]);
@@ -33,7 +36,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       const next = parseThemeMode(storage.getString(THEME_KEY, mode));
       lastStoredRef.current = next;
       setMode(next);
-      setResolved(resolveTheme(next, isSystemDark()));
+      setResolved(resolveTheme(next));
     };
     window.addEventListener("pageshow", restore);
     return () => window.removeEventListener("pageshow", restore);

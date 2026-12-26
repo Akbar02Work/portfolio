@@ -3,7 +3,7 @@ import { Monitor, Smartphone } from "lucide-react";
 import type { ScreenDevice } from "@/data/projectCatalog";
 import { slidingIndicatorTransition, useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { useI18n } from "@/i18n/useI18n";
-import { cn } from "@/lib/utils";
+import { clsx as cn } from "clsx";
 
 const ICONS = { desktop: Monitor, phone: Smartphone } as const;
 const LABEL = "flex items-center justify-center gap-2 px-2 sm:px-4";

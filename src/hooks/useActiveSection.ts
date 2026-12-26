@@ -11,7 +11,7 @@ export const useActiveSection = <T extends string>({ isHome, pathname, sectionId
 
   const updateActive = useCallback((next: T | "") => {
     observedRef.current = next;
-    if (!cleanupRef.current) setActiveSection((prev) => (prev === next ? prev : next));
+    if (!cleanupRef.current) setActiveSection(next);
   }, []);
 
   const scrollToSection = useCallback((sectionId: T) => {

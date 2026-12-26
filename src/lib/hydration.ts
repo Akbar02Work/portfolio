@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useState, type Dispatch, type SetStateActio
 
 let hydrating = false;
 export const startHydration = () => { hydrating = true; };
-export const finishHydration = () => { hydrating = false; };
+export const finishHydration = () => {
+  hydrating = false;
+  performance.mark?.("business-ready");
+};
 export const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export function useBrowserState<T>(browserValue: () => T, serverValue: T): [T, Dispatch<SetStateAction<T>>] {

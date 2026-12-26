@@ -18,7 +18,7 @@ const collectRasterImages = async (dir: string): Promise<string[]> => {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (["old", "creative"].includes(entry.name) && path.resolve(dir) === publicDir) continue;
+      if (["old", "creative"].includes(entry.name) && dir === publicDir) continue;
       images.push(...(await collectRasterImages(abs)));
     } else if (rasterExts.has(path.extname(entry.name).toLowerCase()) && !excluded.has(entry.name)) {
       images.push(abs);
@@ -42,7 +42,7 @@ const optimizeImage = async (sourcePath: string): Promise<boolean> => {
   const wantAvif = !path.basename(sourcePath).startsWith("avatar");
   const [webpBuf, avifBuf] = await Promise.all([
     source.clone().webp({ quality: 82, effort: 6, smartSubsample: true }).toBuffer(),
-    wantAvif ? source.clone().avif({ quality: 55, effort: 6, chromaSubsampling: "4:4:4" }).toBuffer() : Promise.resolve(null),
+    wantAvif ? source.clone().avif({ quality: 55, effort: 6, chromaSubsampling: "4:4:4" }).toBuffer() : null,
   ]);
   await writeFile(webpPath, webpBuf);
 

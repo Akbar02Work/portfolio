@@ -9,14 +9,14 @@ const REST_VEL = 12;
 const DRAG_THRESHOLD = 5;
 const FLICK_VELOCITY = 0.35;
 
-export const wrapRealIndex = (index: number, total: number): number =>
+const wrapRealIndex = (index: number, total: number): number =>
   total <= 0 ? 0 : ((index % total) + total) % total;
 
 export const toMiddleIndex = (loopIndex: number, total: number): number =>
   total <= 1 ? 0 : total + wrapRealIndex(loopIndex, total);
 
 /** Exact closed-form critically damped spring step (zero sub-stepping drift). */
-export const stepCriticallyDampedSpring = (pos: number, vel: number, target: number, dt: number) => {
+const stepCriticallyDampedSpring = (pos: number, vel: number, target: number, dt: number) => {
   const x0 = pos - target, decay = Math.exp(-OMEGA * dt);
   return {
     pos: target + (x0 + (vel + OMEGA * x0) * dt) * decay,
@@ -27,10 +27,10 @@ export const stepCriticallyDampedSpring = (pos: number, vel: number, target: num
 type Metrics = { nodes: HTMLElement[]; targets: number[]; indices: number[]; copyWidth: number; maxScroll: number };
 type Motion = { frame: number | null; pos: number; vel: number; target: number; lastTime: number; onDone?: () => void };
 
-export const useLoopCarousel = <T extends HTMLElement = HTMLDivElement>(total: number) => {
+export const useLoopCarousel = (total: number) => {
   const loopCopies = total === 1 ? 1 : LOOP_COPIES;
   const middleStart = total === 1 ? 0 : total;
-  const scrollerRef = useRef<T>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeLoopIndex, setActiveLoopIndex] = useState(middleStart);
   const activeIndex = wrapRealIndex(activeLoopIndex, total);
 

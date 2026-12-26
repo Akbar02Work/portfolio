@@ -41,21 +41,26 @@ export function englishPage(html, page) {
 
 const imports = (code) => [...code.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([\w-]+\.js)["']/g)].map((m) => m[1]);
 /** Everything a page imports at once, so that no module waits for another one to name it. */
-export function graph(entries, sources) {
+function graph(entries, sources) {
   const seen = new Set(), visit = (name) => { if (seen.has(name) || !sources.has(name)) return; seen.add(name); imports(sources.get(name)).forEach(visit); };
   entries.forEach(visit);
   return seen;
 }
 
+const RELATIVE_URL = /url\((["']?)(?!data:|#|\/|https?:)([^"')]+)\1\)/g;
 /** Moves the styles from /creative/css or /door to a folder of the same depth under /assets: what they point at stays where it is. */
-export const moveStyle = (css, from) => css.replace(/url\((["']?)(?!data:|#|\/|https?:)([^"')]+)\1\)/g, (_, quote, url) => `url(${quote}../../..${path.posix.join(from, url)}${quote})`);
+const moveStyle = (css, from) => css.replace(RELATIVE_URL, (_, quote, url) => `url(${quote}../../..${path.posix.join(from, url)}${quote})`);
 
 /** What a style points at after the move, from the site root, and what a module names beside itself:
  *  imports, `import()` and `new URL("./…", import.meta.url)` of the worker. Those load late, so a wrong name would only show in the browser. */
-const pointed = (css, from) => [...css.matchAll(/url\((["']?)(?!data:|#|\/|https?:)([^"')]+)\1\)/g)].map((m) => path.posix.join(from, m[2].replace(/[?#].*/, "")));
+const pointed = (css, from) => [...css.matchAll(RELATIVE_URL)].map((m) => path.posix.join(from, m[2].replace(/[?#].*/, "")));
 export const neighbours = (code) => [...new Set([...code.matchAll(/["'`]\.\/([\w-]+\.js)["'`]/g)].map((m) => m[1]))];
 /** An address of the folders that the release removes, left outside the versioned one. */
 export const STRAY = /(?<!assets\/creative-[0-9a-f]{10}\/)\b(?:js|css|door)\/[\w-]+\.(?:js|css)\b/;
+const checkReleasePaths = (page, html) => {
+  const match = STRAY.exec(html);
+  if (match) throw new Error(`${page}: ${match[0]} is not in the release`);
+};
 
 // Bundle the helper graph once. Keep page entries, independently recoverable
 // scenes, worker and public module exports addressable by their original names.
@@ -182,14 +187,14 @@ export async function releaseCreative(dist, base = "/") {
       .replace("</head>", hints + "</head>")
       .replace(/\b(src|href)="(js|css)\/([\w-]+\.(?:js|css))"/g, `$1="../${home}/$2/$3"`)
       .replace(/\b(src|href)="\.\.\/door\//g, `$1="../${home}/door/`);
-    if (STRAY.test(next)) throw new Error(`${page}: ${STRAY.exec(next)[0]} is not in the release`);
+    checkReleasePaths(page, next);
     await writeFile(file, next);
   }
   // Business loads the shared door from the same folder: whoever crosses over has it already.
   const pages = (await readdir(dist, { recursive: true })).filter((name) => name.endsWith(".html") && !/^(old|creative)[\\/]/.test(name));
   for (const name of pages) {
     const file = path.join(dist, name), html = await readFile(file, "utf8"), next = sharedDoor(html).replaceAll(`"${base}door/`, `"${base}${home}/door/`);
-    if (STRAY.test(next)) throw new Error(`${name}: ${STRAY.exec(next)[0]} is not in the release`);
+    checkReleasePaths(name, next);
     if (next !== html) await writeFile(file, next);
   }
   for (const folder of [path.join(creative, "js"), path.join(creative, "css"), path.join(dist, "door")]) await rm(folder, { recursive: true });

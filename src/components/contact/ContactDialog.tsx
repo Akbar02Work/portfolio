@@ -2,11 +2,12 @@ import { LocalizedText } from "@/components/ui/LocalizedText";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, Check, Copy, Eye, X } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode, type RefObject } from "react";
-import { CONTACT_EMAIL, EMAIL_HREF, contactLinks, revealPhone, type ContactLink } from "@/data/contacts";
+import { CONTACT_EMAIL, EMAIL_USER, EMAIL_DOMAIN, EMAIL_HREF, contactLinks, revealPhone, type ContactLink } from "@/data/contacts";
 import { useI18n } from "@/i18n/useI18n";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { CopySwap } from "@/components/ui/CopySwap";
 import { CopyFailure, CopyNotice } from "@/components/ui/CopyNotice";
+import { hasModifier } from "@/lib/click";
 
 type CopyKey = "email" | "phone" | ContactLink["id"];
 
@@ -14,14 +15,13 @@ const ROW = "group grid w-full grid-cols-[1fr_auto] min-[380px]:grid-cols-[5.5re
 const LABEL = "col-span-2 min-[380px]:col-span-1 font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400";
 const VAL = "min-w-0 max-w-full px-0.5 -mx-0.5 py-0.5 -my-0.5 text-base sm:text-lg font-medium text-gray-900 dark:text-white group-hover:text-volt-ink dark:group-hover:text-volt transition-colors";
 const ICON = "w-4 h-4 flex-none text-neutral-400 group-hover:text-volt-ink dark:group-hover:text-volt transition-colors";
-const [EMAIL_USER, EMAIL_DOMAIN] = [CONTACT_EMAIL.slice(0, CONTACT_EMAIL.indexOf("@")), CONTACT_EMAIL.slice(CONTACT_EMAIL.indexOf("@"))];
 
 type ContactRowProps = {
   href: string; external?: boolean; label: ReactNode; value: ReactNode; wrap?: boolean;
   ariaLabel: string; title: string; copied: boolean; checked: boolean;
   onClick: (e: MouseEvent<HTMLAnchorElement>) => void;
-  notice?: { label: string; hint: string } | null;
-  failure?: { message: string; action: string } | null;
+  notice: { label: string; hint: string } | null;
+  failure: { message: string; action: string } | null;
 };
 
 const ContactRow = ({ href, external, label, value, wrap, ariaLabel, title, copied, checked, onClick, notice, failure }: ContactRowProps) => (
@@ -43,25 +43,29 @@ const ContactRow = ({ href, external, label, value, wrap, ariaLabel, title, copi
 const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback<CopyKey>> }) => {
   const { t } = useI18n();
   const { copiedKey, failedKey: copyFailed, copiedKeys, checkedKeys, copy } = feedback;
-  const [phone, setPhone] = useState(() => (copiedKeys.has("phone") ? revealPhone() : null));
+  const emailCopied = copiedKeys.has("email"), phoneCopied = copiedKeys.has("phone");
+  const [phone, setPhone] = useState(() => (phoneCopied ? revealPhone() : null));
 
   const onRowClick = (e: MouseEvent<HTMLAnchorElement>, key: CopyKey, value: string) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || copiedKeys.has(key)) return;
+    if (hasModifier(e) || copiedKeys.has(key)) return;
     e.preventDefault();
     void copy(key, value);
   };
 
-  const renderLink = (link: ContactLink) => (
-    <ContactRow
-      key={link.id} href={link.href} external label={link.label} value={link.handle}
-      copied={copiedKeys.has(link.id)} checked={checkedKeys.has(link.id)}
-      ariaLabel={copiedKeys.has(link.id) ? t.contact.linkOpenAria(link.label) : t.contact.linkCopyAria(link.label)}
-      title={copiedKeys.has(link.id) ? t.contact.linkOpenHint(link.label) : t.contact.linkCopyAria(link.label)}
-      onClick={(e) => onRowClick(e, link.id, link.href)}
-      notice={copiedKey === link.id ? { label: t.contact.linkCopied(link.label), hint: t.contact.linkOpenHint(link.label) } : null}
-      failure={copyFailed === link.id ? { message: t.contact.linkCopyFailed, action: t.contact.linkOpenAria(link.label) } : null}
-    />
-  );
+  const renderLink = (link: ContactLink) => {
+    const copied = copiedKeys.has(link.id);
+    return (
+      <ContactRow
+        key={link.id} href={link.href} external label={link.label} value={link.handle}
+        copied={copied} checked={checkedKeys.has(link.id)}
+        ariaLabel={copied ? t.contact.linkOpenAria(link.label) : t.contact.linkCopyAria(link.label)}
+        title={copied ? t.contact.linkOpenHint(link.label) : t.contact.linkCopyAria(link.label)}
+        onClick={(e) => onRowClick(e, link.id, link.href)}
+        notice={copiedKey === link.id ? { label: t.contact.linkCopied(link.label), hint: t.contact.linkOpenHint(link.label) } : null}
+        failure={copyFailed === link.id ? { message: t.contact.linkCopyFailed, action: t.contact.linkOpenAria(link.label) } : null}
+      />
+    );
+  };
   const [telegram, ...otherLinks] = contactLinks;
 
   return (
@@ -70,9 +74,9 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
       <ContactRow
         href={EMAIL_HREF} wrap label={<LocalizedText>{(c) => c.contact.email}</LocalizedText>}
         value={<span className="flex flex-wrap select-text"><span>{EMAIL_USER}</span><span className="whitespace-nowrap">{EMAIL_DOMAIN}</span></span>}
-        copied={copiedKeys.has("email")} checked={checkedKeys.has("email")}
-        ariaLabel={copiedKeys.has("email") ? t.contact.emailAria(CONTACT_EMAIL) : t.contact.emailCopyAria(CONTACT_EMAIL)}
-        title={copiedKeys.has("email") ? t.contact.emailOpenHint : t.footer.emailHint}
+        copied={emailCopied} checked={checkedKeys.has("email")}
+        ariaLabel={emailCopied ? t.contact.emailAria(CONTACT_EMAIL) : t.contact.emailCopyAria(CONTACT_EMAIL)}
+        title={emailCopied ? t.contact.emailOpenHint : t.footer.emailHint}
         onClick={(e) => onRowClick(e, "email", CONTACT_EMAIL)}
         notice={copiedKey === "email" ? { label: t.contact.emailCopied, hint: t.contact.emailOpenHint } : null}
         failure={copyFailed === "email" ? { message: t.contact.emailCopyFailed, action: t.contact.openMail } : null}
@@ -81,9 +85,9 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
         <ContactRow
           href={`tel:${phone.value}`} label={<LocalizedText>{(c) => c.contact.phone}</LocalizedText>}
           value={<span className="select-text tabular-nums">{phone.display}</span>}
-          copied={copiedKeys.has("phone")} checked={checkedKeys.has("phone")}
-          ariaLabel={copiedKeys.has("phone") ? t.contact.phoneAria(phone.display) : t.contact.phoneCopyAria(phone.display)}
-          title={copiedKeys.has("phone") ? t.contact.phoneOpenHint : t.contact.phoneCopyAria(phone.display)}
+          copied={phoneCopied} checked={checkedKeys.has("phone")}
+          ariaLabel={phoneCopied ? t.contact.phoneAria(phone.display) : t.contact.phoneCopyAria(phone.display)}
+          title={phoneCopied ? t.contact.phoneOpenHint : t.contact.phoneCopyAria(phone.display)}
           onClick={(e) => onRowClick(e, "phone", phone.value)}
           notice={copiedKey === "phone" ? { label: t.contact.phoneCopied, hint: t.contact.phoneOpenHint } : null}
           failure={copyFailed === "phone" ? { message: t.contact.phoneCopyFailed, action: t.contact.call } : null}

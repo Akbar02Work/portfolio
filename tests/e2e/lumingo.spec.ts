@@ -60,12 +60,12 @@ test("Lumingo town remembers its guest: the coffee, the bridge and the next task
   await expect(page.locator(".tray .chip").first()).toBeFocused();
 });
 
-/** Puts the pinned scene `n` of "Take a look inside the app" on the screen, 0 is its title. */
+/** Puts the pinned scene `n` of "Take a look inside the app" on the screen (1–6). */
 const scene = async (page: Page, n: number) => {
   await page.locator(".show.live").waitFor({ state: "attached" });
   await page.evaluate((k) => { const el = document.querySelector<HTMLElement>(".show")!, room = el.offsetHeight - innerHeight, { scene } = el as unknown as { scene: { to: (n: number) => number } }; scrollTo({ top: el.offsetTop + room * scene.to(k), behavior: "instant" }); }, n);
   await expect(page.locator(".show")).toHaveAttribute("data-scene", String(n));
-  if (n) await expect(page.locator(".show .demo li").nth(n - 1)).toHaveCSS("opacity", "1"); // its words have come in
+  await expect(page.locator(".show .demo li").nth(n - 1)).toHaveCSS("opacity", "1"); // its words have come in
 };
 
 test("Lumingo app: every scene fits on a small phone", async ({ page }) => {

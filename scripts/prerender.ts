@@ -32,7 +32,7 @@ export const stripRouteSeo = (template: string): string => template
   .replace(/\s*<link\b[^>]*rel\s*=\s*["'](?:canonical|alternate)["'][^>]*\/?>\s*/gi, "\n")
   .replace(/\s*<!-- Route-specific prerendered SEO -->\s*/gi, "\n");
 
-export const validateRoutes = (routes: PrerenderRoute[]): void => {
+const validateRoutes = (routes: PrerenderRoute[]): void => {
   const seen = new Set<string>();
   for (const { path: p } of routes) {
     if (!p.startsWith("/") || p.includes("..")) throw new Error(`Invalid prerender route: ${p}`);
@@ -43,7 +43,7 @@ export const validateRoutes = (routes: PrerenderRoute[]): void => {
 };
 
 export const renderRouteHtml = (
-  strippedTemplate: string, route: PrerenderRoute, siteUrl: string, moduleHrefs: string[] = [], appHtml?: string,
+  strippedTemplate: string, route: PrerenderRoute, siteUrl: string, moduleHrefs: string[], appHtml?: string,
 ): string => {
   if (!strippedTemplate.includes("</head>")) throw new Error("Cannot prerender routes: dist/index.html has no </head> tag");
   const base = normalizeSiteUrl(siteUrl);
@@ -130,7 +130,7 @@ export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plu
       }
 
       await Promise.all(routes.map(async (route) => {
-        const out = route.path === "/" ? path.join(outDir, "index.html") : path.join(outDir, route.path.slice(1), "index.html");
+        const out = path.join(outDir, route.path.slice(1), "index.html");
         const hrefs = (route.preloadModules ?? []).map((m) => {
           const href = moduleHrefs.get(path.resolve(resolvedConfig.root, m));
           if (!href) throw new Error(`Missing preload module for ${route.path}: ${m}`);
