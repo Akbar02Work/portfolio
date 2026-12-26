@@ -112,7 +112,7 @@ run `npx playwright test --browser=firefox --browser=webkit --grep @compat`
 after a build. Some of the full Chromium suite uses CDP.
 
 Direct pushes to `main` deploy automatically through Vercel. PRs are optional.
-The advisory `portfolio-ci` job reports the build, six Chromium shards and
+The advisory `portfolio-ci` job reports the build, two Chromium shards and
 both smoke suites on PRs and pushes to main. See the
 [release procedure](docs/audits/creative-lab.md#release) for optional Preview checks.
 

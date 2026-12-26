@@ -42,6 +42,19 @@ describe("ContactDialog", () => {
     expect(writeText).toHaveBeenCalledTimes(1);
   });
 
+  it("does not retry or report a stale clipboard failure after a newer copy succeeds", async () => {
+    let rejectFirst!: (error: Error) => void;
+    writeText.mockImplementationOnce(() => new Promise<void>((_, reject) => { rejectFirst = reject; }));
+    render(<ContactDialog open />);
+    clickLink(screen.getByRole("link", { name: "Copy Telegram link" }));
+    await act(async () => { clickLink(screen.getByRole("link", { name: "Copy GitHub link" })); });
+    await act(async () => { rejectFirst(new Error("Blocked")); });
+
+    expect(execCommand).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("GitHub link copied");
+  });
+
   it("reports copy failure and allows retrying without navigating", async () => {
     writeText.mockRejectedValueOnce(new DOMException("Clipboard denied", "NotAllowedError"));
     render(<ContactDialog trigger={<button type="button">Contact</button>} />);

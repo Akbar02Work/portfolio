@@ -33,7 +33,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
   const devices = useMemo(() => [...new Set(project.screens.flatMap((s) => s.device ?? []))], [project.screens]);
   const soon = project.platforms.filter((p) => p.status === "soon").map((p) => p.platform);
   // Text on a computer screen is too small to read on a phone, so a phone starts with its own screens.
-  const [device, setDevice] = useState<ScreenDevice>(() => (window.matchMedia("(max-width: 767px)").matches ? "phone" : "desktop"));
+  const [device, setDevice] = useState<ScreenDevice>(() => (window.matchMedia?.("(max-width: 767px)").matches ? "phone" : "desktop"));
   const screens = useMemo<Array<ProjectScreen & { promo?: ProjectPromo }>>(() => {
     const shown = devices.length > 1 ? project.screens.filter((s) => s.device === device) : project.screens;
     return project.promo

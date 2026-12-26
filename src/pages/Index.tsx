@@ -31,15 +31,19 @@ const Index = () => {
   useEffect(() => {
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     if (nav?.type !== "reload") return;
+    let frame = 0;
     const onFirstWheel = (e: WheelEvent) => {
-      if (e.deltaY === 0) return;
+      if (!e.deltaY || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (document.querySelector("dialog[open], [role=dialog]")) return;
       window.removeEventListener("wheel", onFirstWheel);
       const before = window.scrollY;
       const mult = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? window.innerHeight : 1;
-      requestAnimationFrame(() => { if (Math.abs(window.scrollY - before) < 1) window.scrollBy({ top: e.deltaY * mult, behavior: "auto" }); });
+      frame = requestAnimationFrame(() => {
+        if (!e.defaultPrevented && Math.abs(window.scrollY - before) < 1) window.scrollBy({ top: e.deltaY * mult, behavior: "auto" });
+      });
     };
     window.addEventListener("wheel", onFirstWheel, { passive: true });
-    return () => window.removeEventListener("wheel", onFirstWheel);
+    return () => { window.removeEventListener("wheel", onFirstWheel); cancelAnimationFrame(frame); };
   }, []);
 
   return (

@@ -42,15 +42,13 @@ const ContactRow = ({ href, external, label, value, wrap, ariaLabel, title, copi
 
 const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback<CopyKey>> }) => {
   const { t } = useI18n();
-  const { copiedKey, copiedKeys, checkedKeys, copy } = feedback;
+  const { copiedKey, failedKey: copyFailed, copiedKeys, checkedKeys, copy } = feedback;
   const [phone, setPhone] = useState(() => (copiedKeys.has("phone") ? revealPhone() : null));
-  const [copyFailed, setCopyFailed] = useState<CopyKey | null>(null);
 
-  const handleCopy = async (key: CopyKey, value: string) => { setCopyFailed(null); if (!await copy(key, value)) setCopyFailed(key); };
   const onRowClick = (e: MouseEvent<HTMLAnchorElement>, key: CopyKey, value: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || copiedKeys.has(key)) return;
     e.preventDefault();
-    void handleCopy(key, value);
+    void copy(key, value);
   };
 
   const renderLink = (link: ContactLink) => (
@@ -92,7 +90,7 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
         />
       ) : (
         <li>
-          <button type="button" onClick={() => { const next = revealPhone(); setPhone(next); void handleCopy("phone", next.value); }} className={ROW} aria-label={t.contact.phoneRevealAria}>
+          <button type="button" onClick={() => { const next = revealPhone(); setPhone(next); void copy("phone", next.value); }} className={ROW} aria-label={t.contact.phoneRevealAria}>
             <span className={LABEL}><LocalizedText>{(c) => c.contact.phone}</LocalizedText></span>
             <span className={`truncate ${VAL}`}><span className="text-neutral-500 dark:text-neutral-400"><LocalizedText>{(c) => c.contact.showNumber}</LocalizedText></span></span>
             <Eye className={ICON} strokeWidth={2} aria-hidden="true" />
@@ -116,7 +114,11 @@ export const ContactDialog = ({ trigger, open, onOpenChange, returnFocusRef }: {
         <Dialog.Overlay className="fixed inset-0 z-[60] flex items-end md:items-center justify-center md:p-6 bg-black/40 dark:bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none">
           <Dialog.Content
             onOpenAutoFocus={(e) => { const first = e.target instanceof HTMLElement ? e.target.querySelector<HTMLElement>("li > a, li > button") : null; if (first) { e.preventDefault(); first.focus({ preventScroll: true }); } }}
-            onCloseAutoFocus={(e) => { const target = returnFocusRef?.current; if (target?.isConnected && target.offsetParent !== null) { e.preventDefault(); target.focus({ preventScroll: true }); } }}
+            onCloseAutoFocus={(e) => {
+              feedback.dismiss();
+              const target = returnFocusRef?.current;
+              if (target?.isConnected && target.offsetParent !== null) { e.preventDefault(); target.focus({ preventScroll: true }); }
+            }}
             className="relative w-full md:max-w-[38rem] max-h-[90dvh] overflow-y-auto bg-background border-t md:border border-neutral-200 dark:border-neutral-800 rounded-t-3xl md:rounded-3xl shadow-2xl px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] md:p-10 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:zoom-in-95 data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none"
           >
             <div aria-hidden="true" className="md:hidden absolute top-3 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-neutral-300 dark:bg-neutral-700" />
