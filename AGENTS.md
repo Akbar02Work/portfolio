@@ -28,3 +28,4 @@ These are left without tests on purpose. Look at them by eye after changing them
 - exact alignment of the two headers, the fit of labels on unusual screens.
 
 Do not delete or weaken a test only to make CI green. If a test looks unnecessary, say what would go unnoticed without it.
+
