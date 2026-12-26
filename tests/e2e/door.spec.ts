@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { blockStorage, expect, test } from "./fixtures";
 
 const SWITCH = "[data-version-switch] a:visible, .nav .vs a:visible";
 
@@ -18,4 +18,10 @@ test("the switch opens the same page of the other version, in the same language"
       await expect(page).toHaveURL((url) => url.pathname === business);
     }
   }
+
+  // The plain Creative address must still open in Russian in an English browser.
+  await page.addInitScript(blockStorage);
+  await page.goto("/ru");
+  await page.locator(SWITCH).click();
+  await expect(page.locator('.nav .lng[data-on="ru"]')).toBeVisible();
 });

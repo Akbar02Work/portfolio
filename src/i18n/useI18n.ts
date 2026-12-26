@@ -18,7 +18,11 @@ export const I18nContext = createContext<I18nValue>({
 
 export const useI18n = () => useContext(I18nContext);
 
-/** Persists an explicit choice made in the language switch. */
+/** Creative's early.js uses the tab name when the browser blocks storage. */
+export const rememberedLocale = () =>
+  storage.getString(LOCALE_STORAGE_KEY) || /^locale=(ru|en)(?:;|$)/.exec(window.name)?.[1];
+
 export const rememberLocale = (locale: Locale) => {
-  storage.setString(LOCALE_STORAGE_KEY, locale);
+  try { window.localStorage.setItem(LOCALE_STORAGE_KEY, locale); }
+  catch { window.name = `locale=${locale}`; }
 };

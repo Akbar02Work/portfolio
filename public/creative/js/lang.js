@@ -34,21 +34,25 @@ root.classList.remove("wait");
 
 /* The switch: remembers the choice, reopens the page in the other language and returns to the same place. */
 const next = lang === "ru" ? "en" : "ru", KEY = "studio-scroll";
+const rememberLocale = (locale) => {
+  try { localStorage.setItem("locale", locale); } catch { window.name = `locale=${locale}`; }
+};
 const remember = () => {
   const url = new URL(location.href);
   url.pathname = url.pathname.replace(/\/en$/, "").replace(/\/creative$/, "/creative/");
   if (next === "en") url.pathname = url.pathname.replace(/\/?$/, "/en");
   url.searchParams.delete("lang");
   history.replaceState(history.state, "", url);
-  try { localStorage.setItem("locale", next); } catch { window.name = `locale=${next};y=${scrollY / innerHeight}`; }
-  try { sessionStorage.setItem(KEY, String(scrollY / innerHeight)); } catch { /* opens at the top */ }
+  rememberLocale(next);
+  const y = String(scrollY / innerHeight);
+  try { sessionStorage.setItem(KEY, y); } catch { window.name = `locale=${next};y=${y}`; }
 };
 /** The language and the theme for `box`; `business` is the link to the other version beside them. */
 export const settings = (box, business) => {
   box.append(makeSwitch(lang, remember), makeTheme(tr, box.matches(".tools")));
   if (lang === "en") business.href = business.getAttribute("href").replace(/^\.\.\/ru\/?/, "../");
   // Business follows the stored choice, so it opens in the language of this page.
-  business.addEventListener("click", () => { try { localStorage.setItem("locale", lang); } catch { /* the address alone decides */ } });
+  business.addEventListener("click", () => rememberLocale(lang));
 };
 settings(document.querySelector(".nav div"), document.querySelector(".nav .vs a"));
 arrive();

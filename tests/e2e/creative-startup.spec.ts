@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { blockStorage, expect, test, type Page } from "./fixtures";
 
 test.use({ locale: "ru-RU", viewport: { width: 390, height: 844 } });
 const pages = ["", "voicenotes", "lumingo"] as const;
@@ -167,11 +167,7 @@ test("invalid saved fields do not erase valid siblings or become styles", async 
 });
 
 test("storage denial preserves language changes and the interactive lesson", async ({ page }) => {
-  await page.addInitScript(() => {
-    for (const key of ["sessionStorage", "localStorage"]) {
-      Object.defineProperty(window, key, { get() { throw new DOMException("blocked", "SecurityError"); } });
-    }
-  });
+  await page.addInitScript(blockStorage);
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/creative/lumingo");
@@ -180,6 +176,10 @@ test("storage denial preserves language changes and the interactive lesson", asy
     await expect(page.locator(`.nav .lng[data-on="${lang}"]`)).toBeVisible();
     await expect(page.locator(".town[data-ready]")).toBeAttached();
   }
+  await page.goto("/creative/lumingo/en");
+  await page.locator(".nav .vs a").click();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page).toHaveURL("/projects/lumingo");
 });
 
 test("a late language module cannot reopen an expired greeting", async ({ page }) => {

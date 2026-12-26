@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { storage } from "@/lib/storage";
-import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, localeFromPath, localizePath, preferredLocale } from "./locales";
+import { DEFAULT_LOCALE, localeFromPath, localizePath, preferredLocale } from "./locales";
 import { messages } from "./messages";
-import { I18nContext, type I18nValue } from "./useI18n";
+import { I18nContext, rememberedLocale, type I18nValue } from "./useI18n";
 
 export const I18nProvider = ({ children }: { children: ReactNode }) => {
   const { pathname, search, hash } = useLocation();
@@ -16,7 +15,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
     checkedRef.current = true;
     if (locale !== DEFAULT_LOCALE) return;
     const target = preferredLocale(
-      storage.getString(LOCALE_STORAGE_KEY),
+      rememberedLocale(),
       navigator.languages?.length ? navigator.languages : [navigator.language],
     );
     if (target !== DEFAULT_LOCALE) {
