@@ -46,10 +46,16 @@ try {
         const scope = opening ? page.locator('[data-project="voicenotes"]') : page;
         await scope.getByRole("link", { name: opening ? "Open case study" : "Back to projects", exact: true }).click();
         await page.waitForURL((u) => u.pathname === (opening ? "/projects/voicenotes" : "/"));
-        await page.waitForFunction(() => {
-          const ov = document.querySelector(".page-transition-overlay"), img = document.querySelector('[aria-label="Show screen 1"] img');
-          return ov && getComputedStyle(ov).pointerEvents === "none" && (!img || (img.complete && img.naturalWidth > 0));
-        });
+        await page.waitForFunction((opening) => {
+          const overlay = document.querySelector(".page-transition-overlay");
+          if (!overlay || getComputedStyle(overlay).pointerEvents !== "none") return false;
+          if (!opening) return !!document.querySelector('#projects [data-project="voicenotes"]');
+          if (!document.querySelector("[data-project-detail] h1")) return false;
+
+          // Voice Notes opens on a film. Skip its poster and the carousel's hidden copies.
+          const img = document.querySelector('#project-screens figure[aria-hidden="false"] img[src*="/screen-01-"]');
+          return img?.complete && img.naturalWidth > 0;
+        }, opening);
       } else {
         const link = page.locator(stage === "business-return" ? ".nav .vs a:visible" : "[data-version-switch] a:visible");
         const destination = await link.evaluate((a) => a.href);
