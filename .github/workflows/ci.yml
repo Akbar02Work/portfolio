@@ -17,6 +17,29 @@ env:
   VITE_SOURCEMAP: "true"
 
 jobs:
+  # A pull request that changes only the texts for people and agents cannot break a page. A push to main is always checked in full.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      text_only: ${{ steps.files.outputs.text_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          text_only=false
+          if [ "$EVENT" = pull_request ]; then
+            # The checkout is the merge of the pull request, its first parent is the base.
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            echo "$files"
+            if [ -n "$files" ] && ! grep -qvE '^([^/]+\.md|docs/.+)$' <<< "$files"; then text_only=true; fi
+          fi
+          echo "text_only=$text_only" | tee -a "$GITHUB_OUTPUT"
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -30,6 +53,8 @@ jobs:
       - run: npm run ci
 
   browser:
+    needs: changes
+    if: needs.changes.outputs.text_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -74,12 +99,17 @@ jobs:
 
   portfolio-ci:
     if: always()
-    needs: [build, browser]
+    needs: [changes, build, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Require every check
         env:
+          CHANGES: ${{ needs.changes.result }}
+          TEXT_ONLY: ${{ needs.changes.outputs.text_only }}
           BUILD: ${{ needs.build.result }}
           BROWSER: ${{ needs.browser.result }}
-        run: test "$BUILD" = success && test "$BROWSER" = success
+        run: |
+          test "$CHANGES" = success
+          test "$BUILD" = success
+          if [ "$TEXT_ONLY" = true ]; then test "$BROWSER" = skipped; else test "$BROWSER" = success; fi
