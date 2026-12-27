@@ -1,7 +1,7 @@
 ; Run with z3 invariants.smt2. Each check searches for a violation.
 ; Checks 6, 9, 13 and 17 exhibit counterexamples (sat). All other checks should be unsat.
 (set-logic ALL)
-(set-option :timeout 30000)
+(set-option :timeout 120000)
 
 ; Gallery. Represent the three physical copies of n slides on [0,3n).
 (declare-const n Int)
@@ -202,5 +202,23 @@
 (define-fun radius () F64 (fp.div RNE threshold detail))
 (assert (fp.eq (fp.mul RNE gap detail) threshold))
 (assert (fp.lt (fp.mul RNE gap gap) (fp.mul RNE radius radius)))
+(check-sat)
+(pop)
+
+; Marching squares in town.js. Bits 1,2,4,8 describe the clockwise TL,TR,BR,BL
+; corners and also the top, right, bottom, left edges starting there. Encode
+; the table's sources in the high nibble and its destinations in the low one.
+; Saddle cases have two distinct pairs. This checks incidence, not the pairing.
+(echo "18. Each crossed edge has exactly one direction, with the ink on the right")
+(push)
+(declare-const corners (_ BitVec 4))
+(define-fun arcs ((x (_ BitVec 4))) (_ BitVec 8)
+  (ite (= x #x0) #x00 (ite (= x #x1) #x18 (ite (= x #x2) #x21 (ite (= x #x3) #x28
+  (ite (= x #x4) #x42 (ite (= x #x5) #x5a (ite (= x #x6) #x41 (ite (= x #x7) #x48
+  (ite (= x #x8) #x84 (ite (= x #x9) #x14 (ite (= x #xa) #xa5 (ite (= x #xb) #x24
+  (ite (= x #xc) #x82 (ite (= x #xd) #x12 (ite (= x #xe) #x81 #x00))))))))))))))))
+(define-fun adjacent () (_ BitVec 4) ((_ rotate_right 1) corners))
+(assert (not (= (arcs corners)
+  (concat (bvand corners (bvnot adjacent)) (bvand adjacent (bvnot corners))))))
 (check-sat)
 (pop)

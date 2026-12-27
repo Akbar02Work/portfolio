@@ -90,15 +90,43 @@ void main(){ vec3 c = mix(haze, top, smoothstep(-.15, .95, q.y)); vec2 g = vec2(
 /* ---------- The giant letters: their edge is read off the drawing and pulled back into a body ---------- */
 const DEPTH = [1.5, 2.07];
 /** Closed outlines of everything in a drawing that is at least half covered, as points between the pixels. */
-const outlines = (a, w, h) => {
-  const v = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : a[(y * w + x) * 4 + 3]), next = new Map(), id = (x, y, s) => (y * (w + 2) + x) * 2 + s, P = new Map(), T = 128;
-  const cut = (x, y, s) => { const i = id(x + 1, y + 1, s), p = v(x, y), q = s ? v(x, y + 1) : v(x + 1, y), k = (T - p) / (q - p); if (!P.has(i)) P.set(i, s ? [x, y + k] : [x + k, y]); return i; };
-  for (let y = -1; y < h; y++) for (let x = -1; x < w; x++) {
-    const c = (v(x, y) >= T ? 1 : 0) | (v(x + 1, y) >= T ? 2 : 0) | (v(x + 1, y + 1) >= T ? 4 : 0) | (v(x, y + 1) >= T ? 8 : 0); if (!c || c === 15) continue;
-    const u = () => cut(x, y, 0), r = () => cut(x + 1, y, 1), d = () => cut(x, y + 1, 0), l = () => cut(x, y, 1), go = (f, t) => next.set(f, t); // the covered side stays on the right hand
-    switch (c) { case 1: go(u(), l()); break; case 2: go(r(), u()); break; case 3: go(r(), l()); break; case 4: go(d(), r()); break; case 5: go(u(), r()); go(d(), l()); break; case 6: go(d(), u()); break; case 7: go(d(), l()); break; case 8: go(l(), d()); break; case 9: go(u(), d()); break; case 10: go(l(), u()); go(r(), d()); break; case 11: go(r(), d()); break; case 12: go(l(), r()); break; case 13: go(u(), r()); break; case 14: go(l(), u()); break; }
+const outlines = (data, w, h) => {
+  // Marching squares. Each crossing has one outgoing edge, with the ink on its right.
+  // Two slots per pixel encode its horizontal and vertical crossings.
+  const next = new Map(), stride = (w + 2) * 2;
+  // Corners clockwise from top left weigh 1, 2, 4 and 8. Pair the crossed edges in traversal order.
+  const T = 0, R = 3, B = stride, L = 1;
+  const edges = [null, [T, L], [R, T], [R, L], [B, R], [T, R, B, L], [B, T], [B, L],
+    [L, B], [T, B], [L, T, R, B], [R, B], [L, R], [T, R], [L, T], null];
+  const alpha = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : data[(y * w + x) * 4 + 3];
+  for (let y = -1; y < h; y++) {
+    let left = 0;
+    for (let x = 0, pixel = y * w * 4 + 3; x <= w; x++, pixel += 4) {
+      const above = y >= 0 && x < w && data[pixel] >= 128;
+      const below = y + 1 < h && x < w && data[pixel + 4 * w] >= 128;
+      const path = edges[left | (above ? 2 : 0) | (below ? 4 : 0)];
+      left = (above ? 1 : 0) | (below ? 8 : 0);
+      if (!path) continue;
+      const cell = (y + 1) * stride + x * 2;
+      next.set(cell + path[0], cell + path[1]);
+      if (path.length === 4) next.set(cell + path[2], cell + path[3]);
+    }
   }
-  const loops = []; while (next.size) { const loop = [], from = next.keys().next().value; let i = from; do { loop.push(P.get(i)); const j = next.get(i); next.delete(i); i = j; } while (i !== undefined && i !== from); if (loop.length > 12) loops.push(loop); } return loops;
+  const loops = [];
+  for (const start of next.keys()) {
+    const loop = [];
+    let i = start;
+    do {
+      const x = ((i % stride) >> 1) - 1, y = Math.floor(i / stride) - 1, vertical = i & 1;
+      const p = alpha(x, y), q = vertical ? alpha(x, y + 1) : alpha(x + 1, y);
+      const k = (128 - p) / (q - p);
+      loop.push(vertical ? [x, y + k] : [x + k, y]);
+      const to = next.get(i);
+      next.delete(i); i = to;
+    } while (i !== start);
+    if (loop.length > 12) loops.push(loop);
+  }
+  return loops;
 };
 /** Fewer points, the same line: drops those that lie closer to it than `e`. */
 const plain = (p, e) => { const keep = new Uint8Array(p.length), go = (a, b) => { const [x, y] = p[a], [u, v] = p[b % p.length], l = Math.hypot(u - x, v - y) || 1; let m = 0, k = 0; for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i][0] - x) * (v - y) - (p[i][1] - y) * (u - x)) / l; if (d > m) { m = d; k = i; } } if (m > e) { go(a, k); keep[k] = 1; go(k, b); } }, h = p.length >> 1; keep[0] = keep[h] = 1; go(0, h); go(h, p.length); return p.filter((_, i) => keep[i]); };
