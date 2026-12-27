@@ -17,9 +17,10 @@
 
   var base = script && script.getAttribute("data-locale-redirect");
   var locale = read("locale");
-  if (locale !== "ru" && locale !== "en") locale = /^locale=(ru|en)(?:;|$)/.exec(window.name)?.[1];
+  var tab = /^locale=(ru|en)(;pending)?(?:;|$)/.exec(window.name);
+  if (tab?.[2] || (locale !== "ru" && locale !== "en")) locale = tab?.[1];
   var path = window.location.pathname;
-  if (base && path.startsWith(base) && locale === "ru" && !/^ru(?:\/|$)/i.test(path.slice(base.length))) {
+  if (base && path.startsWith(base) && locale === "ru" && !/^\/*ru(?:\/|$)/i.test(path.slice(base.length))) {
     var clean = path.slice(base.length).replace(/^\/+/, "");
     window.location.replace(base + "ru" + (clean ? "/" + clean : "") + window.location.search + window.location.hash);
     return;

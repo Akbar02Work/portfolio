@@ -16,7 +16,8 @@
   let saved = null;
   try { saved = localStorage.getItem("locale"); } catch { /* storage is closed: the tab remembers instead */ }
   const locale = (v) => v === "ru" || v === "en" ? v : null;
-  saved = locale(saved) ?? /^locale=(ru|en)(?:;|$)/.exec(window.name)?.[1];
+  const tab = /^locale=(ru|en)(;pending)?(?:;|$)/.exec(window.name);
+  if (tab?.[2] || !locale(saved)) saved = tab?.[1];
   const url = new URL(location.href);
   const english = url.pathname.endsWith("/en");
   const asked = english ? "en" : locale(url.searchParams.get("lang"));
@@ -24,11 +25,18 @@
     url.searchParams.delete("lang");
     history.replaceState(history.state, "", url);
   }
-  if (asked && asked !== saved) { saved = asked; try { localStorage.setItem("locale", asked); } catch { window.name = `locale=${asked}`; } }
+  if (asked && asked !== saved) {
+    saved = asked;
+    try {
+      localStorage.setItem("locale", asked);
+      if (tab?.[2]) window.name = "";
+    } catch { window.name = `locale=${asked};pending`; }
+  }
   let theme = "";
   try { theme = localStorage.getItem("theme-mode") ?? ""; } catch { /* as in the system */ }
-  if (/^"?dark"?$/.test(theme) || (!/^"?light"?$/.test(theme) && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
-  const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").slice(0, 2).toLowerCase());
+  theme = theme.replace(/^"(.*)"$/, "$1");
+  if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
+  const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").split(/[-_]/)[0].toLowerCase());
   root.lang = saved ?? (near ? "ru" : "en");
   if (root.lang === "en") {
     if (!translated) root.classList.add("wait");

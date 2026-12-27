@@ -35,7 +35,10 @@ root.classList.remove("wait");
 /* The switch: remembers the choice, reopens the page in the other language and returns to the same place. */
 const next = lang === "ru" ? "en" : "ru", KEY = "studio-scroll";
 const rememberLocale = (locale) => {
-  try { localStorage.setItem("locale", locale); } catch { window.name = `locale=${locale}`; }
+  try {
+    localStorage.setItem("locale", locale);
+    if (/^locale=(ru|en);pending(?:;|$)/.test(window.name)) window.name = "";
+  } catch { window.name = `locale=${locale};pending`; }
 };
 const remember = () => {
   const url = new URL(location.href);
@@ -45,7 +48,10 @@ const remember = () => {
   history.replaceState(history.state, "", url);
   rememberLocale(next);
   const y = String(scrollY / innerHeight);
-  try { sessionStorage.setItem(KEY, y); } catch { window.name = `locale=${next};y=${y}`; }
+  try { sessionStorage.setItem(KEY, y); } catch {
+    const pending = window.name === `locale=${next};pending` ? ";pending" : "";
+    window.name = `locale=${next}${pending};y=${y}`;
+  }
 };
 /** The language and the theme for `box`; `business` is the link to the other version beside them. */
 export const settings = (box, business) => {

@@ -17,7 +17,12 @@ export const onTheme = (fn, signal) => {
   signal?.addEventListener("abort", () => listeners.delete(fn));
 };
 const system = matchMedia("(prefers-color-scheme: dark)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
-const read = () => { try { return /^"?(light|dark)"?$/.exec(localStorage.getItem(KEY) ?? "")?.[1] ?? "system"; } catch { return "system"; } };
+const read = () => {
+  try {
+    const saved = localStorage.getItem(KEY)?.replace(/^"(.*)"$/, "$1");
+    return saved === "dark" || saved === "light" ? saved : "system";
+  } catch { return "system"; }
+};
 let mode = read();
 const wanted = () => (mode === "system" ? system.matches : mode === "dark");
 

@@ -402,7 +402,7 @@ describe("DeviceTabs", () => {
         fireEvent.click(start);
         start.focus();
         const consumed = !fireEvent.keyDown(start, modifier ? { key, [modifier]: true } : { key });
-        const target = modifier ? start : key === "Home" ? enabled[0] : key === "End" ? enabled.at(-1) : enabled.find((tab) => tab !== start);
+        const target = modifier ? start : key === "Home" ? enabled[0] : key === "End" ? enabled[enabled.length - 1] : enabled.find((tab) => tab !== start);
         expect(consumed).toBe(!modifier);
         expect(document.activeElement).toBe(target);
         expect(selected()).toBe(target);
