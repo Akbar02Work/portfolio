@@ -105,8 +105,10 @@ const ProjectGallery = ({ project }: { project: Project }) => {
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16">
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 md:mb-10">
             <SectionLabel className="min-w-0"><LocalizedText>{(c) => (project.promo ? c.project.filmAndScreens : c.project.screens)}</LocalizedText></SectionLabel>
-            {hasTabs && <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />}
-            <div className="flex items-center gap-4 shrink-0">
+            {/* Reserve space without publishing controls until the carousel can respond. */}
+            {hasTabs && (hydrated ? <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />
+              : <span aria-hidden="true" className="order-last h-10 w-full md:hidden" />)}
+            {hydrated ? <div className="flex items-center gap-4 shrink-0">
               <p className="font-mono text-caption tabular-nums text-neutral-500 dark:text-neutral-400 hidden sm:block">
                 <span className="text-gray-900 dark:text-white">{String(activeIndex + 1).padStart(2, "0")}</span>
                 <span className="mx-1.5 text-neutral-300 dark:text-neutral-600">/</span>
@@ -118,23 +120,23 @@ const ProjectGallery = ({ project }: { project: Project }) => {
                   <button type="button" onClick={() => step(1)} aria-label={t.project.nextScreen} className={stepBtn}><ArrowRight className="h-4 w-4" strokeWidth={1.75} /></button>
                 </div>
               )}
-            </div>
+            </div> : <span aria-hidden="true" className="h-10 w-[5.5rem]" />}
           </div>
         </div>
       </div>
 
       {/* The panel of the device tabs; its scroller inside takes the focus, so the panel itself does not. */}
-      <div id={PANEL_ID} className="relative" {...(hasTabs ? { role: "tabpanel", "aria-labelledby": deviceTabId(PANEL_ID, device) } : {})}>
+      <div id={PANEL_ID} className="relative" {...(hydrated && hasTabs ? { role: "tabpanel", "aria-labelledby": deviceTabId(PANEL_ID, device) } : {})}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-20 bg-gradient-to-r from-background to-transparent" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-gradient-to-l from-background to-transparent" />
         <div
-          ref={scrollerRef} tabIndex={0} role="region" aria-label={t.project.carousel}
+          ref={scrollerRef} tabIndex={hydrated ? 0 : undefined} role="region" aria-label={t.project.carousel}
           onKeyDown={(e) => {
             if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || (e.target instanceof Element && e.target.closest("video, [data-no-drag]"))) return;
             if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
             else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
           }}
-          className="flex cursor-grab gap-7 md:gap-10 overflow-x-auto overscroll-x-contain py-4 outline-none data-[dragging=true]:cursor-grabbing [&[data-dragging=true]_*]:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex [&[tabindex]]:cursor-grab gap-7 md:gap-10 overflow-x-auto overscroll-x-contain py-4 outline-none data-[dragging=true]:cursor-grabbing [&[data-dragging=true]_*]:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={hydrated ? { paddingInline: `max(1.5rem, calc(50% - ${wide ? "25.6rem" : "8rem"}))` } : { justifyContent: "center" }}
         >
           {Array.from({ length: hydrated ? total * loopCopies : 1 }, (_, index) => {
@@ -143,16 +145,18 @@ const ProjectGallery = ({ project }: { project: Project }) => {
             const isActive = loopIndex === activeLoopIndex;
             const isBuffer = total > 1 && (loopIndex < middleStart || loopIndex >= middleStart + total);
             const isPlayer = Boolean(screen.promo && isActive && !isBuffer);
+            const selectable = hydrated && !isPlayer;
             const deferImage = typeof IntersectionObserver !== "undefined" && !isActive && !nearby.has(loopIndex);
             return (
               <figure
                 key={loopIndex} data-loop-index={loopIndex}
-                role={isPlayer ? "group" : "button"} tabIndex={isActive && !isBuffer && !isPlayer ? 0 : -1}
-                aria-hidden={isBuffer} aria-label={t.project.showScreen(realIndex + 1)} aria-pressed={isPlayer ? undefined : isActive}
-                onClick={() => { if (!isPlayer) focusLoopIndex(loopIndex); }}
-                onKeyDown={(e) => { if (!isPlayer && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusLoopIndex(loopIndex); } }}
+                role={selectable ? "button" : "group"} tabIndex={selectable && isActive && !isBuffer ? 0 : -1}
+                aria-hidden={isBuffer} aria-label={hydrated ? t.project.showScreen(realIndex + 1) : undefined} aria-pressed={selectable ? isActive : undefined}
+                onClick={() => { if (selectable) focusLoopIndex(loopIndex); }}
+                onKeyDown={(e) => { if (selectable && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusLoopIndex(loopIndex); } }}
                 className={cn(
-                  "relative flex shrink-0 cursor-pointer select-none flex-col gap-4 transition-[opacity,transform] duration-300 ease-out",
+                  "relative flex shrink-0 select-none flex-col gap-4 transition-[opacity,transform] duration-300 ease-out",
+                  hydrated && "cursor-pointer",
                   // As tall as the phone from md up, so the page below stays put when the device changes.
                   phone ? "w-52 sm:w-56 md:w-[82vw] md:max-w-[51.2rem]" : wide ? "w-[82vw] max-w-[51.2rem]" : "w-52 sm:w-56 md:w-64",
                   isActive ? "z-[1] opacity-100" : "opacity-75 scale-[0.94] hover:opacity-100 motion-reduce:scale-100",

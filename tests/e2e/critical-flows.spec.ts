@@ -13,6 +13,9 @@ test("the project list, case study and first screen are readable without JavaScr
     expect(await link.evaluate((el) => el.checkVisibility({ checkOpacity: true }))).toBe(true);
     await link.click();
     await expect(page.getByRole("heading", { name: "Lumingo", level: 1 })).toBeVisible();
+    // A static preview must not offer a device choice or a slide action that cannot run.
+    await expect(page.getByRole("tablist")).toHaveCount(0);
+    await expect(page.locator("#project-screens").getByRole("button")).toHaveCount(0);
     const screen = page.locator("#project-screens img");
     await expect(screen).toHaveCount(1);
     expect(await screen.evaluate((img: HTMLImageElement) => img.naturalWidth > 0 && img.currentSrc.includes("-m-en."))).toBe(true);
