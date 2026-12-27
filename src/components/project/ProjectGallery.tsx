@@ -66,8 +66,20 @@ const ProjectGallery = ({ project }: { project: Project }) => {
       }
       setNearby(new Set(visible));
     }, { root: scroller, rootMargin: "0px 140px" });
-    scroller.querySelectorAll("[data-loop-index]").forEach((item) => obs.observe(item));
-    return () => obs.disconnect();
+    // On constrained connections let the first screen finish before requesting its neighbours.
+    const first = scroller.querySelector<HTMLImageElement>('figure[aria-pressed="true"] img');
+    const pending = new AbortController();
+    const observe = () => {
+      pending.abort();
+      scroller.querySelectorAll("[data-loop-index]").forEach((item) => obs.observe(item));
+    };
+    if (first && !first.complete) {
+      // Moving to a different screen must also release the queue, even on a stalled request.
+      for (const event of ["load", "error", "pointerdown", "keydown"]) {
+        scroller.addEventListener(event, observe, { signal: pending.signal, capture: true });
+      }
+    } else observe();
+    return () => { pending.abort(); obs.disconnect(); };
   }, [hydrated, scrollerRef, total]);
 
   if (total === 0) {
@@ -148,10 +160,15 @@ const ProjectGallery = ({ project }: { project: Project }) => {
               >
                 <div className={cn("rounded-2xl transition-shadow duration-300", isActive && "ring-1 ring-volt-ink shadow-[0_0_0_1px_rgba(0,0,0,0.03)] dark:ring-volt")}>
                   {phone ? (
-                    <picture>
-                      <source media="(max-width: 767px)" srcSet={withBase(phone.image)} />
-                      <img src={withBase(screen.image)} alt={screen.title} className="aspect-[1/2] w-full object-cover md:aspect-[8/5] rounded-2xl border border-neutral-300 shadow-xl dark:border-neutral-700" />
-                    </picture>
+                    <div className="aspect-[1/2] md:aspect-[8/5] overflow-hidden rounded-2xl border border-neutral-300 bg-white shadow-xl dark:border-neutral-700">
+                      {/* Keep a real preview without JS. With JS, fetch it once the controls have loaded. */}
+                      <noscript>
+                        <picture>
+                          <source media="(max-width: 767px)" srcSet={withBase(phone.image)} />
+                          <img src={withBase(screen.image)} alt={screen.title} className="w-full" />
+                        </picture>
+                      </noscript>
+                    </div>
                   ) : screen.promo ? (
                     <ProjectPromoMedia promo={screen.promo} playable={isPlayer} deferImage={deferImage} className="w-full" />
                   ) : (
