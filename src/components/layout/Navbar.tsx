@@ -5,6 +5,7 @@ import { DesktopNav } from "@/components/layout/navbar/DesktopNav";
 import { VersionSwitch } from "@/components/layout/navbar/VersionSwitch";
 import { getDetailActiveSection, LogoMark, navSectionIds, type NavLinkId } from "@/components/layout/navbar/navigation";
 import { ROUTES } from "@/constants/routes";
+import { OLD_URL } from "@/constants/siteVersions";
 import { projectsSummaryByLocale } from "@/data/projectsSummary";
 import { useI18n } from "@/i18n/useI18n";
 import { stripLocale } from "@/i18n/locales";
@@ -13,9 +14,7 @@ import { useEasterLogo } from "@/hooks/useEasterLogo";
 import { usePopupMenu } from "@/hooks/usePopupMenu";
 import { LazyContactDialog, loadContactDialog } from "@/components/contact/lazyContactDialog";
 
-const loadHiddenVersions = () => import("@/components/layout/navbar/HiddenVersionsDialog").then((m) => ({ default: m.HiddenVersionsDialog }));
 const loadMobileMenu = () => import("@/components/layout/navbar/MobileMenu").then((m) => ({ default: m.MobileMenu }));
-const LazyHiddenVersionsDialog = lazy(loadHiddenVersions);
 const LazyMobileMenu = lazy(loadMobileMenu);
 
 export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) => {
@@ -27,9 +26,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const [contactOpen, setContactOpen] = useState(false);
   const [contactMounted, setContactMounted] = useState(false);
-  const [hiddenOpen, setHiddenOpen] = useState(false);
   const contactReturnFocusRef = useRef<HTMLElement | null>(null);
-  const logoRef = useRef<HTMLAnchorElement | null>(null);
 
   const { activeSection, setActiveSection, scrollToSection } = useActiveSection<NavLinkId>({
     isHome, pathname: location.pathname, sectionIds: navSectionIds,
@@ -39,7 +36,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
   const projectsMenu = usePopupMenu();
 
   useEffect(() => {
-    setMobileOpen(false); setContactOpen(false); setHiddenOpen(false);
+    setMobileOpen(false); setContactOpen(false);
     projectsMenu.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
@@ -55,7 +52,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
   const { handleLogoClick } = useEasterLogo({
     pathname: location.pathname, homePath,
     onUnlock: () => {
-      setMobileOpen(false); projectsMenu.close(); setHiddenOpen(true);
+      setMobileOpen(false); projectsMenu.close(); window.location.assign(OLD_URL);
     },
   });
 
@@ -81,7 +78,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
     <nav className={`${isHome ? "fixed" : "sticky"} site-navbar w-full z-50 top-0 start-0 bg-background min-[901px]:bg-background/80 min-[901px]:backdrop-blur-md border-b border-gray-200 dark:border-gray-800`}>
       <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12">
         <div className="site-navbar-row relative flex items-center justify-between">
-          <Link ref={logoRef} to={homePath} state={{ scrollTo: "home" }} onClick={handleLogoClick} onPointerEnter={() => void loadHiddenVersions()} className="relative z-10 flex items-center space-x-3">
+          <Link to={homePath} state={{ scrollTo: "home" }} onClick={handleLogoClick} className="relative z-10 flex items-center space-x-3">
             <LogoMark />
           </Link>
           <DesktopNav activeSection={activeSection} handleNavItemClick={handleNavItemClick} closeMobileMenu={() => setMobileOpen(false)} projects={projects} projectsMenu={projectsMenu} onContactClick={openContact} onContactIntent={() => void loadContactDialog()} />
@@ -105,7 +102,6 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
         </Suspense>
       )}
       {contactMounted && <Suspense fallback={null}><LazyContactDialog open={contactOpen} onOpenChange={setContactOpen} returnFocusRef={contactReturnFocusRef} /></Suspense>}
-      {hiddenOpen && <Suspense fallback={null}><LazyHiddenVersionsDialog open={hiddenOpen} onOpenChange={setHiddenOpen} returnFocusRef={logoRef} /></Suspense>}
     </nav>
   );
 };

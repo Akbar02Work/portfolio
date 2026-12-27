@@ -1,10 +1,4 @@
 const en = {
-  hiddenVersions: {
-    title: "You found the hidden versions",
-    description: "Choose a version to explore.",
-    creative: "The same projects told through motion and sound.",
-    old: "The previous version of this portfolio.",
-  },
   nav: {
     home: "Home", projects: "Projects", about: "About", contact: "Contact",
     openMenu: "Open menu", closeMenu: "Close", menuTitle: "Menu",
@@ -124,12 +118,6 @@ type Widen<T> = T extends string ? string : T extends (...args: infer A) => stri
 export type Messages = Widen<typeof en>;
 
 const ru: Messages = {
-  hiddenVersions: {
-    title: "Вы нашли скрытые версии",
-    description: "Выберите версию для просмотра.",
-    creative: "Те же проекты, но с движением и звуком.",
-    old: "Предыдущая версия портфолио.",
-  },
   nav: {
     home: "Главная", projects: "Проекты", about: "Обо мне", contact: "Контакты",
     openMenu: "Открыть меню", closeMenu: "Закрыть", menuTitle: "Меню",
