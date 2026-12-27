@@ -58,7 +58,7 @@ const KINDS = ["solid", "quiet", "edge", "line"];
 const square = rect(0, 1, 0, 1);
 const boxProfile = { ...sides(square), triangles: cut(square) };
 
-export const kit = () => {
+export const kit = (capacity = 1 << 16) => {
   // Write directly into the 24-byte WebGL layout. The three views share the same storage.
   let n = 0, P, A, C;
   const allocate = (capacity) => {
@@ -69,7 +69,7 @@ export const kit = () => {
     A = new Int8Array(buffer, 12);
     C = bytes;
   };
-  allocate(1 << 16);
+  allocate(capacity);
   // m: where things stand now, three rows of a turn and then the shift
   let m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], size = 1, pen = 1, wind = null, light = 0, fine = 0, airy = false, mode = "ink", now = null, wall = null, warp = null;
   const chunks = [];
@@ -233,10 +233,11 @@ export const kit = () => {
 
     /** Everything in two buffers: 24 bytes for a corner, and the lists of triangles one kind after another. */
     done() {
-      const v = P.buffer.slice(0, n * 24);
+      const v = P.buffer.transferToFixedLength?.(n * 24) ?? P.buffer.slice(0, n * 24);
       let total = 0; for (const q of chunks) for (const k of KINDS) for (const l of q[k]) total += l.length;
       const i = new Uint32Array(total); let o = 0; chunks.sort((a, b) => b.lo[2] + b.hi[2] - a.lo[2] - a.hi[2]); // near things first: what they hide is not painted at all
-      const parts = chunks.map((q) => ({ name: q.name, lo: q.lo, hi: q.hi, solid: [], quiet: [], edge: [], line: [] }));
+      // Round the extrema once per part, just as the vertex buffer rounds each coordinate.
+      const parts = chunks.map((q) => ({ name: q.name, lo: q.lo.map(Math.fround), hi: q.hi.map(Math.fround), solid: [], quiet: [], edge: [], line: [] }));
       for (const k of KINDS) for (const l of [0, 1, 2]) chunks.forEach((q, j) => { parts[j][k].push([o, q[k][l].length]); i.set(q[k][l], o); o += q[k][l].length; });
       return { v, i: i.buffer, parts };
     },
