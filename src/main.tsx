@@ -11,9 +11,11 @@ const container = document.getElementById("root")!;
 async function mount() {
   // Direct project visits preload this chunk. Hydrate the same tree as the server,
   // without first replacing the case with a Suspense spinner.
-  const detail = container.querySelector("[data-project-detail]") ? (await import("./pages/ProjectDetail")).default : undefined;
-  const app = <StrictMode><App detail={detail} /></StrictMode>;
-  if (container.firstElementChild) {
+  const project = container.querySelector("[data-project-detail]");
+  const detail = project ? await import("./pages/ProjectDetail").catch(() => null) : null;
+  const app = <StrictMode><App detail={detail?.default} /></StrictMode>;
+  // If the module failed, let the client route handle the error and offer a reload.
+  if (container.firstElementChild && (!project || detail)) {
     hydrateRoot(container, app);
   } else {
     flushSync(() => createRoot(container).render(app));

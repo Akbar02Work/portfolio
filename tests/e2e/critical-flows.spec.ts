@@ -22,6 +22,18 @@ test("the project list, case study and first screen are readable without JavaScr
   } finally { await page.close(); }
 });
 
+test("a failed case study download offers a way to restore the interactive page", async ({ page }) => {
+  const module = "**/assets/ProjectDetail-*.js";
+  await page.route(module, (route) => route.abort());
+  await page.goto("/projects/lumingo");
+  const reload = page.getByRole("button", { name: messages.en.error.reload });
+  await expect(reload).toBeVisible();
+  await page.unroute(module);
+  await reload.click();
+  await expect(page.getByRole("heading", { name: "Lumingo", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tablist")).toBeVisible();
+});
+
 test("follows the editorial project detail flow with consistent route metadata", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
