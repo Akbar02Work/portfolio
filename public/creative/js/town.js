@@ -179,7 +179,9 @@ function streetView(bodies) {
       const x = Math.max(p.lo[0] - ex, 0, ex - p.hi[0]);
       const y = Math.max(p.lo[1] - ey, 0, ey - p.hi[1]);
       const z = Math.max(p.lo[2] - ez, 0, ez - p.hi[2]);
-      p.close = x * x + y * y + z * z < near2;
+      // At the cutover a rounded quotient can flip a strict comparison. Keep the original tie-break.
+      const d2 = x * x + y * y + z * z;
+      p.close = Math.abs(d2 - near2) < 1e-12 * near2 ? detailPx * Math.hypot(x, y, z) < NEAR : d2 < near2;
     }
     last = { cam, width, height, dots, detailDots, matrix, px, detailPx, reach };
     return last;

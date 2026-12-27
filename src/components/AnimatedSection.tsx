@@ -11,7 +11,6 @@ export const AnimatedSection = ({ children, delay }: { children: ReactNode; dela
     // Leave the HTML readable even when scripts never run. Never hide content
     // somebody is already reading while the page loads or restores their place.
     let first = true, animation: Animation | undefined;
-    const stop = () => { observer.disconnect(); animation?.cancel(); };
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry) return;
       const top = entry.boundingClientRect.top;
@@ -25,6 +24,7 @@ export const AnimatedSection = ({ children, delay }: { children: ReactNode; dela
         { opacity: 1, transform: "translateY(0)" },
       ], { delay, duration: 700, easing: "cubic-bezier(0, 0, 0.2, 1)", fill: "backwards" });
     }, { threshold: 0.1, rootMargin: "0px 0px 200px 0px" });
+    const stop = () => { observer.disconnect(); animation?.cancel(); };
     observer.observe(el);
     reduce?.addEventListener?.("change", stop, { once: true });
     return () => { stop(); reduce?.removeEventListener?.("change", stop); };

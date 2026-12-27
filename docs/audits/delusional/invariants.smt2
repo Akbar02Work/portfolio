@@ -1,5 +1,5 @@
 ; Run with z3 invariants.smt2. Each check searches for a violation.
-; The two historical witnesses should be sat. All other checks should be unsat.
+; Checks 6, 9, 13 and 17 exhibit counterexamples (sat). All other checks should be unsat.
 (set-logic ALL)
 (set-option :timeout 30000)
 
@@ -127,5 +127,80 @@
 (define-fun before () Int (ite (< j count1) (+ (* 4 start) (* 4 j))
   (+ (* 4 (+ start count1)) (* 4 (- j count1)))))
 (assert (not (and (<= 0 before) (< before 2147483647) (= before (* 4 (+ start j))))))
+(check-sat)
+(pop)
+
+; The visible copy notice has an owner. Dismiss and start both advance the
+; sequence number. Unmount / expiry can only hide it. Historical checkmarks
+; are deliberately separate from this transient notice.
+(declare-const current Int)
+(declare-const token Int)
+(declare-const displayed Bool)
+(declare-const owner Int)
+(declare-const mounted Bool)
+(declare-const rejected Bool)
+(declare-const selection Bool)
+(declare-const advance Bool)
+(declare-const hide Bool)
+(define-fun accepts () Bool (and mounted (= token current)))
+(define-fun oldRetry () Bool (and rejected selection))
+(define-fun retry () Bool (and oldRetry accepts))
+(define-fun generation () Int (ite advance (+ current 1) current))
+(define-fun shown-next () Bool (and (not advance) (not hide) mounted (or accepts displayed)))
+(define-fun owner-next () Int (ite accepts token owner))
+(echo "13. A late rejection used to retry an older clipboard write (historical witness)")
+(push)
+(assert (and (= current 2) (= token 1) mounted))
+(assert (and oldRetry (< token current)))
+(check-sat)
+(pop)
+(echo "14. A fresh copy cannot be replaced by an old notice or a stale selection retry")
+(push)
+(assert (and (>= current 0) (<= 0 token) (<= token current)))
+(assert (=> displayed (= owner current)))
+(assert (or (and shown-next (not (= owner-next generation)))
+            (and retry (< token current))))
+(check-sat)
+(pop)
+
+(echo "15. Menu arrows wrap and are inverses on an active non-empty menu")
+(declare-const length Int)
+(declare-const item Int)
+(define-fun down ((k Int)) Int (ite (= k (- length 1)) 0 (+ k 1)))
+(define-fun up ((k Int)) Int (ite (<= k 0) (- length 1) (- k 1)))
+(push)
+(assert (and (> length 0) (>= item (- 1)) (< item length)))
+(assert (not (and (<= 0 (up item)) (< (up item) length) (<= 0 (down item)) (< (down item) length)
+  (ite (= item (- 1)) (and (= (up item) (- length 1)) (= (down item) 0))
+                       (and (= (up (down item)) item) (= (down (up item)) item))))))
+(check-sat)
+(pop)
+
+; The slash-normalised tail has no language prefix. It may start with a
+; query or fragment (home) or contain either after an ordinary path.
+(declare-const tail String)
+(define-fun starts ((s String) (p String)) Bool (str.prefixof p s))
+(define-fun home ((s String)) Bool (or (= s "") (starts s "?") (starts s "#")))
+(define-fun without-slash ((s String)) String (ite (starts s "/") (str.substr s 1 (str.len s)) s))
+(define-fun ru ((s String)) String (str.++ "/ru" (ite (home s) s (str.++ "/" s))))
+(define-fun after-ru ((s String)) String (without-slash (str.substr s 3 (str.len s))))
+(echo "16. Adding the Russian prefix preserves the whole normalised tail, including query and fragment")
+(push)
+(assert (not (starts tail "/")))
+(assert (not (and (starts (ru tail) "/ru") (= (after-ru (ru tail)) tail)
+  (not (starts (ru tail) "//")))))
+(check-sat)
+(pop)
+
+; A concrete binary64 counterexample to applying check 5 without its Real assumption.
+; height 900, density 1.25, field of view 20.5 degrees. Only x is non-zero.
+(echo "17. Squaring a rounded quotient can reverse a strict comparison on the LOD boundary")
+(push)
+(define-fun gap () F64 ((_ to_fp 11 53) #x404ad0eae27b0b0a))
+(define-fun detail () F64 ((_ to_fp 11 53) #x3f351172dae2009a))
+(define-fun threshold () F64 ((_ to_fp 11 53) #x3f91a7b9611a7b96))
+(define-fun radius () F64 (fp.div RNE threshold detail))
+(assert (fp.eq (fp.mul RNE gap detail) threshold))
+(assert (fp.lt (fp.mul RNE gap gap) (fp.mul RNE radius radius)))
 (check-sat)
 (pop)
