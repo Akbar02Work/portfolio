@@ -15,7 +15,7 @@ interface PrerenderOptions {
 }
 
 const ROOT_ELEMENT = '<div id="root"></div>';
-const THEME_INIT_SCRIPT = /<script(\b[^>]*\bsrc="[^"]*\/scripts\/theme-init\.js"[^>]*)>/;
+const THEME_INIT_SCRIPT = /<script(\b[^>]*\bsrc="[^"]*\/theme-init(?:-[\w-]{8})?\.js"[^>]*)>/;
 export const escapeHtml = (v: string): string =>
   v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
@@ -77,7 +77,7 @@ const loadAppRenderer = async (config: ResolvedConfig, app: PrerenderOptions["ap
   const outDir = path.join(config.root, "node_modules", ".cache", "prerender-ssr");
   await build({
     configFile: false, root: config.root, base: config.base, mode: config.mode, logLevel: "warn",
-    plugins: app.plugins, resolve: { alias: config.resolve.alias }, ssr: { noExternal: true },
+    plugins: app.plugins, define: config.define, resolve: { alias: config.resolve.alias }, ssr: { noExternal: true },
     build: { ssr: app.entry, outDir, emptyOutDir: true, minify: false, sourcemap: false, rolldownOptions: { output: { entryFileNames: "entry-server.mjs" } } },
   });
   const mod = (await import(`${pathToFileURL(path.join(outDir, "entry-server.mjs")).href}?t=${Date.now()}`)) as { render: (url: string) => string };

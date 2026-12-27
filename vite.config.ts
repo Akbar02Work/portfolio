@@ -1,3 +1,4 @@
+import { businessAssets } from "./scripts/business-assets.ts";
 import { defineConfig, loadEnv, normalizePath, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
@@ -52,16 +53,18 @@ const creativeRelease = (): Plugin => {
   };
 };
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const base = env.VITE_BASE_URL ? env.VITE_BASE_URL.replace(/\/?$/, "/") : "/";
   const withRouteBase = (url: string) => `${base}${url.replace(/^\//, "")}`;
+  const assets = command === "build" ? await businessAssets() : undefined;
+  const assetUrl = (url: string) => withRouteBase(assets?.urls[url.replace(/^\//, "").split("?")[0]] ?? url);
   const dataDir = normalizePath(path.resolve(import.meta.dirname, "src/data"));
 
   const localeFields = (locale: Locale, neutralPath: string) => ({
     path: localizePath(neutralPath, locale),
     // Both translations size the project header. A late Cyrillic font moves even the English carousel.
-    preloadFonts: locale === "ru" || neutralPath !== "/" ? [withRouteBase("/fonts/Geist-cyrillic.woff2")] : undefined,
+    preloadFonts: locale === "ru" || neutralPath !== "/" ? [assetUrl("/fonts/Geist-cyrillic.woff2")] : undefined,
     lang: locale,
     siteName: messages[locale].seo.siteName,
   });
@@ -72,7 +75,7 @@ export default defineConfig(({ mode }) => {
       title: messages[locale].seo.homeTitle,
       description: messages[locale].seo.homeDescription,
       image: OG_IMAGE[locale],
-      preloadImage: { src: `${base}avatar.webp`, type: "image/webp", srcSet: heroPortraitSrcSet("webp", base), sizes: HERO_PORTRAIT_SIZES },
+      preloadImage: { src: assetUrl("avatar.webp"), type: "image/webp", srcSet: heroPortraitSrcSet("webp", assetUrl), sizes: HERO_PORTRAIT_SIZES },
     },
     ...projectsCatalogByLocale[locale].map((project): PrerenderRoute => ({
       ...localeFields(locale, `/projects/${project.slug}`),
@@ -80,7 +83,7 @@ export default defineConfig(({ mode }) => {
       description: project.description,
       image: project.socialImage || project.coverImage || OG_IMAGE[locale],
       preloadModules: ["src/pages/ProjectDetail.tsx", ...(project.promo ? ["src/components/project/PromoPlayer.tsx"] : [])],
-      themeImage: project.promo ? { light: withRouteBase(project.promo.light.poster), dark: withRouteBase(project.promo.dark.poster) } : undefined,
+      themeImage: project.promo ? { light: assetUrl(project.promo.light.poster), dark: assetUrl(project.promo.dark.poster) } : undefined,
     })),
   ]);
 
@@ -98,8 +101,15 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
+    define: assets ? { __BUSINESS_ASSETS__: JSON.stringify({ urls: assets.urls, srcSets: assets.srcSets }) } : {},
+    experimental: {
+      renderBuiltUrl(file: string, { type }: { type: string }) {
+        if (type === "public" && assets?.urls[file]) return assetUrl(file);
+      },
+    },
     server: { host: env.VITE_DEV_HOST || "127.0.0.1", port: Number(env.VITE_DEV_PORT) || 1618, strictPort: true, hmr: { overlay: false } },
     plugins: [
+      assets?.plugin,
       react(),
       projectSummaryPlugin,
       {

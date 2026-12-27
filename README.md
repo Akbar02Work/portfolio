@@ -2,6 +2,13 @@
 
 [![CI](https://github.com/Akbar02Work/portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/Akbar02Work/portfolio/actions/workflows/ci.yml)
 
+[![Performance 100/100](https://img.shields.io/badge/Performance-100%2F100-15803d)](https://pagespeed.web.dev/analysis/https-www-akbar02work-com-ru/olhg42ewp9lyxb5emwobgg?form_factor=mobile)
+[![Accessibility 100/100](https://img.shields.io/badge/Accessibility-100%2F100-15803d)](https://pagespeed.web.dev/analysis/https-www-akbar02work-com-ru/olhg42ewp9lyxb5emwobgg?form_factor=mobile)
+[![Best Practices 100/100](https://img.shields.io/badge/Best%20Practices-100%2F100-15803d)](https://pagespeed.web.dev/analysis/https-www-akbar02work-com-ru/olhg42ewp9lyxb5emwobgg?form_factor=mobile)
+[![SEO 100/100](https://img.shields.io/badge/SEO-100%2F100-15803d)](https://pagespeed.web.dev/analysis/https-www-akbar02work-com-ru/olhg42ewp9lyxb5emwobgg?form_factor=mobile)
+
+PageSpeed Insights · `/ru` · [Mobile](https://pagespeed.web.dev/analysis/https-www-akbar02work-com-ru/olhg42ewp9lyxb5emwobgg?form_factor=mobile) · [Desktop](https://pagespeed.web.dev/analysis/https-www-akbar02work-com-ru/olhg42ewp9lyxb5emwobgg?form_factor=desktop) · 28 Dec 2026 (Minsk)
+
 <p align="center">
   <a href="https://www.akbar02work.com">
     <img src="public/og-image.png" alt="Business portfolio preview" width="49%" />
@@ -132,8 +139,9 @@ Business includes Vercel Speed Insights; actual telemetry configuration is check
 on the deployment.
 
 Hosting is configured for Vercel with `dist/` output and `vercel.json` routing,
-CSP and cache rules. Fonts, portraits, project media and bootstrap scripts cache for one day;
-hashed JS/CSS cache for one year, immutable. HTML has no long-lived override.
+CSP and cache rules. Stable public files cache for one day. The build gives Business fonts,
+portraits, project previews, VoiceNotes posters and theme-init.js content hashes
+so they cache for a year alongside bundled JS/CSS. HTML has no long-lived override.
 Rename unversioned assets when an immediate refresh is needed.
 
 Before publishing, run release checks and verify the candidate deployment:
@@ -145,7 +153,8 @@ handoff. Publishing is a separate owner-authorized action.
 ## Images and performance
 
 `npm run optimize:images` creates raster derivatives and writes public assets.
-Home preloads share responsive portrait sizes with React. Public case routes preload
+The production build generates smaller WebP variants for the Lumingo and VoiceNotes
+cards. Home preloads share responsive portrait sizes with React. Public case routes preload
 the case JavaScript while gallery screenshots load as they approach the viewport.
 Profiling commands and measurement limits are in the
 [performance audit](docs/audits/audit-and-optimization-plan.md#локальные-замеры).

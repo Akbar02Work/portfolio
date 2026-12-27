@@ -1,3 +1,4 @@
+import { businessAsset } from "@/lib/businessAssets";
 import { useI18n } from "@/i18n/useI18n";
 import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 import { withBase } from "@/lib/urls";
@@ -177,7 +178,7 @@ const PromoPlayer = ({ video, poster, captions }: { video: string; poster: strin
       className={`promo-player group/player relative h-full w-full overflow-hidden bg-black ${hidden ? "cursor-none" : "cursor-default"}`}
     >
       <video
-        ref={playerRef} src={withBase(source.video)} poster={withBase(poster)} playsInline preload={source.resume ? "auto" : "none"}
+        ref={playerRef} src={withBase(source.video)} poster={businessAsset(poster)} playsInline preload={source.resume ? "auto" : "none"}
         aria-label={t.project.film} className="h-full w-full object-cover"
         onClick={() => { if (hidden && uiRef.current.lastPointer !== "mouse") revealControls(); else togglePlay(); }}
         onPlay={() => { uiRef.current.transferFocus = document.activeElement === overlayPlayRef.current; setPlaying(true); setStarted(true); }}

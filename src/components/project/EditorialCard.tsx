@@ -2,7 +2,7 @@ import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowUpRight } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { projectsSummaryByLocale, type ProjectSummary } from "@/data/projectsSummary";
-import { withBase } from "@/lib/urls";
+import { businessAsset, previewSrcSet } from "@/lib/businessAssets";
 import { buildProjectUrl } from "@/constants/routes";
 import { ProjectPromoMedia } from "@/components/project/ProjectPromoMedia";
 import { ViewTransitionLink } from "@/hooks/usePageTransition";
@@ -50,8 +50,10 @@ const EditorialCard = ({ project, index }: { project: ProjectSummary; index: num
 
         <div className={`relative md:col-span-6 ${reversed ? "md:order-1" : ""} ${project.slug === "voicenotes" ? "-mt-6 md:-mt-16 lg:-mt-24" : ""}`}>
           <ViewTransitionLink to={href} className={MEDIA_LINK} aria-label={t.projects.openCaseAria(project.title)}>
-            {project.promo ? <ProjectPromoMedia promo={project.promo} className="w-52 md:w-64 md:left-[8%]" /> : project.cover ? (
-              <img src={withBase(project.cover)} alt={project.media.alt} loading="lazy" decoding="async" width={1280} height={800}
+            {project.promo ? <ProjectPromoMedia promo={project.promo} sizes="(min-width: 768px) 256px, 208px" className="w-52 md:w-64 md:left-[8%]" /> : project.cover ? (
+              <img src={businessAsset(project.cover)} srcSet={previewSrcSet(project.cover)}
+                sizes="auto, (min-width: 1376px) 608px, (min-width: 1024px) calc(50vw - 80px), (min-width: 768px) calc(50vw - 64px), (min-width: 640px) calc(100vw - 64px), calc(100vw - 48px)"
+                alt={project.media.alt} loading="lazy" decoding="async" width={1280} height={800}
                 className="w-full rounded-2xl border border-neutral-200 shadow-xl dark:border-neutral-700" />
             ) : (
               <Suspense fallback={null}><LazyMediaFrame image={project.image} alt={project.media.alt} phoneClassName="w-40 md:w-52" /></Suspense>
