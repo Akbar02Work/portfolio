@@ -27,7 +27,7 @@ const stepCriticallyDampedSpring = (pos: number, vel: number, target: number, dt
 type Metrics = { nodes: HTMLElement[]; targets: number[]; indices: number[]; copyWidth: number; maxScroll: number };
 type Motion = { frame: number | null; pos: number; vel: number; target: number; lastTime: number; onDone?: () => void };
 
-export const useLoopCarousel = (total: number) => {
+export const useLoopCarousel = (total: number, ready = true) => {
   const loopCopies = total === 1 ? 1 : LOOP_COPIES;
   const middleStart = total === 1 ? 0 : total;
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -218,15 +218,15 @@ export const useLoopCarousel = (total: number) => {
 
   useIsomorphicLayoutEffect(() => {
     const el = scrollerRef.current, c = ctrl.current;
-    if (!el || total === 0) return;
+    if (!ready || !el || total === 0) return;
     c.measure();
     const left = c.getTarget(middleStart);
     if (left != null) { c.cancelAnimation(); c.teleport(el, left, middleStart); }
-  }, [middleStart, total]);
+  }, [middleStart, total, ready]);
 
   useEffect(() => {
     const el = scrollerRef.current, c = ctrl.current, s = stateRef.current;
-    if (!el || total === 0) return;
+    if (!ready || !el || total === 0) return;
     let scrollFrame = 0;
     let pointerId: number | null = null, startX = 0, startLeft = 0, startLoop = 0, lastX = 0, lastTime = 0, velocity = 0, moved = false, swallowTimer = 0;
     const swallowClick = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
@@ -320,7 +320,7 @@ export const useLoopCarousel = (total: number) => {
       el.removeEventListener("lostpointercapture", onPointerEnd); el.removeEventListener("dragstart", preventDrag);
       delete el.dataset.dragging; s.dragging = false; c.cancelSettle(); c.cancelAnimation();
     };
-  }, [step, total]);
+  }, [step, total, ready]);
 
   return { scrollerRef, activeIndex, activeLoopIndex, loopCopies, middleStart, step, focusLoopIndex };
 };

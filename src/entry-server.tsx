@@ -3,6 +3,8 @@ import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom";
 import App from "./App";
 
+const { default: ProjectDetail } = await import("./pages/ProjectDetail");
+
 /** Build-time markup for a prerendered route (see scripts/prerender.ts). */
 export const render = (url: string): string => {
   const Router = ({ children }: { children: ReactNode }) => (
@@ -12,7 +14,7 @@ export const render = (url: string): string => {
   );
   return renderToString(
     <StrictMode>
-      <App router={Router} />
+      <App router={Router} detail={ProjectDetail} />
     </StrictMode>
   );
 };

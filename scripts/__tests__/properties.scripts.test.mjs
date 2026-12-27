@@ -41,22 +41,31 @@ test("cycle check follows the configured files and aliases from source text", ()
 test("the first script paints the saved theme before it leaves for the Russian address", () => {
   const source = readFileSync(path.join(publicDir, "scripts/theme-init.js"), "utf8");
   for (const [saved, systemDark, dark] of [["dark", false, true], ["light", true, false], ['"dark"', false, true], [null, true, true], ["garbage", false, false]]) {
-    const events = [];
-    vm.runInNewContext(source, {
-      window: {
-        location: { pathname: "/", search: "", hash: "", replace: (url) => events.push(`redirect ${url}`) },
-        matchMedia: () => ({ matches: systemDark }),
-        localStorage: { getItem: (key) => ({ "theme-mode": saved, locale: "ru" })[key] ?? null },
-      },
-      navigator: { languages: ["ru-RU"], language: "ru-RU" },
-      document: {
-        currentScript: { hasAttribute: (name) => name === "data-locale-redirect", getAttribute: () => null },
-        documentElement: { style: {}, classList: { toggle: (name, on) => { if (name === "dark") events.push(`dark ${on}`); } } },
-        head: { appendChild: () => {} },
-        createElement: () => ({}),
-      },
-    });
-    assert.deepEqual(events, [`dark ${dark}`, "redirect /ru"], `saved ${saved}, system dark ${systemDark}`);
+    for (const [base, path, locale, tab, target] of [
+      ["/", "/", "ru", "", "/ru"],
+      ["/portfolio/", "/projects/demo", "ru", "", "/portfolio/ru/projects/demo"],
+      ["/portfolio/", "/ru/projects/demo", "ru", "", null],
+      ["/", "/projects/demo", null, "locale=ru;hello", "/ru/projects/demo"],
+      ["/", "/projects/demo", "en", "locale=ru", null],
+    ]) {
+      const events = [];
+      vm.runInNewContext(source, {
+        window: {
+          name: tab,
+          location: { pathname: base + path.slice(1), search: "?x=/en", hash: "#top", replace: (url) => events.push(`redirect ${url}`) },
+          matchMedia: () => ({ matches: systemDark }),
+          localStorage: { getItem: (key) => ({ "theme-mode": saved, locale })[key] ?? null },
+        },
+        navigator: { languages: ["ru-RU"], language: "ru-RU" },
+        document: {
+          currentScript: { hasAttribute: (name) => name === "data-locale-redirect", getAttribute: (name) => name === "data-locale-redirect" ? base : null },
+          documentElement: { style: {}, classList: { toggle: (name, on) => { if (name === "dark") events.push(`dark ${on}`); } } },
+          head: { appendChild: () => {} },
+          createElement: () => ({}),
+        },
+      });
+      assert.deepEqual(events, [`dark ${dark}`, ...(target ? [`redirect ${target}?x=/en#top`] : [])], `saved ${saved}, system dark ${systemDark}, ${base} ${path}`);
+    }
   }
 });
 

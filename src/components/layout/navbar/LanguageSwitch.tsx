@@ -6,6 +6,7 @@ import { localizePath, type Locale } from "@/i18n/locales";
 import { clsx as cn } from "clsx";
 import { NAV_FOCUS, SWITCH_FRAME } from "./navigation";
 import { hasModifier } from "@/lib/click";
+import { useHydrated } from "@/lib/hydration";
 
 const LABELS: Record<Locale, { short: string; full: string }> = { en: { short: "En", full: "English" }, ru: { short: "Ru", full: "Русский" } };
 /** The same order as in Creative. */
@@ -22,7 +23,8 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
   const gestureRef = useRef<{ pointerId: number; startX: number; thumbX: number; x: number; step: number; maxX: number; dragging: boolean } | null>(null);
   const suppressClickRef = useRef(false);
 
-  const targetPath = (target: Locale) => localizePath(`${pathname}${search}${hash}`, target);
+  const hydrated = useHydrated();
+  const targetPath = (target: Locale) => localizePath(hydrated ? pathname + search + hash : pathname, target);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || gestureRef.current) return;

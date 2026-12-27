@@ -4,22 +4,20 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import { initMonitoring } from "@/lib/monitoring";
-import { startHydration } from "@/lib/hydration";
 
 initMonitoring();
 
 const container = document.getElementById("root")!;
-const app = (
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
-
-// Prerendered routes ship their markup; the others start empty.
-if (container.firstElementChild) {
-  startHydration();
-  hydrateRoot(container, app);
-} else {
-  // At once, so the page is there when the transition from Creative looks for its door.
-  flushSync(() => createRoot(container).render(app));
+async function mount() {
+  // Direct project visits preload this chunk. Hydrate the same tree as the server,
+  // without first replacing the case with a Suspense spinner.
+  const detail = container.querySelector("[data-project-detail]") ? (await import("./pages/ProjectDetail")).default : undefined;
+  const app = <StrictMode><App detail={detail} /></StrictMode>;
+  if (container.firstElementChild) {
+    hydrateRoot(container, app);
+  } else {
+    flushSync(() => createRoot(container).render(app));
+  }
 }
+
+void mount();

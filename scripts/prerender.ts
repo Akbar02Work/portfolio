@@ -9,11 +9,11 @@ export interface PrerenderRoute {
   lang?: string; ogLocale?: string; siteName?: string; preloadFonts?: string[];
   alternates?: PrerenderAlternate[];
   preloadImage?: { src: string; type?: string; srcSet?: string; sizes?: string };
-  preloadModules?: string[]; themeImage?: { light: string; dark: string }; renderApp?: boolean;
+  preloadModules?: string[]; themeImage?: { light: string; dark: string };
 }
 interface PrerenderOptions {
   siteUrl: string; routes: PrerenderRoute[];
-  app?: { entry: string; plugins: PluginOption[] };
+  app: { entry: string; plugins: PluginOption[] };
 }
 
 const ROOT_ELEMENT = '<div id="root"></div>';
@@ -43,7 +43,7 @@ const validateRoutes = (routes: PrerenderRoute[]): void => {
 };
 
 export const renderRouteHtml = (
-  strippedTemplate: string, route: PrerenderRoute, siteUrl: string, moduleHrefs: string[], appHtml?: string,
+  strippedTemplate: string, route: PrerenderRoute, siteUrl: string, moduleHrefs: string[], appHtml: string,
 ): string => {
   if (!strippedTemplate.includes("</head>")) throw new Error("Cannot prerender routes: dist/index.html has no </head> tag");
   const base = normalizeSiteUrl(siteUrl);
@@ -84,12 +84,11 @@ export const renderRouteHtml = (
     html = next;
   }
   html = html.replace("</head>", () => `${tags}${imageHint}${fontHints}${moduleHint}\n</head>`);
-  if (appHtml === undefined) return html;
   if (!html.includes(ROOT_ELEMENT)) throw new Error(`Cannot prerender ${route.path}: no empty ${ROOT_ELEMENT} in dist/index.html`);
   return html.replace(ROOT_ELEMENT, () => `<div id="root">${appHtml}</div>`);
 };
 
-const loadAppRenderer = async (config: ResolvedConfig, app: NonNullable<PrerenderOptions["app"]>) => {
+const loadAppRenderer = async (config: ResolvedConfig, app: PrerenderOptions["app"]) => {
   const { build } = await import("vite");
   const outDir = path.join(config.root, "node_modules", ".cache", "prerender-ssr");
   await build({
@@ -105,13 +104,21 @@ export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plu
   validateRoutes(routes);
   const base = normalizeSiteUrl(siteUrl);
   let resolvedConfig: ResolvedConfig;
-  const moduleHrefs = new Map<string, string>();
+  const moduleHrefs = new Map<string, string[]>();
 
   return {
     name: "prerender-public-routes", apply: "build",
     configResolved(config) { resolvedConfig = config; },
     writeBundle(_, bundle) {
-      for (const e of Object.values(bundle)) if (e.type === "chunk" && e.facadeModuleId) moduleHrefs.set(e.facadeModuleId, `${resolvedConfig.base}${e.fileName}`);
+      // Fetch shared imports alongside the route, without a second network round trip.
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk" || !chunk.facadeModuleId) continue;
+        const shared = chunk.imports.filter((name) => {
+          const dependency = bundle[name];
+          return dependency?.type === "chunk" && !dependency.isEntry;
+        });
+        moduleHrefs.set(chunk.facadeModuleId, [chunk.fileName, ...shared].map((name) => resolvedConfig.base + name));
+      }
     },
     async closeBundle() {
       const outDir = path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
@@ -120,25 +127,20 @@ export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plu
       }
 
       const stripped = stripRouteSeo(await readFile(path.join(outDir, "index.html"), "utf8"));
-      const appRoutes = routes.filter((r) => r.renderApp);
-      if (appRoutes.length && !app) throw new Error("Prerender routes with renderApp need the app option");
-      const appHtml = new Map<string, string>();
-      if (appRoutes.length && app) {
-        const renderer = await loadAppRenderer(resolvedConfig, app);
-        try { for (const r of appRoutes) appHtml.set(r.path, renderer.render(`${resolvedConfig.base}${r.path.slice(1)}`)); }
-        finally { await renderer.cleanup(); }
-      }
-
-      await Promise.all(routes.map(async (route) => {
-        const out = path.join(outDir, route.path.slice(1), "index.html");
-        const hrefs = (route.preloadModules ?? []).map((m) => {
-          const href = moduleHrefs.get(path.resolve(resolvedConfig.root, m));
-          if (!href) throw new Error(`Missing preload module for ${route.path}: ${m}`);
-          return href;
-        });
-        await mkdir(path.dirname(out), { recursive: true });
-        await writeFile(out, renderRouteHtml(stripped, route, base, hrefs, appHtml.get(route.path)), "utf8");
-      }));
+      const renderer = await loadAppRenderer(resolvedConfig, app);
+      try {
+        await Promise.all(routes.map(async (route) => {
+          const out = path.join(outDir, route.path.slice(1), "index.html");
+          const hrefs = (route.preloadModules ?? []).flatMap((m) => {
+            const href = moduleHrefs.get(path.resolve(resolvedConfig.root, m));
+            if (!href) throw new Error(`Missing preload module for ${route.path}: ${m}`);
+            return href;
+          });
+          await mkdir(path.dirname(out), { recursive: true });
+          const body = renderer.render(resolvedConfig.base + route.path.slice(1));
+          await writeFile(out, renderRouteHtml(stripped, route, base, [...new Set(hrefs)], body), "utf8");
+        }));
+      } finally { await renderer.cleanup(); }
 
       const toUrl = (p: string) => escapeHtml(resolveSiteUrl(p, base));
       const urls = routes.map((r) => [

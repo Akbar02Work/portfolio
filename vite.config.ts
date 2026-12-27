@@ -65,7 +65,8 @@ export default defineConfig(({ mode }) => {
 
   const localeFields = (locale: Locale, neutralPath: string) => ({
     path: localizePath(neutralPath, locale),
-    preloadFonts: locale === "ru" ? [withRouteBase("/fonts/Geist-cyrillic.woff2")] : undefined,
+    // Both translations size the project header. A late Cyrillic font moves even the English carousel.
+    preloadFonts: locale === "ru" || neutralPath !== "/" ? [withRouteBase("/fonts/Geist-cyrillic.woff2")] : undefined,
     lang: locale,
     ogLocale: OG_LOCALE[locale],
     siteName: messages[locale].seo.siteName,
@@ -78,7 +79,6 @@ export default defineConfig(({ mode }) => {
       title: messages[locale].seo.homeTitle,
       description: messages[locale].seo.homeDescription,
       image: OG_IMAGE[locale],
-      renderApp: true,
       preloadImage: { src: `${base}avatar.webp`, type: "image/webp", srcSet: heroPortraitSrcSet("webp", base), sizes: HERO_PORTRAIT_SIZES },
     },
     ...projectsCatalogByLocale[locale].map((project): PrerenderRoute => ({

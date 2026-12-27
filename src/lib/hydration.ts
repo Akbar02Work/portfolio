@@ -1,18 +1,12 @@
-import { useEffect, useLayoutEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 
-let hydrating = false;
-export const startHydration = () => { hydrating = true; };
-export const finishHydration = () => {
-  hydrating = false;
-  performance.mark?.("business-ready");
-};
 export const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-export function useBrowserState<T>(browserValue: () => T, serverValue: T): [T, Dispatch<SetStateAction<T>>] {
-  const [deferred] = useState(() => hydrating || typeof window === "undefined");
-  const [state, setState] = useState<T>(() => (deferred ? serverValue : browserValue()));
-  useIsomorphicLayoutEffect(() => { if (deferred) setState(browserValue()); }, []);
-  return [state, setState];
-}
+// React uses the server snapshot while hydrating each subtree, including lazy ones.
+const subscribe = () => () => {};
+export const useHydrated = () => useSyncExternalStore(subscribe, () => true, () => false);
 
-export const useHydrated = () => useBrowserState(() => true, false)[0];
+export function useBrowserState<T>(browserValue: () => T, serverValue: T): [T, Dispatch<SetStateAction<T>>] {
+  const [state, setState] = useState<T>(() => typeof window === "undefined" ? serverValue : browserValue());
+  return [useHydrated() ? state : serverValue, setState];
+}

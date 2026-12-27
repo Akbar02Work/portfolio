@@ -80,6 +80,7 @@ test("language switch keeps the page and remembers the choice", async ({ page })
 
   // A press that leaves the switch before it becomes a drag does not hold the next one.
   const languages = page.getByRole("group", { name: "Language" });
+  await expect(languages.getByRole("link", { name: "Русский" })).toHaveAttribute("href", "/ru/projects/voicenotes?platform=android");
   const box = (await languages.getByRole("link", { name: "English" }).boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
