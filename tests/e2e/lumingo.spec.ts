@@ -187,6 +187,30 @@ test("Lumingo app ignores a delayed screen and switches devices on the same step
   await expect(page.locator(".lap")).toHaveAttribute("data-view", "2");
 });
 
+test("Lumingo keeps a capped 3D town but switches to pictures if scrolling later stalls", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.clock.install();
+  await open(page);
+  const town = page.locator(".town");
+  await expect(town).toHaveClass(/ready/);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  // Drive the same walk at a stable 30 Hz, then at 10 Hz regardless of the test GPU.
+  const walk = async (interval: number) => {
+    for (let i = 0; i < 44; i++) {
+      await page.evaluate(() => {
+        scrollBy({ top: 12, behavior: "instant" });
+        dispatchEvent(new Event("scroll"));
+      });
+      await page.clock.fastForward(interval);
+    }
+  };
+  await walk(33);
+  await expect(town).toHaveClass(/ready/);
+  await walk(100);
+  await expect(town).toHaveClass(/plain/);
+  await expect(town.locator(".still")).toBeVisible();
+});
+
 test("Lumingo restores the town once and the laptop at the current step", async ({ page }) => {
   await open(page);
   const town = page.locator(".town"), lap = page.locator(".lap");
