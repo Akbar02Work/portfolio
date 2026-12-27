@@ -222,3 +222,76 @@
   (concat (bvand corners (bvnot adjacent)) (bvand adjacent (bvnot corners))))))
 (check-sat)
 (pop)
+
+; The cutoffs of a strictly increasing list are increasing as well. By 3 the
+; nearest index is right of m iff x is strictly beyond cutoff m. Check that
+; the step retains this index, stays in bounds, and shortens the interval.
+(echo "19. Carousel bisection preserves the nearest index and terminates")
+(push)
+(declare-const lo Int)
+(declare-const hi Int)
+(declare-const nearest Int)
+(assert (and (<= 0 lo) (< lo hi) (<= lo nearest) (<= nearest hi) (< hi 1073741824)))
+(define-fun m () Int (div (+ lo hi) 2))
+(define-fun next-lo () Int (ite (> nearest m) (+ m 1) lo))
+(define-fun next-hi () Int (ite (> nearest m) hi m))
+(assert (not (and (< (+ lo hi) 2147483648) (<= lo m) (< m hi)
+  (<= lo next-lo) (<= next-lo nearest) (<= nearest next-hi) (<= next-hi hi) (< (- next-hi next-lo) (- hi lo)))))
+(check-sat)
+(pop)
+
+; Each row has two addresses per column. A shared side is described by the
+; same column, row and orientation from both of the neighbouring cells.
+(echo "20. Contour keys identify a unique row, column and orientation")
+(push)
+(declare-const w Int)
+(declare-const row Int)
+(declare-const col Int)
+(declare-const vertical Int)
+(define-fun stride () Int (* 2 (+ w 2)))
+(define-fun offset () Int (+ (* 2 col) vertical))
+(define-fun key () Int (+ (* row stride) offset))
+(assert (and (>= w 1) (<= 0 col) (< col (+ w 2)) (>= row 0)
+             (<= 0 vertical) (<= vertical 1) (<= stride 2147483648)
+             (< key 9007199254740992)))
+(assert (not (and (<= (* row stride) key) (< key (* (+ row 1) stride))
+   (= (div offset 2) col) (= (mod offset 2) vertical) (= (mod key 2) vertical))))
+(check-sat)
+(pop)
+
+(echo "21. Contour interpolation cannot divide by zero or leave the closed edge")
+(push)
+(declare-const p Real)
+(declare-const q Real)
+(assert (and (<= 0 p 255) (<= 0 q 255) (xor (>= p 128) (>= q 128))))
+(define-fun k () Real (/ (- 128 p) (- q p)))
+(assert (or (= q p) (< k 0) (> k 1)))
+(check-sat)
+(pop)
+
+; Each word takes two bits: greeting 0, request 1, coffee 2, please 3.
+; The high pair comes first. The English lesson uses 0123 only. Russian
+; also accepts 0312 and 0132. Equal prefix lengths keep the earlier answer.
+(echo "22. The cafe keeps a longest valid prefix and suggests a word it returns")
+(push)
+(define-sort Order () (_ BitVec 8))
+(declare-const russian-lesson Bool)
+(declare-const said Order)
+(declare-const other Order)
+(define-fun word ((v Order) (pos Int)) (_ BitVec 2)
+  (ite (= pos 0) ((_ extract 7 6) v) (ite (= pos 1) ((_ extract 5 4) v)
+  (ite (= pos 2) ((_ extract 3 2) v) ((_ extract 1 0) v)))))
+(define-fun prefix ((v Order)) Int
+  (ite (not (= (word v 0) (word said 0))) 0 (ite (not (= (word v 1) (word said 1))) 1
+  (ite (not (= (word v 2) (word said 2))) 2 (ite (= v said) 4 3)))))
+(define-fun valid ((v Order)) Bool (or (= v #x1b) (and russian-lesson (or (= v #x36) (= v #x1e)))))
+(define-fun better ((a Order) (b Order)) Order (ite (> (prefix b) (prefix a)) b a))
+(define-fun best () Order (ite russian-lesson (better (better #x1b #x36) #x1e) #x1b))
+(define-fun keep () Int (prefix best))
+(define-fun returned ((at Int)) Bool (and (>= at keep) (= (word said at) (word best keep))))
+(assert (distinct (word said 0) (word said 1) (word said 2) (word said 3)))
+(assert (and (not (valid said)) (valid other)))
+(assert (or (not (valid best)) (> (prefix other) keep) (>= keep 4)
+  (not (or (returned 0) (returned 1) (returned 2) (returned 3)))))
+(check-sat)
+(pop)
