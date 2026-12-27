@@ -10,7 +10,8 @@ html{-webkit-text-size-adjust:100%}
 /* Smooth only once the page stands (html.boot, see early.js). A link from another page to #about opens there at once: a ride through the scenes would start their 3D and stall on the way. */
 :where(html:not(.boot)){scroll-behavior:smooth}
 body{margin:0;overflow-x:clip;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-.wait img[data-screen],.pending-demo .demo img[data-screen],
+/* Keep the short layout from fetching a phone screen before its scene takes shape. */
+.wait img[data-screen],.boot .demo img[data-screen],
 .vn.reel .fan img[loading=lazy],.show.live .fr img[loading=lazy]{display:none}
 h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}img,video{display:block;max-width:100%;height:auto}
 a{color:inherit}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;letter-spacing:inherit}

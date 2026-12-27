@@ -8,7 +8,8 @@
   const settle = () => root.classList.remove("boot", "wait");
   root.classList.add("boot");
   document.addEventListener("DOMContentLoaded", () => {
-    // English modules still wait for en.js here. Importing a running module again only tells when it is done.
+    // Independent scenes start as soon as their own imports arrive. DOMContentLoaded
+    // doesn't wait for async scripts or the English dictionary. Reuse their promises.
     const modules = [...document.querySelectorAll("script[type=module]")].map(({ src }) => import(src));
     Promise.allSettled(modules).then(() => window.cover).then(settle, settle);
   }, { once: true });
@@ -51,13 +52,6 @@
     poster.rel = "preload"; poster.as = "image"; poster.fetchPriority = "high";
     poster.href = `img/town/${root.lang === "en" ? "ru" : "en"}/first-${tall ? "tall" : "wide"}.webp`;
     document.head.append(poster);
-
-    // The short static layout would otherwise start a phone download.
-    // Release even if the demo fails to initialise.
-    root.classList.add("pending-demo");
-    const release = () => root.classList.remove("pending-demo");
-    document.addEventListener("DOMContentLoaded", release, { once: true });
-    setTimeout(release, 3000);
   }
   let hello;
   try {
