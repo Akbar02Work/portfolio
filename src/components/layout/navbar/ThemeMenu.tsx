@@ -35,7 +35,12 @@ export const ThemeMenu = ({ direction = "down" }: { direction?: "up" | "down" })
       const target = e.target as Node;
       if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) closeMenu();
     };
-    const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") { closeMenu(); triggerRef.current?.focus({ preventScroll: true }); } };
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault(); // Keep the surrounding mobile dialog open.
+      closeMenu();
+      triggerRef.current?.focus({ preventScroll: true });
+    };
     document.addEventListener("pointerdown", onOutside); document.addEventListener("keydown", onEscape);
     return () => { document.removeEventListener("pointerdown", onOutside); document.removeEventListener("keydown", onEscape); };
   }, [closeMenu, isOpen]);

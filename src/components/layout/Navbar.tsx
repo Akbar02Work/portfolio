@@ -24,11 +24,10 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
   const { locale, localize, t } = useI18n();
   const homePath = localize(ROUTES.HOME);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [mobileMounted, setMobileMounted] = useState(false);
+  const mobileTrigger = useRef<HTMLButtonElement>(null);
   const [contactOpen, setContactOpen] = useState(false);
   const [contactMounted, setContactMounted] = useState(false);
   const [hiddenOpen, setHiddenOpen] = useState(false);
-  const handoffRef = useRef(false);
   const contactReturnFocusRef = useRef<HTMLElement | null>(null);
   const logoRef = useRef<HTMLAnchorElement | null>(null);
 
@@ -56,7 +55,6 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
   const { handleLogoClick } = useEasterLogo({
     pathname: location.pathname, homePath,
     onUnlock: () => {
-      if (mobileOpen) handoffRef.current = true;
       setMobileOpen(false); projectsMenu.closeProjectsMenuNow(); setHiddenOpen(true);
     },
   });
@@ -75,16 +73,8 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
 
   const openContact = (returnFocusTo: HTMLElement | null) => {
     contactReturnFocusRef.current = returnFocusTo;
-    if (mobileOpen) handoffRef.current = true;
     setMobileOpen(false); projectsMenu.closeProjectsMenuNow();
     setContactMounted(true); setContactOpen(true);
-  };
-
-  const onMobileCloseAutoFocus = (event: Event) => {
-    event.preventDefault();
-    if (handoffRef.current) { handoffRef.current = false; return; }
-    const trigger = document.querySelector<HTMLElement>("[data-mobile-menu-trigger]");
-    if (trigger && trigger.offsetParent !== null) trigger.focus({ preventScroll: true });
   };
 
   return (
@@ -98,9 +88,9 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
           <div className="flex items-center gap-2 min-[901px]:hidden">
             <VersionSwitch />
             <button
-              type="button" data-mobile-menu-trigger aria-label={t.nav.openMenu} aria-haspopup="dialog" aria-expanded={mobileOpen}
+              ref={mobileTrigger} type="button" data-mobile-menu-trigger aria-label={t.nav.openMenu} aria-haspopup="dialog" aria-expanded={mobileOpen}
               onPointerEnter={() => void loadMobileMenu()} onFocus={() => void loadMobileMenu()}
-              onClick={() => { setMobileMounted(true); setMobileOpen(true); }}
+              onClick={() => setMobileOpen(true)}
               className="text-gray-500 dark:text-slate-400 p-2 w-10 h-10 inline-flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800"
             >
               <Menu className="w-5 h-5" />
@@ -109,9 +99,9 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
         </div>
       </div>
 
-      {mobileMounted && (
+      {mobileOpen && (
         <Suspense fallback={null}>
-          <LazyMobileMenu activeSection={activeSection} handleLogoClick={handleLogoClick} handleNavItemClick={handleNavItemClick} mobileMenuOpen={mobileOpen} setMobileMenuOpen={setMobileOpen} projectMenu={projects} onContactClick={openContact} onCloseAutoFocus={onMobileCloseAutoFocus} />
+          <LazyMobileMenu activeSection={activeSection} handleLogoClick={handleLogoClick} handleNavItemClick={handleNavItemClick} trigger={mobileTrigger} close={() => setMobileOpen(false)} projectMenu={projects} onContactClick={openContact} />
         </Suspense>
       )}
       {contactMounted && <Suspense fallback={null}><LazyContactDialog open={contactOpen} onOpenChange={setContactOpen} returnFocusRef={contactReturnFocusRef} /></Suspense>}

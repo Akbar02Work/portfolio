@@ -1,7 +1,7 @@
 import { LocalizedText } from "@/components/ui/LocalizedText";
-import * as Dialog from "@radix-ui/react-dialog";
+import { Modal } from "@/components/ui/Modal";
 import { ArrowUpRight, Check, Copy, Eye, X } from "lucide-react";
-import { useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { cloneElement, useState, type ReactElement, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { CONTACT_EMAIL, EMAIL_USER, EMAIL_DOMAIN, EMAIL_HREF, contactLinks, revealPhone, type ContactLink } from "@/data/contacts";
 import { useI18n } from "@/i18n/useI18n";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
@@ -106,36 +106,32 @@ const ContactList = ({ feedback }: { feedback: ReturnType<typeof useCopyFeedback
   );
 };
 
-export const ContactDialog = ({ trigger, open, onOpenChange, returnFocusRef }: {
-  trigger?: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; returnFocusRef?: RefObject<HTMLElement | null>;
+export const ContactDialog = ({ trigger, open: controlled, onOpenChange, returnFocusRef }: {
+  trigger?: ReactElement; open?: boolean; onOpenChange?: (open: boolean) => void; returnFocusRef?: RefObject<HTMLElement | null>;
 }) => {
   const { t } = useI18n();
   const feedback = useCopyFeedback<CopyKey>(6000);
+  const [local, setLocal] = useState(false);
+  const open = controlled ?? local;
+  const change = onOpenChange ?? setLocal;
+  const dismiss = () => { feedback.dismiss(); change(false); };
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[60] flex items-end md:items-center justify-center md:p-6 bg-black/40 dark:bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none">
-          <Dialog.Content
-            onOpenAutoFocus={(e) => { const first = e.target instanceof HTMLElement ? e.target.querySelector<HTMLElement>("li > a, li > button") : null; if (first) { e.preventDefault(); first.focus({ preventScroll: true }); } }}
-            onCloseAutoFocus={(e) => {
-              feedback.dismiss();
-              const target = returnFocusRef?.current;
-              if (target?.isConnected && target.offsetParent !== null) { e.preventDefault(); target.focus({ preventScroll: true }); }
-            }}
-            className="relative w-full md:max-w-[38rem] max-h-[90dvh] overflow-y-auto bg-background border-t md:border border-neutral-200 dark:border-neutral-800 rounded-t-3xl md:rounded-3xl shadow-2xl px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] md:p-10 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:zoom-in-95 data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none"
-          >
-            <div aria-hidden="true" className="md:hidden absolute top-3 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-neutral-300 dark:bg-neutral-700" />
-            <p className="font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400 mb-3"><LocalizedText>{(c) => c.contact.eyebrow}</LocalizedText></p>
-            <Dialog.Title className="text-heading-2 text-gray-900 dark:text-white"><LocalizedText>{(c) => c.contact.title}</LocalizedText></Dialog.Title>
-            <Dialog.Description className="mt-2 mb-8 text-body-sm text-neutral-500 dark:text-neutral-400"><LocalizedText>{(c) => c.contact.location}</LocalizedText></Dialog.Description>
-            <ContactList feedback={feedback} />
-            <Dialog.Close className="touch-no-ring absolute right-4 top-4 md:right-6 md:top-6 translate-y-1.5 p-2 rounded-full text-neutral-500 hover:text-gray-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt" aria-label={t.contact.close}>
-              <X className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
-            </Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Overlay>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <>
+      {trigger && cloneElement(trigger, { onClick: () => change(true) })}
+      <Modal open={open} onDismiss={dismiss} returnFocusRef={returnFocusRef}
+        label={t.contact.title} descriptionId="contact-description"
+        className="flex items-end md:items-center justify-center md:p-6 bg-black/40 dark:bg-black/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none">
+        <div data-state={open ? "open" : "closed"} className="relative w-full md:max-w-[38rem] max-h-[90dvh] overflow-y-auto bg-background border-t md:border border-neutral-200 dark:border-neutral-800 rounded-t-3xl md:rounded-3xl shadow-2xl px-6 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] md:p-10 data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-8 md:data-[state=open]:slide-in-from-bottom-0 md:data-[state=open]:zoom-in-95 data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none">
+          <div aria-hidden="true" className="md:hidden absolute top-3 left-1/2 -translate-x-1/2 h-1 w-10 rounded-full bg-neutral-300 dark:bg-neutral-700" />
+          <p className="font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400 mb-3"><LocalizedText>{(c) => c.contact.eyebrow}</LocalizedText></p>
+          <h2 className="text-heading-2 text-gray-900 dark:text-white"><LocalizedText>{(c) => c.contact.title}</LocalizedText></h2>
+          <p id="contact-description" className="mt-2 mb-8 text-body-sm text-neutral-500 dark:text-neutral-400"><LocalizedText>{(c) => c.contact.location}</LocalizedText></p>
+          <ContactList feedback={feedback} />
+          <button type="button" onClick={dismiss} className="touch-no-ring absolute right-4 top-4 md:right-6 md:top-6 translate-y-1.5 p-2 rounded-full text-neutral-500 hover:text-gray-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt" aria-label={t.contact.close}>
+            <X className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+      </Modal>
+    </>
   );
 };

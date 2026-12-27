@@ -1,0 +1,48 @@
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { useIsomorphicLayoutEffect } from "@/lib/hydration";
+
+type Props = {
+  open: boolean; onDismiss: () => void; returnFocusRef?: RefObject<HTMLElement | null>;
+  label: string; descriptionId: string; className: string; children: ReactNode;
+};
+
+/** The browser owns focus containment, inertness and Escape. Keep the closing
+ * sheet in the top layer until its own fade finishes, even if it reopens. */
+export function Modal({ open, onDismiss, label, descriptionId, className, children, returnFocusRef }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [present, setPresent] = useState(open);
+  const visible = open || present;
+
+  useIsomorphicLayoutEffect(() => {
+    const exit = !open && ref.current?.getAnimations?.()[0];
+    if (!exit) { setPresent(open); return; }
+    let cancelled = false;
+    const finish = () => { if (!cancelled) setPresent(false); };
+    void exit.finished.then(finish, finish);
+    return () => { cancelled = true; };
+  }, [open]);
+
+  useIsomorphicLayoutEffect(() => {
+    const el = ref.current;
+    if (!visible || !el) return;
+    document.body.setAttribute("data-scroll-locked", "");
+    if (el.showModal) el.showModal();
+    else el.open = true;
+    return () => {
+      el.close?.();
+      document.body.removeAttribute("data-scroll-locked");
+      const target = returnFocusRef?.current;
+      if (target?.isConnected && target.offsetParent !== null) target.focus({ preventScroll: true });
+    };
+  }, [visible, returnFocusRef]);
+
+  return visible ? createPortal(
+    <dialog
+      ref={ref} aria-label={label} aria-describedby={descriptionId} className={`site-modal ${className}`}
+      data-state={open ? "open" : "closed"}
+      onCancel={(event) => { event.preventDefault(); onDismiss(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onDismiss(); }}
+    >{children}</dialog>, document.body,
+  ) : null;
+}

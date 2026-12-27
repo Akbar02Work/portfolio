@@ -17,6 +17,32 @@ test("the header fits every width in both versions and languages", async ({ page
   }
 });
 
+test("Escape closes one layer of the phone menu and hands focus back to its opener", { tag: "@compat" }, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Open menu" });
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  const theme = menu.getByRole("button", { name: "Select theme" });
+  for (const key of ["ArrowDown", "ArrowUp"]) {
+    await trigger.press("Enter");
+    await theme.press(key);
+    await expect(menu.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(theme).toBeFocused();
+    await expect(menu.getByRole("menu")).toBeHidden();
+
+    if (key === "ArrowUp") {
+      await menu.getByRole("button", { name: "Contact" }).press("Enter");
+      const contacts = page.getByRole("dialog", { name: "Let's talk" });
+      await expect(contacts.getByRole("link", { name: "Copy Telegram link" })).toBeFocused();
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test("the version switch leads both ways and keeps the language", { tag: "@compat" }, async ({ browser }) => {
   // The browser is English, the visitor reads Russian by address only: nothing is stored yet.
   const context = await browser.newContext({ locale: "en-US", viewport: { width: 1280, height: 800 } });
