@@ -390,19 +390,32 @@ export async function town(cv, signal, redraw) {
   };
   // Birds never stand still: they fly only where there is power to spare, and leave for good at the first sign of strain.
   let birds = !weak && innerWidth > 1000 && (navigator.hardwareConcurrency ?? 0) >= 8 && matchMedia("(hover:hover) and (pointer:fine)").matches;
-  // Adjacent spans use the same VAO and uniforms. Stream each run directly to WebGL.
   const scratch = new Float32Array(16);
-  let offset = 0, countInRun = 0;
-  const flush = () => {
-    if (countInRun) gl.drawElements(gl.TRIANGLES, countInRun, gl.UNSIGNED_INT, offset * 4);
-    countInRun = 0;
+  // One ordered list per material and VAO. The shadow map has its own projection.
+  const multi = gl.getExtension("WEBGL_multi_draw");
+  const batch = (parts, kind, shadow = false) => {
+    const levels = shadow ? 1 : 3;
+    const offsets = new Int32Array(parts.length * levels), counts = new Int32Array(offsets.length);
+    let matrix, n;
+    return (view) => {
+      if (view !== matrix) {
+        matrix = view; n = 0;
+        for (let l = 0; l < levels; l++) for (const p of parts) {
+          const [start, count] = p[kind][l];
+          if (!count) continue;
+          if (shadow ? !sees(view, p.lo, p.hi, true) : !p.seen || (l && p.close !== (l === 1))) continue;
+          if (n && offsets[n - 1] + counts[n - 1] * 4 === start * 4) counts[n - 1] += count;
+          else { offsets[n] = start * 4; counts[n++] = count; }
+        }
+      }
+      if (multi && n > 1) multi.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, gl.UNSIGNED_INT, offsets, 0, n);
+      else for (let i = 0; i < n; i++) gl.drawElements(gl.TRIANGLES, counts[i], gl.UNSIGNED_INT, offsets[i]);
+    };
   };
-  const range = ([start, length]) => {
-    if (!length) return;
-    if (start !== offset + countInRun) flush();
-    if (!countInRun) offset = start;
-    countInRun += length;
-  };
+  for (const b of bodies) {
+    b.shadow = batch(b.still, "solid", true);
+    b.draw = Object.fromEntries(["solid", "quiet", "edge", "line"].map((kind) => [kind, batch(b.still, kind)]));
+  }
 
   const camera = streetView(bodies);
   /** Where a point of the town is on the screen, in CSS pixels. */
@@ -466,21 +479,16 @@ export async function town(cv, signal, redraw) {
       const solids = (u, kinds, m, shadow) => {
         for (const b of bodies) {
           gl.bindVertexArray(b.vao); gl.uniformMatrix4fv(u.M, false, SELF);
-          for (const k of kinds) {
-            for (let l = 0; l < (shadow ? 1 : 3); l++) for (const p of b.still) {
-              if (shadow ? sees(m, p.lo, p.hi, true) : p.seen && (!l || p.close === (l === 1))) range(p[k][l]);
-            }
-            flush();
-          }
+          if (shadow) b.shadow(m);
+          else for (const kind of kinds) b.draw[kind](m);
         }
         gl.bindVertexArray(bodies[0].vao);
         for (const { p, mat, shade, visible } of moving) {
           if (shadow ? !shade || !sees(mul(m, mat, scratch), p.lo, p.hi, true) : !visible) continue;
           gl.uniformMatrix4fv(u.M, false, mat);
-          for (const k of kinds) {
-            range(p[k][0]);
-            if (!shadow) range(p[k][1]);
-            flush();
+          for (const kind of kinds) for (let l = 0; l < (shadow ? 1 : 2); l++) {
+            const [start, count] = p[kind][l];
+            if (count) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, start * 4);
           }
         }
       };
