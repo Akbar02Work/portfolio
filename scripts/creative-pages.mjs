@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import postcss from "postcss";
 import { minify } from "vite";
@@ -90,6 +91,19 @@ const checkReleasePaths = (page, html) => {
   if (match) throw new Error(`${page}: ${match[0]} is not in the release`);
 };
 
+// The deterministic scene needs only the triangle counts, in draw order.
+async function townLayout(dir) {
+  const { build } = await import(pathToFileURL(path.join(dir, "town-build.js")).href);
+  const { parts } = build();
+  const names = parts.map((p) => p.name);
+  if (new Set(names).size !== names.length) throw Error("Duplicate town chunk name");
+  const counts = [];
+  for (const kind of ["solid", "quiet", "edge", "line"]) for (let level = 0; level < 3; level++) {
+    for (const part of parts) counts.push(part[kind][level][1] / 3);
+  }
+  return { names, counts };
+}
+
 // Bundle the helper graph once. Keep page entries, independently recoverable
 // scenes, worker and public module exports addressable by their original names.
 async function modules(dir) {
@@ -99,6 +113,7 @@ async function modules(dir) {
   // Imports of other entries must keep the same URL as the corresponding script tag.
   // A generated facade would otherwise let a consumer bypass a failed entry.
   const bundle = await rolldown({
+    transform: { define: { "import.meta.townLayout": JSON.stringify(await townLayout(dir)) } },
     input, external: entries.map((id) => `./${id}.js`),
     preserveEntrySignatures: "strict", makeAbsoluteExternalsRelative: false,
   });

@@ -15,10 +15,17 @@ const METAL = 0, BACK = 1, FRONT = 2, SEAM = 3, RING = 4, LENS = 5;
 
 /* ---------- The mesh: outlines (angle u) swept along profiles (rows v). Every row knows its direction, so the normals are exact. ---------- */
 let geometry, frontGeometry; // Reuse each mesh across WebGL contexts.
-const mesh = (frontOnly) => {
-  const V = [], I = [], Q = Math.PI / 2;
+// Reserve the current mesh once. If a profile changes, retry with its measured sizes.
+const mesh = (frontOnly, floats = frontOnly ? 79400 : 223420, indices = frontOnly ? 44088 : 123576) => {
+  const V = new Float32Array(floats), I = new Uint16Array(indices), Q = Math.PI / 2;
+  let vi = 0, ii = 0;
+  const vertex = (x, y, z, nx, ny, nz, mat, a, b, c) => {
+    V[vi++] = x; V[vi++] = y; V[vi++] = z;
+    V[vi++] = nx; V[vi++] = ny; V[vi++] = nz;
+    V[vi++] = mat; V[vi++] = a; V[vi++] = b; V[vi++] = c;
+  };
   // Match winding to the outward normal. The projection flips the page's downward Y axis.
-  const triangle = (a, b, c, sign) => { if (sign > 0) I.push(a, c, b); else I.push(a, b, c); };
+  const triangle = (a, b, c, sign) => { I[ii++] = a; I[ii++] = sign > 0 ? c : b; I[ii++] = sign > 0 ? b : c; };
   const curve = (f, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, e = 1e-4, a = f(t - e), b = f(t + e); return [...f(t), b[0] - a[0], b[1] - a[1]]; });
   /** A polyline with rounded corners: [across, along, radius]. */
   const path = (pts, n) => pts.flatMap(([x, y, r = 0], i) => {
@@ -30,10 +37,10 @@ const mesh = (frontOnly) => {
   });
   /** `at(ring step, row)` gives a point and its two tangents. */
   const skin = (steps, rows, at, mat, sign, info = [0, 0, 0]) => {
-    const from = V.length / 10;
+    const from = vi / 10;
     for (let v = 0; v < rows; v++) for (const u of steps) {
       const [p, a, b] = at(u, v), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = sign / (Math.hypot(...n) || 1);
-      V.push(...p, n[0] * l, n[1] * l, n[2] * l, mat, ...info);
+      vertex(p[0], p[1], p[2], n[0] * l, n[1] * l, n[2] * l, mat, info[0], info[1], info[2]);
     }
     const w = steps.length;
     for (let v = 0; v + 1 < rows; v++) for (let u = 0; u < w; u++) {
@@ -53,9 +60,9 @@ const mesh = (frontOnly) => {
   const roll = (x0, x1, z0, z1, n) => curve((t) => [x1 + (x0 - x1) * Math.sin(t * Q), z0 + (z1 - z0) * (1 - Math.cos(t * Q))], n); // the glass falls away towards the edge
   const lip = roll(0.004, 0.013, 0, -0.075 * T, 8);
   const flat = (x, z, sign, mat) => { // a flat face: the outline and its middle
-    const from = V.length / 10;
-    V.push(0, 0, z, 0, 0, sign, mat, 0, 0, 0);
-    for (const [c, a] of frame) V.push(SX[c] * (0.5 - R - x) + R * Math.cos(a), SY[c] * (H / 2 - R - 0.013) + R * Math.sin(a), z, 0, 0, sign, mat, 0, 0, 0);
+    const from = vi / 10;
+    vertex(0, 0, z, 0, 0, sign, mat, 0, 0, 0);
+    for (const [c, a] of frame) vertex(SX[c] * (0.5 - R - x) + R * Math.cos(a), SY[c] * (H / 2 - R - 0.013) + R * Math.sin(a), z, 0, 0, sign, mat, 0, 0, 0);
     for (let i = 0; i < frame.length; i++) triangle(from, from + 1 + i, from + 1 + ((i + 1) % frame.length), sign);
   };
   if (frontOnly) {
@@ -87,7 +94,8 @@ const mesh = (frontOnly) => {
     rows.push([b, 0.0105, 1, 0]);
     skin(corners(10), rows.length, ([c, t], v) => { const [q, up, dq, du] = rows[v], r = b - q, cs = Math.cos(t), sn = Math.sin(t); return [[0.5 + up, cy + SX[c] * (a - b) + r * cs, KEYZ + r * sn], [0, -sn, cs], [du, -dq * cs, -dq * sn]]; }, METAL, 1, [1, 0, 0]);
   }
-  return { v: new Float32Array(V), i: new Uint16Array(I) };
+  if (vi !== floats || ii !== indices) return mesh(frontOnly, vi, ii);
+  return { v: V, i: I };
 };
 
 /* ---------- Shaders ---------- */
