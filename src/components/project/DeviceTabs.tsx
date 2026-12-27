@@ -1,7 +1,7 @@
 import { deviceTabId } from "./deviceTabId";
 import { Monitor, Smartphone } from "lucide-react";
 import type { ScreenDevice } from "@/data/projectCatalog";
-import { slidingIndicatorTransition, useSlidingIndicator } from "@/hooks/useSlidingIndicator";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { useI18n } from "@/i18n/useI18n";
 import { clsx as cn } from "clsx";
 
@@ -13,11 +13,11 @@ export const DeviceTabs = ({ devices, soon, device, onSelect, panelId, className
   devices: ScreenDevice[]; soon: string[]; device: ScreenDevice; onSelect: (device: ScreenDevice) => void; panelId: string; className?: string;
 }) => {
   const { t } = useI18n();
-  const { rootRef, indicatorRef } = useSlidingIndicator(device);
+  const { rootRef, style } = useSlidingIndicator(device);
 
   return (
-    <div ref={rootRef} role="tablist" aria-label={t.project.devices.label} className={cn("relative isolate flex h-10 items-stretch border border-neutral-200 p-[3px] dark:border-neutral-800", className)}>
-      <span ref={indicatorRef} aria-hidden="true" className={cn("pointer-events-none absolute left-0 top-0 bg-volt-ink opacity-0 dark:bg-volt", slidingIndicatorTransition)} />
+    <div ref={rootRef} style={style} role="tablist" aria-label={t.project.devices.label} className={cn("relative isolate flex h-10 items-stretch border border-neutral-200 p-[3px] dark:border-neutral-800", className)}>
+      <span aria-hidden="true" className="sliding-indicator pointer-events-none absolute inset-y-[3px] left-[3px] bg-volt-ink dark:bg-volt" />
       {devices.map((id, index) => {
         const Icon = ICONS[id], selected = id === device;
         const label = <><Icon className="h-4 w-4 shrink-0 max-[374px]:hidden" strokeWidth={1.75} aria-hidden="true" />{t.project.devices[id]}</>;

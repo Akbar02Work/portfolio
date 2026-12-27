@@ -215,3 +215,23 @@ html.instant-styles *::after { transition: none !important; }
   .copy-swap__face, .copy-swap--footer .copy-swap__face { transition: opacity 0.2s linear; filter: none !important; }
   .mobile-menu-item { animation-name: mobile-menu-fade; animation-duration: 300ms; animation-delay: 0ms !important; }
 }
+
+/* The coloured text is the intersection of each label with the moving indicator. */
+.sliding-indicator { display: none; }
+[data-measured] > .sliding-indicator {
+  display: block;
+  width: var(--indicator-width);
+  transform: translate3d(var(--indicator-x), 0, 0);
+}
+[data-measured] [data-indicator-label] {
+  --offset: calc(var(--indicator-x) - var(--label-left));
+  clip-path: inset(0 calc(100% - var(--offset) - var(--indicator-width)) 0 var(--offset));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-measured]:not([data-dragging]) > .sliding-indicator,
+  [data-measured]:not([data-dragging]) [data-indicator-label] {
+    transition-property: transform, width, clip-path;
+    transition-duration: 300ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
