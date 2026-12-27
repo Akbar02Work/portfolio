@@ -360,17 +360,29 @@ describe("Content", () => {
         <PromoPlayer video={`/projects/voicenotes/promo-${theme}.mp4`} poster={`/projects/voicenotes/promo-${theme}-poster.jpg`} captions="/projects/voicenotes/promo.vtt" />
       </Providers>
     );
-    const { container, rerender } = render(film("light"));
-    const video = container.querySelector("video")!;
-    Object.defineProperty(video, "duration", { configurable: true, value: 42 });
-    Object.defineProperty(video, "currentTime", { configurable: true, writable: true, value: 12.5 });
-    Object.defineProperty(video, "paused", { configurable: true, value: false });
-    video.play = vi.fn().mockResolvedValue(undefined);
-    rerender(film("dark"));
-    video.currentTime = 0; // a new source starts from the beginning
-    fireEvent.loadedMetadata(video);
-    expect(video.currentTime).toBe(12.5);
-    expect(video.play).toHaveBeenCalled();
+    for (const time of [0, 0.01, 12.5, 41.999, 42]) for (const paused of [true, false]) {
+      for (const duration of [12, 42]) for (const changes of [1, 2]) {
+        const { container, rerender, unmount } = render(film("light"));
+        const current = () => container.querySelector("video")!;
+        const play = vi.fn().mockResolvedValue(undefined);
+        current().currentTime = time;
+        Object.defineProperty(current(), "paused", { configurable: true, value: paused });
+        for (let i = 0; i < changes; i++) {
+          rerender(film(i % 2 ? "light" : "dark"));
+          // Replacing a source resets playback before metadata for the last one arrives.
+          current().currentTime = 0;
+          Object.defineProperty(current(), "paused", { configurable: true, value: true });
+        }
+        const player = current();
+        player.play = play;
+        Object.defineProperty(player, "duration", { configurable: true, value: duration });
+        fireEvent.loadedMetadata(player);
+        const description = JSON.stringify({ time, paused, duration, changes });
+        expect(player.currentTime, description).toBe(Math.min(time, duration));
+        expect(play, description).toHaveBeenCalledTimes(paused ? 0 : 1);
+        unmount();
+      }
+    }
   });
 });
 
