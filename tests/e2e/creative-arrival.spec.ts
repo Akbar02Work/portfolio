@@ -76,12 +76,12 @@ test("Creative shows its words in three seconds when the modules do not come", a
   } finally { release(); }
 });
 
-test("a page translated in the browser keeps the screenshots of the dark theme", async ({ page }) => {
+test("Creative URLs keep their language and dark screenshots despite a different saved language", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("locale", "en"));
   await page.emulateMedia({ colorScheme: "dark" });
-  for (const path of ["/creative/", "/creative/voicenotes"]) {
+  for (const path of ["/creative/", "/creative/voicenotes", "/creative/voicenotes/en"]) {
     await page.goto(path);
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("html")).toHaveAttribute("lang", path.endsWith("/en") ? "en" : "ru");
     await expect(page.locator("body")).not.toHaveAttribute("lang");
     const light = await page.locator('img[data-screen*="-light."]').evaluateAll((all) => all.map((img) => img.getAttribute("src")).filter((src) => !src?.includes("-dark.")));
     expect(light, path).toEqual([]);

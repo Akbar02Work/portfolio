@@ -2,6 +2,8 @@ import { glob, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin, PluginOption, ResolvedConfig } from "vite";
+import { LOCALES } from "../src/i18n/locales.ts";
+import { creativePages } from "./creative-pages.mjs";
 import { alternatesFor, pageTags, siteLink, type PageMetadata } from "../src/lib/seo.ts";
 
 export interface PrerenderRoute extends PageMetadata {
@@ -126,12 +128,31 @@ export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plu
       } finally { await renderer.cleanup(); }
 
       const toUrl = (p: string) => escapeHtml(siteLink(p, siteUrl));
-      const urls = routes.map((r) => [
+      const business = routes.filter((r) => !r.noIndex);
+      const pages = [...business.map((r) => ({ path: r.path, alternates: alternatesFor(r.path) })), ...creativePages];
+      const urls = pages.map((r) => [
         "  <url>", `    <loc>${toUrl(r.path)}</loc>`,
-        ...alternatesFor(r.path).map((a) => `    <xhtml:link rel="alternate" hreflang="${escapeHtml(a.hrefLang)}" href="${toUrl(a.path)}" />`),
+        ...r.alternates.map((a) => `    <xhtml:link rel="alternate" hreflang="${escapeHtml(a.hrefLang)}" href="${toUrl(a.path)}" />`),
         "  </url>",
       ].join("\n"));
       await writeFile(path.join(outDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`, "utf8");
+      const guide = [
+        "# Akbar Azizov",
+        "",
+        "> Android engineer and founder of Lumingo. The Business portfolio covers engineering decisions. Creative offers interactive demos of the same projects.",
+        "",
+        ...LOCALES.flatMap((lang) => [
+          lang === "en" ? "## Portfolio and case studies" : "## Портфолио и проекты",
+          "",
+          ...business.filter((r) => r.lang === lang).map((r) => `- [${r.title}](${siteLink(r.path, siteUrl)}): ${r.description}`),
+          "",
+        ]),
+        "## Interactive demos",
+        "",
+        ...creativePages.map((r) => `- [${r.name} (${r.lang.toUpperCase()})](${siteLink(r.path, siteUrl)})`),
+        "",
+      ];
+      await writeFile(path.join(outDir, "llms.txt"), guide.join("\n"), "utf8");
       resolvedConfig.logger.info(`prerendered ${routes.length} public routes: ${routes.map((r) => r.path).join(", ")}`);
     },
   };

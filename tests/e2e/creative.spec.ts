@@ -1,9 +1,9 @@
 import { expect, resizeAndSettle, test } from "./fixtures";
 
 const PAGES = [
-  { path: "", ru: "Akbar, Android-разработчик", en: "Akbar, Android engineer" },
-  { path: "voicenotes", ru: "AI Voice Notes, проект Акбара Азизова", en: "AI Voice Notes, a project by Akbar Azizov" },
-  { path: "lumingo", ru: "Lumingo, проект Акбара Азизова", en: "Lumingo, a project by Akbar Azizov" },
+  { path: "", ru: "Акбар Азизов — интерактивное портфолио", en: "Akbar Azizov — Interactive Portfolio" },
+  { path: "voicenotes", ru: "AI Voice Notes — от записи до заметки", en: "AI Voice Notes — From Audio to Notes" },
+  { path: "lumingo", ru: "Lumingo — урок английского в кафе", en: "Lumingo — A Russian Lesson at a Café" },
 ];
 
 for (const locale of ["ru", "en"] as const) {
@@ -23,7 +23,7 @@ for (const locale of ["ru", "en"] as const) {
         page.on("pageerror", (e) => problems.push(e.message));
         page.on("response", (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
 
-        await page.goto(`/creative/${path}`);
+        await page.goto(`/creative/${path}${locale === "en" ? (path ? "/en" : "en") : ""}`);
         await expect(page).toHaveTitle(titles[locale]);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.locator("h1").first()).toBeAttached();
@@ -55,10 +55,10 @@ for (const locale of ["ru", "en"] as const) {
 
 test("Creative language switch keeps the page and reaches the CV", async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/creative/voicenotes");
+  await page.goto("/creative/voicenotes/en");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("button", { name: "Переключить на русский" }).first().click();
-  await expect(page).toHaveTitle("AI Voice Notes, проект Акбара Азизова");
+  await expect(page).toHaveTitle("AI Voice Notes — от записи до заметки");
   await expect(page).toHaveURL(/\/creative\/voicenotes$/);
 
   await page.goto("/creative/");
@@ -68,7 +68,7 @@ test("Creative language switch keeps the page and reaches the CV", async ({ page
 });
 
 test("Creative home: About opens under its curtain and the last button returns to the top", async ({ page }) => {
-  await page.goto("/creative/");
+  await page.goto("/creative/en");
   await page.locator('.nav a[href="#about"]').click();
   await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector("#about")!.getBoundingClientRect().top))).toBeLessThan(2);
   await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));

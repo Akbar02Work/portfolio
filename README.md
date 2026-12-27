@@ -24,7 +24,7 @@ https://github.com/user-attachments/assets/e02d29a1-7798-4bcb-b27d-bea5fb51a902
 decisions. [Creative](https://www.akbar02work.com/creative/) presents motion,
 atmosphere and personality. Both ship from one repository and support English
 and Russian. Business has separate [`/ru`](https://www.akbar02work.com/ru)
-URLs, Creative switches in place, and the choice is shared between them.
+URLs. Creative uses an `/en` suffix for English. Switching versions keeps the language.
 
 Business has two case studies. **AI Voice Notes** is an Android app that records
 notes, transcribes Russian and English and writes summaries on the phone, with
@@ -32,7 +32,7 @@ cloud processing as a Google Play subscription. **Lumingo** is a language-learni
 product: a web app in open beta and an Android client on its way to release. Its
 gallery switches between computer and phone screens. The catalog supplies the EN/RU
 routes, navigation and sitemap. The Google Play button stays inactive until
-a listing URL is set. Creative has its own unlisted pages for both projects.
+a listing URL is set. Creative has its own indexable interactive demos for both projects.
 
 ## Repository map
 
@@ -40,7 +40,7 @@ a listing URL is set. Creative has its own unlisted pages for both projects.
 | --- | --- |
 | `src/` | Business: React 18, TypeScript, Tailwind, React Router |
 | `src/data/`, `src/i18n/` | Project content, publication, EN/RU copy and locale routes |
-| `public/creative/` | Creative: hand-written HTML, CSS and ES modules, no build step |
+| `public/creative/` | Creative: hand-written HTML, CSS and ES modules, localized at build time |
 | `public/old/` | Intentional public archive, excluded from indexing |
 | `scripts/`, `tests/e2e/` | Build integration, static release checks and profiling |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Owner decisions on content and interaction |
@@ -90,7 +90,9 @@ Business renders the EN/RU home and project pages at build time from
 hydrates the page and adds the interactive gallery and player. Storage and
 media queries use the server snapshot during hydration (`src/lib/hydration.ts`).
 The build and client navigator share `src/lib/seo.ts` for metadata and alternate
-links, including the ones in `dist/sitemap.xml`. Unknown routes return
+links. Both versions use `src/lib/structuredData.ts` for JSON-LD. The build lists
+public pages in `dist/sitemap.xml` and `dist/llms.txt`, with Business first.
+The archive and 404 pages are excluded from both. Unknown routes return
 static 404s. The error page selects EN/RU from its URL and uses the saved
 theme. Localization of the static fallback requires JavaScript.
 

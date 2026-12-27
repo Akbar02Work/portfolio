@@ -49,7 +49,7 @@ test("retired links, trailing slashes and old Creative HTML addresses lead direc
   }
 });
 
-test("serves prerendered EN/RU metadata, marks hidden versions noindex, and rejects missing resources", async ({ request }) => {
+test("serves prerendered EN/RU metadata, keeps the archive noindex, and rejects missing resources", async ({ request }) => {
   for (const project of projectsCatalog) {
     const response = await request.get(`/projects/${project.slug}`);
     expect(response.status()).toBe(200);
@@ -73,13 +73,18 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   }
 
   const english = await (await request.get("/")).text();
+  const graph = (html: string) => JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1] ?? "null")?.["@graph"];
+  expect(graph(english)).toContainEqual(expect.objectContaining({ "@type": "ProfilePage", mainEntity: { "@id": SITE_URL + "/#person" } }));
+  const guide = await request.get("/llms.txt");
+  expect(guide.status()).toBe(200);
+  expect(await guide.text()).toContain(`](${SITE_URL}/projects/lumingo)`);
   expect(english).toContain('<html lang="en">');
   expect(english).toContain(`og:image" content="${SITE_URL}/og-image.png"`);
   expect(english).toContain(`hreflang="ru" href="${SITE_URL}/ru"`);
   expect(await (await request.get("/ru")).text()).toContain(`og:image" content="${SITE_URL}/og-image-ru.png"`);
   expect((await request.get("/og-image-ru.png")).status()).toBe(200);
 
-  for (const route of ["/creative/", "/creative/voicenotes", "/creative/lumingo", "/old/", "/old/projects/voicenotes"]) {
+  for (const route of ["/old/", "/old/projects/voicenotes"]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(200);
     expect(await response.text()).toContain('name="robots" content="noindex, nofollow"');
@@ -101,7 +106,17 @@ test("serves prerendered EN/RU metadata, marks hidden versions noindex, and reje
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap).toContain(`<loc>${SITE_URL}/ru</loc>`);
   expect(sitemap).toContain(`<loc>${SITE_URL}/ru/projects/voicenotes</loc>`);
-  expect(sitemap).not.toContain(`${SITE_URL}/creative/`);
+  for (const project of projectsCatalog) {
+    const path = "/creative/" + project.slug;
+    expect(sitemap).toContain(`<loc>${SITE_URL}${path}</loc>`);
+    expect(sitemap).toContain(`<loc>${SITE_URL}${path}/en</loc>`);
+  }
+  expect(sitemap).toContain(`<loc>${SITE_URL}/creative/</loc>`);
+  expect(sitemap).toContain(`<loc>${SITE_URL}/creative/en</loc>`);
+  const app = { "@type": "SoftwareApplication", "@id": SITE_URL + "/projects/lumingo#app", name: "Lumingo" };
+  for (const path of ["/projects/lumingo", "/creative/lumingo/en"]) {
+    expect(graph(await (await request.get(path)).text())).toContainEqual(expect.objectContaining(app));
+  }
   expect(sitemap).not.toContain(`${SITE_URL}/signal-lab/`);
   expect(sitemap).not.toContain(`${SITE_URL}/old/`);
   for (const project of projectsCatalog) expect(sitemap).toContain(`/projects/${project.slug}`);
@@ -126,7 +141,7 @@ test("the project addresses open their cases in Business with their own link pre
 
 test("a link to Creative carries the picture and the title of its page and language", async ({ request }) => {
   for (const [path, picture, title] of [
-    ["/creative/", "og-image-ru.png", "Android-разработчик"], ["/creative/en", "og-image.png", "Android engineer"],
+    ["/creative/", "og-image-ru.png", "интерактивное портфолио"], ["/creative/en", "og-image.png", "Interactive Portfolio"],
     ["/creative/voicenotes", "og-voicenotes-ru.png", "AI Voice Notes"], ["/creative/voicenotes/en", "og-voicenotes.png", "AI Voice Notes"],
     ["/creative/lumingo", "og-lumingo-ru.png", "Lumingo"], ["/creative/lumingo/en", "og-lumingo.png", "Lumingo"],
   ]) {
@@ -134,9 +149,13 @@ test("a link to Creative carries the picture and the title of its page and langu
     const english = path.endsWith("/en");
     expect(html).toContain(`<html lang="${english ? "en" : "ru"}">`);
     expect(html).toContain(`rel="canonical" href="${SITE_URL}${path}"`);
+    const ruPath = path.replace(/\/en$/, "").replace(/^\/creative$/, "/creative/");
+    expect(html).toContain('name="robots" content="index, follow"');
+    expect(html).toContain(`hreflang="ru" href="${SITE_URL}${ruPath}"`);
+    expect(html).toContain(`hreflang="en" href="${SITE_URL}${ruPath.replace(/\/$/, "")}/en"`);
     expect(tag("og:url")).toBe(SITE_URL + path);
     if (english) {
-      const legacy = path.replace(/\/en$/, "").replace(/^\/creative$/, "/creative/") + "?lang=en";
+      const legacy = ruPath + "?lang=en";
       expect(await (await request.get(legacy)).text()).toBe(html);
     }
     expect(tag("og:image"), path).toBe(`${SITE_URL}/creative/${picture}`);

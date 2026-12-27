@@ -6,7 +6,10 @@ const at = (page: Page, s: number) => page.evaluate((v) => {
   scrollTo({ top: (v / 9.2) * (town.offsetHeight - innerHeight), behavior: "instant" });
 }, s);
 const ready = (page: Page) => expect(page.locator(".town")).toHaveClass(/ready|plain/);
-const open = async (page: Page) => { await page.goto("/creative/lumingo"); await ready(page); };
+const open = async (page: Page, lang: "en" | "ru" = "en") => {
+  await page.goto(lang === "en" ? "/creative/lumingo/en" : "/creative/lumingo");
+  await ready(page);
+};
 /** The lesson is the same without the 3D town and without motion, where a click never waits for a slow renderer. */
 const plain = async (page: Page) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -96,8 +99,7 @@ const scene = async (page: Page, n: number) => {
 
 test("Lumingo app: every scene fits on a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(() => localStorage.setItem("locale", "ru")); // the longer words
-  await open(page);
+  await open(page, "ru"); // the longer words
   for (let n = 1; n <= 6; n++) {
     await scene(page, n);
     await expect(page.locator(".show .fr > img.on")).toHaveAttribute("src", new RegExp(`lumingo-${n}-m\\.webp$`));
@@ -136,8 +138,7 @@ test("Lumingo town works without WebGL and without motion", { tag: "@compat" }, 
   await plain(page);
   const meshes: string[] = [];
   page.on("request", (req) => { if (/\/town-(work|build)\.js$/.test(req.url())) meshes.push(req.url()); });
-  await page.addInitScript(() => localStorage.setItem("locale", "ru"));
-  await open(page); await expect(page.locator(".town")).toHaveClass(/plain/);
+  await open(page, "ru"); await expect(page.locator(".town")).toHaveClass(/plain/);
   await at(page, 1.7);
   await expect(page.locator(".still")).toHaveAttribute("src", "img/town/en/hola.webp");
   await expect.poll(() => page.locator(".still").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -254,8 +255,7 @@ for (const missing of [["town.js"], ["town-work.js", "town-build.js"]]) {
       gone.add(name);
       return route.fulfill({ status: 404, contentType: "text/html", body: "Not found" });
     });
-    await page.addInitScript(() => localStorage.setItem("locale", "ru"));
-    await open(page);
+    await open(page, "ru");
     await expect(page.locator(".town")).toHaveClass(/plain/);
     expect([...gone].sort()).toEqual([...missing].sort());
     await at(page, 1.7);

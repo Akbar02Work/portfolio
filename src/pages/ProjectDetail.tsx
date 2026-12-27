@@ -22,6 +22,7 @@ const ProjectDetail = () => {
   return (
     <MainLayout variant="detail" className="bg-background text-gray-900 dark:text-white" showFooter={Boolean(project)}>
       <PageSeo
+        project={project}
         title={project ? t.seo.projectTitle(project.title) : t.seo.projectNotFound}
         description={project ? project.summary : t.seo.defaultDescription}
         image={project?.socialImage || project?.image || undefined}

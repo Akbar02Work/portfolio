@@ -53,7 +53,7 @@ test("Creative: the link to the projects returns to the scene of the project", a
 
 test("another language keeps the scene, the colour and the minutes", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/creative/voicenotes");
+  await page.goto("/creative/voicenotes/en");
   await go(page, ".story", 0.6);
   await click(page, '[data-tint="5"]');
   await click(page, ".nav .lng"); await expect(page.locator("html")).toHaveAttribute("lang", "ru");

@@ -1,11 +1,10 @@
-// Runs before the page is painted: picks the language, holds the plain layout back while the scenes start and moves one page into the next.
+// Runs before the page is painted: holds the plain layout back while the scenes start and moves one page into the next.
 {
   const root = document.documentElement;
-  const translated = root.lang === "en"; // the build has written this page in English
   // The page is painted as its scenes begin. The plain layout is for a scene that did not start:
   // by then every module has run or failed, and on a very slow line nobody waits longer than three seconds.
   // The cover of the home page also needs its font (home.js), without it the whole name would show for a moment and then grow again.
-  const settle = () => root.classList.remove("boot", "wait");
+  const settle = () => root.classList.remove("boot");
   root.classList.add("boot");
   document.addEventListener("DOMContentLoaded", () => {
     // Independent scenes start as soon as their own imports arrive. DOMContentLoaded
@@ -14,34 +13,25 @@
     Promise.allSettled(modules).then(() => window.cover).then(settle, settle);
   }, { once: true });
   setTimeout(settle, 3000);
-  let saved = null;
-  try { saved = localStorage.getItem("locale"); } catch { /* storage is closed: the tab remembers instead */ }
-  const locale = (v) => v === "ru" || v === "en" ? v : null;
-  const tab = /^locale=(ru|en)(;pending)?(?:;|$)/.exec(window.name);
-  if (tab?.[2] || !locale(saved)) saved = tab?.[1];
+  // The URL selects a complete document. Keep the choice for Business without
+  // translating a different canonical page in place.
   const url = new URL(location.href);
-  const english = url.pathname.endsWith("/en");
-  const asked = english ? "en" : locale(url.searchParams.get("lang"));
-  if (english && url.searchParams.has("lang")) {
+  const explicit = root.lang === "en" || url.searchParams.get("lang") === "ru";
+  if (url.searchParams.has("lang")) {
     url.searchParams.delete("lang");
     history.replaceState(history.state, "", url);
   }
-  if (asked && asked !== saved) {
-    saved = asked;
+  if (explicit && !/^locale=(ru|en)(;pending)?;y=/.test(window.name)) {
     try {
-      localStorage.setItem("locale", asked);
-      if (tab?.[2]) window.name = "";
-    } catch { window.name = `locale=${asked};pending`; }
+      localStorage.setItem("locale", root.lang);
+      if (/^locale=(ru|en);pending(?:;|$)/.test(window.name)) window.name = "";
+    } catch { window.name = `locale=${root.lang};pending`; }
   }
   let theme = "";
   try { theme = localStorage.getItem("theme-mode") ?? ""; } catch { /* as in the system */ }
   theme = theme.replace(/^"(.*)"$/, "$1");
   if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
-  const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").split(/[-_]/)[0].toLowerCase());
-  root.lang = saved ?? (near ? "ru" : "en");
   if (root.lang === "en") {
-    if (!translated) root.classList.add("wait");
-    // Share the early request with lang.js. Keep the three-second fallback on a stalled translation.
     window.english = import("./en.js");
     window.english.catch(settle);
   }
@@ -58,14 +48,13 @@
     hello = sessionStorage.getItem("studio-hello");
     sessionStorage.removeItem("studio-hello");
   } catch {
-    if (window.name.endsWith(";hello")) { window.name = window.name.slice(0, -6); hello = saved; }
+    if (window.name.endsWith(";hello")) { window.name = window.name.slice(0, -6); hello = root.lang; }
   }
   if (hello === root.lang) root.dataset.hello = hello;
   // Own both halves of arrival, even when the module graph never resolves.
-  if (root.classList.contains("wait") || root.dataset.hello) {
+  if (root.dataset.hello) {
     root.dataset.helloUntil = String(performance.now() + 3000);
     setTimeout(() => {
-      root.classList.remove("wait");
       delete root.dataset.hello;
       delete root.dataset.helloUntil;
       document.querySelector(".hello-box[data-arrival]")?.remove();

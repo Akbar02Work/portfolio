@@ -1,5 +1,4 @@
-/** Creative is written by hand and served as it is in development. For a release the build adds two things:
- *  the English pages, with their text in English from the first byte, and a folder for the code that is named by its content, so that a browser may keep it for good. */
+/** Release Creative in both languages with localized discovery metadata and versioned assets. */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -8,11 +7,40 @@ import { JSDOM } from "jsdom";
 import postcss from "postcss";
 import { minify } from "vite";
 import { rolldown } from "rolldown";
+import { projectsCatalogByLocale } from "../src/data/projectCatalog.ts";
+import { SITE_URL } from "../src/data/siteMetadata.ts";
+import { siteLink } from "../src/lib/seo.ts";
+import { structuredData } from "../src/lib/structuredData.ts";
 import { translate, untranslated } from "../public/creative/js/en.js";
 
 export const ENGLISH = new Map([
   ["en.html", "index.html"], ["lumingo.en.html", "lumingo.html"], ["voicenotes.en.html", "voicenotes.html"],
 ]);
+
+export const creativePages = [...ENGLISH].flatMap(([english, russian]) => {
+  const slug = russian === "index.html" ? "" : path.basename(russian, ".html");
+  const name = projectsCatalogByLocale.en.find((item) => item.slug === slug)?.title ?? "Creative";
+  const ru = "/creative/" + slug, en = ru + (slug ? "/en" : "en");
+  const alternates = [{ hrefLang: "ru", path: ru }, { hrefLang: "en", path: en }, { hrefLang: "x-default", path: en }];
+  return [
+    { file: russian, lang: "ru", path: ru, slug, name, alternates },
+    { file: english, lang: "en", path: en, slug, name, alternates },
+  ];
+});
+
+function discoveryTags(html, page, base) {
+  const { document } = new JSDOM(html.split("</head>", 1)[0]).window;
+  const canonical = document.querySelector('link[rel="canonical"]').href;
+  if (canonical !== SITE_URL + page.path) throw new Error(`Unexpected canonical for ${page.file}: ${canonical}`);
+  const project = projectsCatalogByLocale[page.lang].find((item) => item.slug === page.slug);
+  if (page.slug && !project) throw new Error(`Missing project for ${page.file}`);
+  const description = document.querySelector('meta[name="description"]').content;
+  const data = structuredData({ ...page, title: document.title, description, project }, base);
+  const links = page.alternates.map(({ hrefLang, path }) =>
+    `<link rel="alternate" hreflang="${hrefLang}" href="${siteLink(path, base)}">`).join("");
+  return html.replaceAll(SITE_URL + "/creative/", base + "creative/")
+    .replace("</head>", () => `${links}<link rel="describedby" href="${new URL(base).pathname}llms.txt"><script type="application/ld+json">${data}</script></head>`);
+}
 
 /** The English page made of the Russian one. */
 export function englishPage(html, page) {
@@ -143,9 +171,10 @@ export async function releaseCreative(dist, base = "/") {
   // relative to css/. Shared door styles stay reusable across both sites.
   const styleLink = /<link rel="stylesheet" href="(css\/[\w-]+\.css)">/g;
   const pagesToWrite = new Map();
-  for (const page of [...ENGLISH.keys(), ...ENGLISH.values()]) {
+  for (const info of creativePages) {
+    const page = info.file;
     const file = path.join(creative, page);
-    const html = await readFile(file, "utf8");
+    const html = discoveryTags(await readFile(file, "utf8"), info, new URL(base, SITE_URL).href);
     const styles = [...html.matchAll(styleLink)].map(([, name]) => {
       if (!files.has(name)) throw new Error(`${page}: missing ${name}`);
       return files.get(name);

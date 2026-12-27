@@ -30,6 +30,7 @@ export function pageTags({ path, title, description, image, lang, siteName, noIn
   for (const [key, content] of Object.entries({ title, description, url, image: picture })) {
     tags.push(["meta", { property: `og:${key}`, content }], ["meta", { name: `twitter:${key}`, content }]);
   }
+  if (!noIndex) tags.push(["link", { rel: "describedby", href: new URL(base).pathname + "llms.txt" }]);
   if (!noIndex) for (const alt of alternatesFor(path)) {
     tags.push(["link", { rel: "alternate", hreflang: alt.hrefLang, href: siteLink(alt.path, base) }]);
   }

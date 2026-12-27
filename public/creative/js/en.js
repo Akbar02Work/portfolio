@@ -1,5 +1,5 @@
 // The English of the pages, keyed by the Russian in the markup. The build writes the English pages with it (scripts/creative-pages.mjs),
-// and the browser turns a Russian address English with the same function. Nothing here runs on its own.
+// and the browser uses the dictionary for interactive scenes.
 import { screenURL } from "./screens.js";
 
 const EN = {
@@ -11,7 +11,7 @@ const EN = {
   "На связи": "Say hello", "Закрыть": "Close", "Почта": "Email", "Телефон": "Phone",
   "Скопировать": "Copy", "Скопировано": "Copied", "Не вышло": "No luck", "скопировано": "copied", "не удалось скопировать": "could not copy",
   // Home
-  "Akbar, Android-разработчик": "Akbar, Android engineer", "Акбар Азизов, Android-разработчик и основатель Lumingo.": "Akbar Azizov, Android engineer and founder of Lumingo.", "Akbar, Android-разработчик и основатель Lumingo": "Akbar, Android engineer and founder of Lumingo",
+  "Akbar, Android-разработчик и основатель Lumingo": "Akbar, Android engineer and founder of Lumingo",
   "Люми, прыгни": "Lumi, jump", "Приложения": "Apps I", "довожу до ума": "polish", "придумываю": "build", "рисую": "sketch", "пишу": "code", "ломаю": "break", "чиню": "fix",
   "Android-разработчик,": "Android engineer,", "основатель Lumingo": "founder of Lumingo", "Скоро": "Soon", "Google Play, скоро": "Google Play, soon", "App Store, скоро": "App Store, soon", "Смотреть проект": "View project",
   "Веб": "Web",
@@ -23,7 +23,6 @@ const EN = {
   "испанский": "Spanish", "французский": "French", "корейский": "Korean", "итальянский": "Italian", "немецкий": "German", "португальский": "Portuguese", "турецкий": "Turkish", "английский": "English", "русский": "Russian", "японский": "Japanese", "узбекский": "Uzbek", "польский": "Polish", "китайский": "Chinese", "белорусский": "Belarusian", "греческий": "Greek", "хинди": "Hindi", "шведский": "Swedish", "грузинский": "Georgian", "арабский": "Arabic", "казахский": "Kazakh", "чешский": "Czech", "вьетнамский": "Vietnamese", "армянский": "Armenian", "финский": "Finnish", "тайский": "Thai", "венгерский": "Hungarian", "иврит": "Hebrew", "суахили": "Swahili",
   // AI Voice Notes
   "Заметка": "The note", "Поиск": "Search", "Чат": "Chat", "Обработка": "Processing", "Цвет": "Colour",
-  "AI Voice Notes, проект Акбара Азизова": "AI Voice Notes, a project by Akbar Azizov", "Android-приложение, которое превращает сбивчивую речь в короткую заметку.": "An Android app that turns rambling speech into a short note.",
   "Где обработать запись": "Where to process the recording", "Обработать на телефоне": "Process on the phone", "отправить в облако": "send to the cloud",
   "Готовая заметка": "Finished note", "Выбор: обработка на устройстве или в облаке": "Choice: process on the device or in the cloud",
   "AI Voice Notes. Приложение, которое делает из такой речи заметку": "AI Voice Notes. The app that turns talk like this into a note", "Включить запись": "Play the recording", "Говорите как есть": "Say it as it comes", "Приложение само напишет заголовок и краткое содержание. «Э-э» и «короче» туда не попадут.": "The app writes the title and the summary for you. The “um”s and “uh”s stay out of them.", "Код на GitHub": "Code on GitHub",
@@ -35,7 +34,6 @@ const EN = {
   "Следующий проект: Lumingo": "Next project: Lumingo",
   // Lumingo
   "Город": "The town", "Приложение": "The app", "Где работает": "Where it runs", "Слова": "The words", "Кафе": "The café", "Мост": "The bridge",
-  "Lumingo, проект Акбара Азизова": "Lumingo, a project by Akbar Azizov", "Lumingo превращает желание выучить язык в личный маршрут с задачей на каждый день.": "Lumingo turns the wish to learn a language into a personal route with a task for every day.",
   "Сегодня": "Today", "Минут в день": "Minutes a day",
   "Закажите кофе на английском": "Order a coffee in Russian", "Это одна задача из Lumingo, моего продукта для изучения языков. Пройдите её вместе с Люми.": "This is one task from Lumingo, my language-learning product. Walk through it with Lumi.",
   "Привет": "Hello", "Можно мне": "Can I get", "С этих трёх слов удобно начать заказ. Дальше назовите то, что хотите.": "One word starts the order. Say it, then name what you’d like.", "Кофе": "A coffee", "Здесь «a coffee» означает одну чашку кофе. Для двух скажите «two coffees».": "Russian has no articles, so one word is enough.", "Пожалуйста": "Please", "Добавьте это слово в конце, чтобы просьба прозвучала вежливо.": "It makes the request polite, before the coffee or after it.",
