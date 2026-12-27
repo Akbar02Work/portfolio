@@ -149,6 +149,29 @@ test("hero contact dialog opens, reveals and copies the phone, and returns focus
   await expect(trigger).toBeFocused();
 });
 
+test("the page behind the contact dialog stays put when the scrollbar takes up space", async ({ playwright, baseURL }) => {
+  const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1280, height: 800 } });
+    for (const path of ["/", "/projects/lumingo"]) {
+      await page.goto(path);
+      // Style the scrollbar to make it classic on macOS as well.
+      await page.addStyleTag({ content: "html { scrollbar-width: auto !important; scrollbar-color: auto !important } ::-webkit-scrollbar { width: 15px !important }" });
+      await expect.poll(() => page.evaluate(() => innerWidth - document.documentElement.clientWidth)).toBe(15);
+      const edges = () => page.locator("main, .site-navbar-row").evaluateAll((all) => all.map((el) => { const { left, right } = el.getBoundingClientRect(); return [left, right]; }));
+      const before = await edges();
+      await page.locator(".site-navbar").getByRole("button", { name: "Contact" }).click();
+      await expect(page.getByRole("dialog", { name: "Let's talk" })).toBeVisible();
+      expect(await edges(), path).toEqual(before);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await edges(), path).toEqual(before);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test("mobile gallery loads adjacent screenshots, then fetches more as needed", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
