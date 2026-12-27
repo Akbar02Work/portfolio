@@ -140,18 +140,89 @@ function artwork(world, pets, scale) {
   return paper([...signs.values()], WORDS, pets, scale, lettering);
 }
 
+/** Sea, steam and the cat keep moving even when the camera is fixed. Only a new
+ * view can change which buildings are visible or need the detailed mesh. */
+function streetView(bodies) {
+  const buildings = bodies.flatMap((b) => b.still);
+  for (const p of buildings) p.bounds = [...p.lo.map((v) => v - 0.4), ...p.hi.map((v) => v + 0.4)];
+  const planes = Array.from({ length: 6 }, () => ({}));
+  let last;
+  const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+  return (cam, width, height, dots, detailDots) => {
+    const { eye, at, fov, shift } = cam;
+    if (last && width === last.width && height === last.height && dots === last.dots && detailDots === last.detailDots &&
+        fov === last.cam.fov && same(eye, last.cam.eye) && same(at, last.cam.at) &&
+        shift[0] === last.cam.shift[0] && shift[1] === last.cam.shift[1]) return last;
+    const [ex, ey, ez] = eye, px = 2 * Math.tan(fov * Math.PI / 360) / height / dots, detailPx = px * dots / detailDots;
+    const matrix = mul(lens(fov, width / height, shift[0], shift[1]), look(eye, at));
+    const reach = clamp(Math.hypot(ex - at[0], ey - at[1], ez - at[2]) * 0.86, 15, 56);
+    const near2 = (NEAR / detailPx) ** 2;
+    // Each clipping plane tests the farthest corner. Choose its three bounds once for all buildings.
+    for (let i = 0; i < 6; i++) {
+      const row = i >> 1, sign = i % 2 ? -1 : 1, plane = planes[i];
+      plane.a = matrix[3] + sign * matrix[row];
+      plane.b = matrix[7] + sign * matrix[row + 4];
+      plane.c = matrix[11] + sign * matrix[row + 8];
+      plane.d = matrix[15] + sign * matrix[row + 12];
+      plane.i = plane.a > 0 ? 3 : 0;
+      plane.j = plane.b > 0 ? 4 : 1;
+      plane.k = plane.c > 0 ? 5 : 2;
+    }
+    for (const p of buildings) {
+      const box = p.bounds;
+      p.seen = true;
+      for (let i = 0; i < 6; i++) {
+        const f = planes[i];
+        if (f.a * box[f.i] + f.b * box[f.j] + f.c * box[f.k] + f.d < 0) { p.seen = false; break; }
+      }
+      if (!p.seen) continue;
+      const x = Math.max(p.lo[0] - ex, 0, ex - p.hi[0]);
+      const y = Math.max(p.lo[1] - ey, 0, ey - p.hi[1]);
+      const z = Math.max(p.lo[2] - ez, 0, ez - p.hi[2]);
+      p.close = x * x + y * y + z * z < near2;
+    }
+    last = { cam, width, height, dots, detailDots, matrix, px, detailPx, reach };
+    return last;
+  };
+}
+
+/** The expanded corners are fixed in the world. Project them once per view that sees a pointer. */
+function signPicker(signs, project) {
+  const boxes = signs.map((sign) => {
+    const { c, u, v, w, h } = sign;
+    const corner = (side) => c.map((x, i) => x + u[i] * side * (w / 2 + 0.3) - v[i] * side * (h / 2 + 0.2));
+    return { sign, start: corner(-1), end: corner(1) };
+  });
+  const visible = [];
+  let previous, width, height;
+  return (x, y, matrix, w, h) => {
+    if (previous !== matrix || width !== w || height !== h) {
+      previous = matrix; width = w; height = h;
+      visible.length = 0;
+      for (const box of boxes) {
+        const [left, a, depth] = project(box.start);
+        if (depth <= 1 || depth >= 60) continue;
+        const [right, b] = project(box.end);
+        box.left = left; box.right = right; box.top = Math.min(a, b); box.bottom = Math.max(a, b);
+        visible.push(box);
+      }
+    }
+    for (const box of visible) if (x > box.left && x < box.right && y > box.top && y < box.bottom) return box.sign;
+  };
+}
+
 /** Opens the town on a canvas. Resolves to null without WebGL 2, and where the processor would have to draw instead of a graphics card. */
 export async function town(cv, signal, redraw) {
-  // The worker, the letters and the pictures of Lumi come while the page is still arriving. What needs this thread is done afterwards, in pieces.
-  const [main] = poses(["main"]);
-  const decode = ({ m }) => m.decode().catch(() => null);
-  const coming = Promise.all([built(signal), document.fonts.load("900 100px Unbounded, sans-serif", "AaЯя").catch(() => null), decode(main)]);
-  coming.catch(() => { /* told below */ });
   await arrived;
   const pause = async () => { await breathe(); signal.throwIfAborted(); };
   signal.throwIfAborted();
   const gl = cv.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
+  // Static fallback has no use for a mesh, font atlas or sprites.
+  const [main] = poses(["main"]);
+  const decode = ({ m }) => m.decode().catch(() => null);
+  const coming = Promise.all([built(signal), document.fonts.load("900 100px Unbounded, sans-serif", "AaЯя").catch(() => null), decode(main)]);
+  coming.catch(() => { /* told below */ });
   const name = String(gl.getParameter(gl.RENDERER)), more = name.includes("WebGL") && gl.getExtension("WEBGL_debug_renderer_info"), weak = /intel|swiftshader|llvmpipe|basic render|mali-[4t]|mali-g[35]|adreno\D*[3-6][01]\d/i.test(more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : name);
   const small = Math.min(innerWidth, innerHeight) < 600;
   // the graphics card prepares the shaders while the town is being built
@@ -202,10 +273,6 @@ export async function town(cv, signal, redraw) {
   }
   await pause();
   const bodies = [load(world), load(letters.done())];
-  for (const body of bodies) for (const part of body.still) {
-    part.min = part.lo.map((v) => v - 0.4);
-    part.max = part.hi.map((v) => v + 0.4);
-  }
   world.v = world.i = null; // the graphics card has them now
 
   /* ---------- Drawings: signs and posters, then the faces of the words, then a square for Lumi ---------- */
@@ -337,6 +404,16 @@ export async function town(cv, signal, redraw) {
     countInRun += length;
   };
 
+  const camera = streetView(bodies);
+  /** Where a point of the town is on the screen, in CSS pixels. */
+  const project = ([x, y, z]) => {
+    const depth = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
+    const u = VP[0] * x + VP[4] * y + VP[8] * z + VP[12];
+    const v = VP[1] * x + VP[5] * y + VP[9] * z + VP[13];
+    return [(u / depth / 2 + 0.5) * W, (0.5 - v / depth / 2) * H, depth];
+  };
+  const pick = signPicker(signs, project);
+
   return {
     size,
     get reduced() { return scale < 1; },
@@ -352,12 +429,11 @@ export async function town(cv, signal, redraw) {
     get lazy() { return lazy; },
     /** Too slow even for the smallest picture while the page moves. */
     get tired() { return tired; },
-    /** Where a point of the town is on the screen, in CSS pixels. */
-    project([x, y, z]) { const c = [0, 1, 3].map((r) => VP[r] * x + VP[4 + r] * y + VP[8 + r] * z + VP[12 + r]); return [(c[0] / c[2] / 2 + 0.5) * W, (0.5 - c[1] / c[2] / 2) * H, c[2]]; },
+    project,
     /** The place over a sign, for its translation. */
     tip(s) { return this.project(s.c.map((v, i) => v + s.v[i] * (s.h / 2 + 0.25))); },
     /** The sign under the pointer. */
-    sign(x, y) { return signs.find((s) => { const at = (a, b) => this.project([0, 1, 2].map((i) => s.c[i] + s.u[i] * a * (s.w / 2 + 0.3) + s.v[i] * b * (s.h / 2 + 0.2))), a = at(-1, 1), b = at(1, -1); return a[2] > 1 && a[2] < 60 && x > a[0] && x < b[0] && y > Math.min(a[1], b[1]) && y < Math.max(a[1], b[1]); }); },
+    sign(x, y) { return pick(x, y, VP, W, H); },
     /** `cam`: eye, at, fov, shift; `day` 0..1; `cat`: x, y, z, size, squash, tilt, pose; `planks`: 0..1 each; `cup`: 0..1; `going`: this frame follows right after the last one. */
     draw({ cam, day, lighting, cat, planks, cup, time, going = false, rest = false }) {
       if (gl.isContextLost()) return;
@@ -365,8 +441,10 @@ export async function town(cv, signal, redraw) {
         resting = true;
         size(weak ? 0.75 : 1);
       } else judge(going);
-      const o = lighting, [ex, ey, ez] = cam.eye, aspect = W / H, px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / H / dots, detailPx = px * dots / detailDots; VP = mul(lens(cam.fov, aspect, ...cam.shift), look(cam.eye, cam.at));
-      const reach = clamp(Math.hypot(ex - cam.at[0], ey - cam.at[1], ez - cam.at[2]) * 0.86, 15, 56);
+      const o = lighting, [ex, , ez] = cam.eye, aspect = W / H;
+      const view = camera(cam, W, H, dots, detailDots);
+      const { px, detailPx, reach } = view;
+      VP = view.matrix;
       const c = [cam.at[0], 0, 0]; let SP = mul(new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -1 / 90, 0, 0, 0, -1, 1]), look([c[0] + o.L[0] * 90, o.L[1] * 90, o.L[2] * 90], c));
 
       // Align both light-space axes to shadow texels after rotation.
@@ -406,14 +484,6 @@ export async function town(cv, signal, redraw) {
           }
         }
       };
-      for (const b of bodies) for (const p of b.still) {
-        p.seen = sees(VP, p.min, p.max);
-        if (!p.seen) continue;
-        const x = Math.max(p.lo[0] - ex, 0, ex - p.hi[0]);
-        const y = Math.max(p.lo[1] - ey, 0, ey - p.hi[1]);
-        const z = Math.max(p.lo[2] - ez, 0, ez - p.hi[2]);
-        p.close = detailPx * Math.hypot(x, y, z) < NEAR;
-      }
       const pc = cells.get(cat.pose), turn = Math.atan2(ex - cat.x, ez - cat.z) * 0.7, me = place(cat.x, cat.y - cat.size * 0.1, cat.z, cat.size * (2 - cat.squash), cat.size * cat.squash, turn, cat.tilt), R = [pc.u, pc.v, pc.w, pc.h];
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
 

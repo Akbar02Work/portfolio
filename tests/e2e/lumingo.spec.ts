@@ -25,15 +25,41 @@ const order = async (page: Page, words: string[]) => {
   }
 };
 
-test("Lumingo town: what was right at the start stays in the order, only the rest goes back", async ({ page }) => {
+test("Lumingo town accepts each language's coffee orders and keeps a correct prefix after a mistake", async ({ page }) => {
   await plain(page);
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => localStorage.removeItem("lumingo-town"));
   await open(page); await at(page, 6.7);
   await order(page, ["hola", "cafe", "quisiera", "favor"]);
   await expect(page.locator(".tell")).toHaveText("Good start. “Можно” comes next.");
   await expect(page.locator(".line .chip")).toHaveText(["Здравствуйте!"]);
   await order(page, ["quisiera", "favor", "cafe"]); // Russian allows more than one order
   await expect(page.locator(".order")).toHaveClass(/done/);
+
+  const permutations = (words: string[]): string[][] => words.length === 0 ? [[]] :
+    words.flatMap((w) => permutations(words.filter((other) => other !== w)).map((tail) => [w, ...tail]));
+  const basic = ["hola", "quisiera", "cafe", "favor"];
+  for (const lang of ["en", "ru"]) {
+    const accepted = lang === "en" ? [basic, ["hola", "favor", "quisiera", "cafe"], ["hola", "quisiera", "favor", "cafe"]] : [basic];
+    const wrong = permutations(basic).filter((words) => !accepted.some((v) => v.join() === words.join()));
+    for (const phrase of accepted) {
+      await page.goto("/creative/lumingo?lang=" + lang); await ready(page); await at(page, 6.7);
+      const card = page.locator(".order.open");
+      await expect(card.locator(".tray .chip:enabled")).toHaveCount(4);
+      if (phrase === basic) {
+        // Take the words back by hand before the automatic correction. No timer to race.
+        const mistakes = await card.evaluate((el, attempts) => attempts.map((words) => {
+          for (const word of words) el.querySelector<HTMLButtonElement>(`.tray .chip[data-w=${word}]`)!.click();
+          const valid = el.classList.contains("done"), line = el.querySelectorAll<HTMLButtonElement>(".line .chip");
+          for (const chip of line) chip.click();
+          return valid || line.length !== 4 ? words.join(" ") : null;
+        }).filter(Boolean), wrong);
+        expect(mistakes, lang).toEqual([]);
+      }
+      await order(page, phrase);
+      await expect(page.locator(".order"), `${lang}: ${phrase}`).toHaveClass(/done/);
+    }
+  }
 });
 
 test("Lumingo town remembers its guest: the coffee, the bridge and the next task", async ({ page }) => {
@@ -94,14 +120,22 @@ test("Lumingo house: a floor opens by its name or its room, one at a time", asyn
 test("Lumingo town: the minutes of a day decide if the bridge is enough", async ({ page }) => {
   await plain(page);
   await open(page); await at(page, 8.6);
-  const sum = async (m: string) => { await page.locator("#m").fill(m); return [await page.locator(".sum b").textContent(), (await page.locator(".verdict").textContent())!.trim()]; };
-  const short = await sum("25"), closer = await sum("30"), enough = await sum("40"), more = await sum("50");
-  expect([short[0], closer[0], enough[0], more[0]]).toEqual(["130", "156", "209", "261"]);
-  expect([short[1], closer[1], enough[1], more[1]]).toEqual(["50 hours short. Study 35 minutes a day and you will make it", "24 hours short. Study 35 minutes a day and you will make it", "Your hours add up to B1", "Your hours add up to B1"]);
+  const range = page.locator("#m");
+  const minutes = Array.from({ length: 11 }, (_, i) => 10 + 5 * i);
+  for (const m of [...minutes, ...minutes.slice(0, -1).reverse()]) {
+    await range.fill(String(m));
+    const hours = Math.round(m * 365 / 70); // six days per week
+    const verdict = m >= 35 ? "Your hours add up to B1" : `${180 - hours} hours short. Study 35 minutes a day and you will make it`;
+    await expect(page.locator(".sum b")).toHaveText(String(hours));
+    await expect(page.locator(".verdict")).toHaveText(verdict);
+    await expect(range).toHaveAttribute("aria-valuetext", `${m} minutes a day, ${hours} hours in a year. ${verdict}`);
+  }
 });
 
 test("Lumingo town works without WebGL and without motion", { tag: "@compat" }, async ({ page }) => {
   await plain(page);
+  const meshes: string[] = [];
+  page.on("request", (req) => { if (/\/town-(work|build)\.js$/.test(req.url())) meshes.push(req.url()); });
   await page.addInitScript(() => localStorage.setItem("locale", "ru"));
   await open(page); await expect(page.locator(".town")).toHaveClass(/plain/);
   await at(page, 1.7);
@@ -109,6 +143,7 @@ test("Lumingo town works without WebGL and without motion", { tag: "@compat" }, 
   await expect.poll(() => page.locator(".still").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await at(page, 6.7); await order(page, ["hola", "quisiera", "cafe", "favor"]);
   await expect(page.locator(".order")).toHaveClass(/done/);
+  expect(meshes).toEqual([]);
 });
 
 test("Lumingo app isolates a failed texture and offers the app if both images fail", async ({ page }) => {
