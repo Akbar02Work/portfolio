@@ -26,12 +26,16 @@ export function Modal({ open, onDismiss, label, descriptionId, className, childr
   useIsomorphicLayoutEffect(() => {
     const el = ref.current;
     if (!visible || !el) return;
+    // Locking hides a classic scrollbar. Hold its width so the page behind doesn't move.
+    const gap = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+    document.body.style.setProperty("--scrollbar-gap", `${gap}px`);
     document.body.setAttribute("data-scroll-locked", "");
     if (el.showModal) el.showModal();
     else el.open = true;
     return () => {
       el.close?.();
       document.body.removeAttribute("data-scroll-locked");
+      document.body.style.removeProperty("--scrollbar-gap");
       const target = returnFocusRef?.current;
       if (target?.isConnected && target.offsetParent !== null) target.focus({ preventScroll: true });
     };

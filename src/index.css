@@ -165,6 +165,8 @@
 @media (max-width: 760px), (max-height: 620px) { .site-navbar-row { height: 54px; } .mobile-menu-header { height: calc(54px + var(--safe-top)); } }
 main, footer { padding-left: var(--safe-left); padding-right: var(--safe-right); }
 html:has(body[data-scroll-locked]), body[data-scroll-locked] { overflow: hidden; }
+body[data-scroll-locked] { padding-right: var(--scrollbar-gap); }
+body[data-scroll-locked] .site-navbar.fixed { padding-right: calc(var(--safe-right) + var(--scrollbar-gap)); }
 .site-modal {
   position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none;
   margin: 0; overflow: hidden; border: 0; color: inherit;
