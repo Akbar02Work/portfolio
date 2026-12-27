@@ -235,3 +235,5 @@ html.instant-styles *::after { transition: none !important; }
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
+
+[data-jumping] > [data-loop-index] { transition: none; }

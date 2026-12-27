@@ -1,326 +1,219 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 import { prefersReducedMotion } from "@/lib/motion";
 
-const LOOP_COPIES = 3;
 const OMEGA = 12;
 const REST_DIST = 0.5;
 const REST_VEL = 12;
 const DRAG_THRESHOLD = 5;
 const FLICK_VELOCITY = 0.35;
 
-const wrapRealIndex = (index: number, total: number): number =>
-  total <= 0 ? 0 : ((index % total) + total) % total;
-
-export const toMiddleIndex = (loopIndex: number, total: number): number =>
-  total <= 1 ? 0 : total + wrapRealIndex(loopIndex, total);
-
-/** Exact closed-form critically damped spring step (zero sub-stepping drift). */
-const stepCriticallyDampedSpring = (pos: number, vel: number, target: number, dt: number) => {
-  const x0 = pos - target, decay = Math.exp(-OMEGA * dt);
-  return {
-    pos: target + (x0 + (vel + OMEGA * x0) * dt) * decay,
-    vel: (vel - OMEGA * (vel + OMEGA * x0) * dt) * decay,
+/** A physical slide belongs to one of three consecutive copies. Only the middle one is permanent. */
+function connectCarousel(el: HTMLDivElement, total: number, select: (index: number) => void) {
+  const events = new AbortController(), { signal } = events;
+  const slides = [...el.querySelectorAll<HTMLElement>("[data-loop-index]")];
+  const middle = (index: number) => total + index % total;
+  let active = total, targets: number[] = [], copyWidth = 0, maxScroll = 0;
+  let frame = 0, freeze = 0, scrollFrame = 0, settleFrame = 0, settleTimer = 0;
+  let pos = 0, velocity = 0, lastTime = 0;
+  const activate = (index: number) => { active = index; select(index); };
+  const measure = () => {
+    const origin = (slides[0]?.offsetParent === el ? 0 : el.offsetLeft) + el.clientWidth / 2;
+    targets = slides.map((slide) => slide.offsetLeft + slide.offsetWidth / 2 - origin);
+    copyWidth = targets[total]! - targets[0]!;
+    maxScroll = el.scrollWidth - el.clientWidth;
   };
-};
+  const closest = () => {
+    const x = el.scrollLeft;
+    let lo = 0, hi = targets.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (x > (targets[mid]! + targets[mid + 1]!) / 2) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    frame = velocity = 0;
+  };
+  const cancelSettle = () => {
+    clearTimeout(settleTimer);
+    cancelAnimationFrame(settleFrame);
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
+  };
 
-type Metrics = { nodes: HTMLElement[]; targets: number[]; indices: number[]; copyWidth: number; maxScroll: number };
-type Motion = { frame: number | null; pos: number; vel: number; target: number; lastTime: number; onDone?: () => void };
+  // Suppress scroll echoes and CSS transitions for the jump, never user input.
+  const recenter = (index: number, offset = 0) => {
+    const selected = middle(index), previous = el.scrollLeft;
+    cancelAnimationFrame(freeze);
+    el.dataset.jumping = "";
+    el.scrollLeft = targets[selected]! + offset;
+    if (frame) pos += el.scrollLeft - previous;
+    activate(selected);
+    freeze = requestAnimationFrame(() => {
+      freeze = requestAnimationFrame(() => { delete el.dataset.jumping; freeze = 0; });
+    });
+  };
+  const atRest = () => Math.abs(targets[active]! - pos) < REST_DIST && Math.abs(velocity) < REST_VEL;
+  const finish = () => {
+    stop();
+    if (active !== middle(active)) recenter(active);
+    else el.scrollLeft = targets[active]!;
+  };
+  const tick = (now: number) => {
+    // Exact critically damped spring. Retargeting keeps its current position and velocity.
+    const dt = Math.min(0.064, Math.max(0, (now - lastTime) / 1000)), decay = Math.exp(-OMEGA * dt);
+    const target = targets[active]!, delta = pos - target, slope = velocity + OMEGA * delta;
+    lastTime = now;
+    pos = target + (delta + slope * dt) * decay;
+    velocity = (velocity - OMEGA * slope * dt) * decay;
+    if (atRest()) return finish();
+    el.scrollLeft = pos;
+    frame = requestAnimationFrame(tick);
+  };
+  const focus = (index: number) => {
+    if (targets[index] === undefined || (frame && index === active)) return;
+    cancelSettle();
+    activate(index);
+    if (!frame) { pos = el.scrollLeft; lastTime = performance.now(); }
+    if (prefersReducedMotion() || atRest()) finish();
+    else if (!frame) frame = requestAnimationFrame(tick);
+  };
+  const step = (direction: -1 | 1) => {
+    let from = frame ? active : closest();
+    if (targets[from + direction] === undefined) {
+      let offset = el.scrollLeft - targets[from]!;
+      const destination = targets[middle(from)]! + offset;
+      if (copyWidth > 0 && maxScroll > 0) {
+        if (destination < 0) offset += copyWidth;
+        if (destination > maxScroll) offset -= copyWidth;
+      }
+      recenter(from, offset);
+      from = middle(from);
+    }
+    focus(from + direction);
+  };
+
+  const settle = () => {
+    const index = closest();
+    if (index !== middle(index)) recenter(index, el.scrollLeft - targets[index]!);
+    focus(middle(index));
+  };
+  const scheduleSettle = () => {
+    if (frame || freeze || el.dataset.dragging) return;
+    clearTimeout(settleTimer);
+    cancelAnimationFrame(settleFrame);
+    settleTimer = window.setTimeout(() => {
+      let stable = 0, last = el.scrollLeft;
+      const check = () => {
+        stable = Math.abs(el.scrollLeft - last) < REST_DIST ? stable + 1 : 0;
+        last = el.scrollLeft;
+        if (stable >= 4) settle();
+        else settleFrame = requestAnimationFrame(check);
+      };
+      settleFrame = requestAnimationFrame(check);
+    }, 48);
+  };
+  el.addEventListener("scroll", () => {
+    if (frame || freeze || scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      if (frame || freeze) return;
+      activate(closest());
+      scheduleSettle();
+    });
+  }, { passive: true, signal });
+  el.addEventListener("scrollend", scheduleSettle, { signal });
+
+  let pointer: number | null = null, startX = 0, startLeft = 0, startSlide = 0, lastX = 0, lastMove = 0, speed = 0;
+  let swallowTimer = 0;
+  const swallow = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
+  el.addEventListener("pointerdown", (e) => {
+    if (e.target instanceof Element && e.target.closest("video, [data-no-drag]")) return;
+    cancelSettle();
+    stop();
+    if (e.pointerType !== "mouse" || e.button !== 0 || !e.isPrimary) return;
+    pointer = e.pointerId;
+    startX = lastX = e.clientX; lastMove = e.timeStamp;
+    startLeft = el.scrollLeft; startSlide = closest();
+  }, { signal });
+  el.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== pointer) return;
+    const dx = e.clientX - startX;
+    if (!el.dataset.dragging) {
+      if (Math.abs(dx) < DRAG_THRESHOLD) return;
+      try { el.setPointerCapture(e.pointerId); } catch { /* Continue without capture. */ }
+      el.dataset.dragging = "true";
+      cancelSettle();
+      stop();
+    }
+    speed = (e.clientX - lastX) / Math.max(1, e.timeStamp - lastMove);
+    lastX = e.clientX; lastMove = e.timeStamp;
+    if (copyWidth > 0 && maxScroll > copyWidth) {
+      if (startLeft - dx < copyWidth * 0.25) startLeft += copyWidth;
+      else if (startLeft - dx > maxScroll - copyWidth * 0.25) startLeft -= copyWidth;
+    }
+    el.scrollLeft = startLeft - dx;
+  }, { signal });
+  const release = (e: PointerEvent) => {
+    if (pointer !== e.pointerId) return;
+    pointer = null;
+    if (!el.dataset.dragging) return;
+    delete el.dataset.dragging;
+    if (e.type !== "pointerup") return settle();
+    clearTimeout(swallowTimer);
+    el.addEventListener("click", swallow, { capture: true, once: true, signal });
+    swallowTimer = window.setTimeout(() => el.removeEventListener("click", swallow, true), 80);
+    if (e.timeStamp - lastMove <= 90 && Math.abs(speed) > FLICK_VELOCITY && closest() === startSlide) {
+      velocity = -speed * 1000;
+      step(speed < 0 ? 1 : -1);
+    } else settle();
+  };
+  el.addEventListener("pointerup", release, { signal });
+  el.addEventListener("pointercancel", release, { signal });
+  el.addEventListener("lostpointercapture", release, { signal });
+  el.addEventListener("dragstart", (e) => e.preventDefault(), { signal });
+
+  const resize = () => {
+    const previous = targets[active];
+    measure();
+    if (el.dataset.dragging || previous === targets[active]) return;
+    cancelSettle();
+    stop();
+    recenter(active);
+  };
+  resize();
+  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+  observer?.observe(el, { box: "border-box" });
+  if (slides[0]) observer?.observe(slides[0]);
+  if (!observer) window.addEventListener("resize", resize, { signal });
+
+  return { focus, step, disconnect() {
+    events.abort(); observer?.disconnect();
+    cancelSettle(); stop(); clearTimeout(swallowTimer); cancelAnimationFrame(freeze);
+    delete el.dataset.jumping;
+    delete el.dataset.dragging;
+  } };
+}
 
 export const useLoopCarousel = (total: number, ready = true) => {
-  const loopCopies = total === 1 ? 1 : LOOP_COPIES;
-  const middleStart = total === 1 ? 0 : total;
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const api = useRef<ReturnType<typeof connectCarousel> | null>(null);
+  const middleStart = total > 1 ? total : 0;
   const [activeLoopIndex, setActiveLoopIndex] = useState(middleStart);
-  const activeIndex = wrapRealIndex(activeLoopIndex, total);
-
-  const stateRef = useRef({
-    metrics: { nodes: [], targets: [], indices: [], copyWidth: 0, maxScroll: 0 } as Metrics,
-    motion: { frame: null, pos: 0, vel: 0, target: 0, lastTime: 0 } as Motion,
-    jumping: false, dragging: false, animatingTo: null as number | null,
-    settleTimer: 0, settleRaf: 0, freezeRaf: 0, activeLoop: middleStart,
-  });
-  stateRef.current.activeLoop = activeLoopIndex;
-
-  const ctrl = useRef({
-    total, loopCopies, middleStart,
-    applyActive: (loopIndex: number) => {
-      if (ctrl.current.total > 0) setActiveLoopIndex(loopIndex);
-    },
-    measure: (): Metrics => {
-      const el = scrollerRef.current;
-      if (!el) return stateRef.current.metrics;
-      const nodes = Array.from(el.querySelectorAll<HTMLElement>("[data-loop-index]"));
-      const half = el.clientWidth / 2;
-      const baseOffset = nodes[0]?.offsetParent === el ? 0 : el.offsetLeft;
-      const targets: number[] = [], indices: number[] = [];
-      for (const node of nodes) {
-        const idx = Number(node.dataset.loopIndex);
-        if (!Number.isFinite(idx)) continue;
-        targets.push(node.offsetLeft - baseOffset + node.offsetWidth / 2 - half); indices.push(idx);
-      }
-      const n = ctrl.current.total;
-      const copyWidth = n > 1 && targets.length >= n * 2 ? targets[n]! - targets[0]! : 0;
-      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-      return (stateRef.current.metrics = { nodes, targets, indices, copyWidth, maxScroll });
-    },
-    getTarget: (loopIndex: number) => {
-      let m = stateRef.current.metrics;
-      if (!m.targets.length) m = ctrl.current.measure();
-      const pos = m.indices.indexOf(loopIndex);
-      return pos >= 0 ? m.targets[pos] : null;
-    },
-    findClosest: () => {
-      const el = scrollerRef.current;
-      if (!el) return ctrl.current.middleStart;
-      let m = stateRef.current.metrics;
-      if (!m.targets.length) m = ctrl.current.measure();
-      const left = el.scrollLeft;
-      let best = ctrl.current.middleStart, bestDist = Infinity;
-      for (let i = 0; i < m.targets.length; i++) {
-        const dist = Math.abs(m.targets[i]! - left);
-        if (dist < bestDist) { bestDist = dist; best = m.indices[i]!; }
-      }
-      return best;
-    },
-    cancelAnimation: () => {
-      const m = stateRef.current.motion;
-      if (m.frame != null) cancelAnimationFrame(m.frame);
-      m.frame = null; m.vel = 0; m.onDone = undefined;
-      stateRef.current.animatingTo = null;
-    },
-    cancelSettle: () => {
-      window.clearTimeout(stateRef.current.settleTimer);
-      cancelAnimationFrame(stateRef.current.settleRaf);
-      stateRef.current.settleTimer = 0; stateRef.current.settleRaf = 0;
-    },
-    teleport: (el: HTMLElement, nextLeft: number, targetLoop: number, shiftMotion = false) => {
-      const s = stateRef.current;
-      const nodes = s.metrics.nodes.length ? s.metrics.nodes : Array.from(el.querySelectorAll<HTMLElement>("[data-loop-index]"));
-      cancelAnimationFrame(s.freezeRaf);
-      s.jumping = true;
-      const prevLeft = el.scrollLeft;
-      for (const node of nodes) node.style.transition = "none";
-      el.scrollLeft = nextLeft;
-      if (shiftMotion && s.motion.frame != null) s.motion.pos += el.scrollLeft - prevLeft;
-      ctrl.current.applyActive(targetLoop);
-      s.freezeRaf = requestAnimationFrame(() => {
-        s.freezeRaf = requestAnimationFrame(() => {
-          for (const node of nodes) node.style.transition = "";
-          s.jumping = false;
-        });
-      });
-    },
-    runSpring: (el: HTMLElement, nextLeft: number, onDone?: () => void) => {
-      const s = stateRef.current, motion = s.motion;
-      if (prefersReducedMotion()) { ctrl.current.cancelAnimation(); el.scrollLeft = nextLeft; onDone?.(); return; }
-      if (motion.frame == null) { motion.pos = el.scrollLeft; motion.lastTime = performance.now(); }
-      motion.target = nextLeft; motion.onDone = onDone;
-      if (Math.abs(nextLeft - motion.pos) < REST_DIST && Math.abs(motion.vel) < REST_VEL) {
-        ctrl.current.cancelAnimation(); el.scrollLeft = nextLeft; onDone?.(); return;
-      }
-      if (motion.frame != null) return;
-      const tick = (now: number) => {
-        const dt = Math.min(0.064, Math.max(0, (now - motion.lastTime) / 1000));
-        motion.lastTime = now;
-        const next = stepCriticallyDampedSpring(motion.pos, motion.vel, motion.target, dt);
-        motion.pos = next.pos; motion.vel = next.vel;
-        const atRest = Math.abs(motion.target - motion.pos) < REST_DIST && Math.abs(motion.vel) < REST_VEL;
-        if (atRest) motion.pos = motion.target;
-        const max = s.metrics.maxScroll;
-        el.scrollLeft = max > 0 ? Math.max(0, Math.min(max, motion.pos)) : motion.pos;
-        if (!atRest) { motion.frame = requestAnimationFrame(tick); return; }
-        motion.frame = null; motion.vel = 0; s.animatingTo = null;
-        const done = motion.onDone; motion.onDone = undefined; done?.();
-      };
-      motion.frame = requestAnimationFrame(tick);
-    },
-    animateThroughBuffer: (loopIndex: number) => {
-      const el = scrollerRef.current, nextLeft = ctrl.current.getTarget(loopIndex);
-      if (!el || nextLeft == null) return;
-      stateRef.current.animatingTo = loopIndex;
-      ctrl.current.applyActive(loopIndex);
-      ctrl.current.runSpring(el, nextLeft, () => {
-        const middle = toMiddleIndex(loopIndex, ctrl.current.total);
-        if (middle === loopIndex) return;
-        const middleLeft = ctrl.current.getTarget(middle);
-        if (middleLeft != null) ctrl.current.teleport(el, middleLeft, middle);
-      });
-    },
-    rebaseToMiddle: (loopIndex: number) => {
-      const el = scrollerRef.current, middle = toMiddleIndex(loopIndex, ctrl.current.total);
-      if (!el || middle === loopIndex) return middle;
-      const from = ctrl.current.getTarget(loopIndex), to = ctrl.current.getTarget(middle);
-      if (from == null || to == null) return middle;
-      const { copyWidth, maxScroll } = stateRef.current.metrics;
-      let shifted = el.scrollLeft + (to - from);
-      if (copyWidth > 0 && maxScroll > 0) {
-        while (shifted < 0) shifted += copyWidth;
-        while (shifted > maxScroll) shifted -= copyWidth;
-      }
-      ctrl.current.teleport(el, shifted, middle, true);
-      return middle;
-    },
-    settleToClosest: () => {
-      const el = scrollerRef.current, c = ctrl.current, s = stateRef.current;
-      if (!el || c.total <= 1 || s.jumping) return;
-      c.cancelAnimation();
-      const closest = c.findClosest(), target = toMiddleIndex(closest, c.total);
-      if (closest !== target) {
-        const from = c.getTarget(closest), to = c.getTarget(target);
-        if (from != null && to != null) c.teleport(el, to + (el.scrollLeft - from), target);
-        else c.applyActive(target);
-      } else c.applyActive(target);
-      const nextLeft = c.getTarget(target);
-      if (nextLeft == null || Math.abs(nextLeft - el.scrollLeft) < REST_DIST) return;
-      s.animatingTo = target;
-      c.runSpring(el, nextLeft);
-    },
-    scheduleSettle: () => {
-      const c = ctrl.current, s = stateRef.current;
-      c.cancelSettle();
-      s.settleTimer = window.setTimeout(() => {
-        const el = scrollerRef.current;
-        if (!el || s.jumping) return;
-        let stable = 0, last = el.scrollLeft;
-        const check = () => {
-          const cur = scrollerRef.current;
-          if (!cur || s.jumping) return;
-          if (Math.abs(cur.scrollLeft - last) < REST_DIST) { if (++stable >= 4) { c.settleToClosest(); return; } }
-          else { stable = 0; last = cur.scrollLeft; }
-          s.settleRaf = requestAnimationFrame(check);
-        };
-        s.settleRaf = requestAnimationFrame(check);
-      }, 48);
-    },
-  });
-  ctrl.current.total = total;
-  ctrl.current.loopCopies = loopCopies;
-  ctrl.current.middleStart = middleStart;
-
-  const step = useCallback((direction: -1 | 1) => {
-    const c = ctrl.current, s = stateRef.current;
-    if (c.total <= 1) return;
-    const base = s.animatingTo ?? c.findClosest();
-    c.cancelSettle();
-    const next = base + direction;
-    const from = next < 0 || next >= c.total * c.loopCopies ? c.rebaseToMiddle(base) : base;
-    c.animateThroughBuffer(from + direction);
-  }, []);
-
-  const focusLoopIndex = useCallback((loopIndex: number) => {
-    const c = ctrl.current, s = stateRef.current;
-    if (c.total <= 1 || s.jumping || loopIndex === s.animatingTo) return;
-    // Animate to the copy the user clicked. Recenter only after it arrives.
-    c.cancelSettle();
-    c.animateThroughBuffer(loopIndex);
-  }, []);
-
   useIsomorphicLayoutEffect(() => {
-    const el = scrollerRef.current, c = ctrl.current;
-    if (!ready || !el || total === 0) return;
-    c.measure();
-    const left = c.getTarget(middleStart);
-    if (left != null) { c.cancelAnimation(); c.teleport(el, left, middleStart); }
-  }, [middleStart, total, ready]);
-
-  useEffect(() => {
-    const el = scrollerRef.current, c = ctrl.current, s = stateRef.current;
-    if (!ready || !el || total === 0) return;
-    let scrollFrame = 0;
-    let pointerId: number | null = null, startX = 0, startLeft = 0, startLoop = 0, lastX = 0, lastTime = 0, velocity = 0, moved = false, swallowTimer = 0;
-    const swallowClick = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
-    const clearSwallow = () => { window.clearTimeout(swallowTimer); el.removeEventListener("click", swallowClick, { capture: true }); };
-
-    const onScroll = () => {
-      if (scrollFrame || s.jumping || s.animatingTo != null) return;
-      scrollFrame = requestAnimationFrame(() => {
-        scrollFrame = 0;
-        if (s.jumping || s.animatingTo != null) return;
-        c.applyActive(c.findClosest());
-        if (!s.dragging) c.scheduleSettle();
-      });
-    };
-    const onScrollEnd = () => { if (!s.jumping && !s.dragging && s.animatingTo == null) c.scheduleSettle(); };
-    const onResize = () => {
-      // The old scroll offset can point at a different slide after a breakpoint change.
-      const active = s.animatingTo ?? s.activeLoop;
-      const previous = c.getTarget(active);
-      c.measure();
-      if (s.dragging || c.getTarget(active) === previous) return;
-      const middle = toMiddleIndex(active, c.total);
-      const left = c.getTarget(middle);
-      if (left == null) return;
-      c.cancelSettle();
-      c.cancelAnimation();
-      c.teleport(el, left, middle);
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.target instanceof Element && e.target.closest("video, [data-no-drag]")) return;
-      c.cancelSettle();
-      if (s.animatingTo != null) c.cancelAnimation();
-      if (total <= 1 || e.pointerType !== "mouse" || e.button !== 0 || !e.isPrimary) return;
-      pointerId = e.pointerId; startX = lastX = e.clientX; lastTime = e.timeStamp;
-      startLeft = el.scrollLeft; startLoop = c.findClosest(); velocity = 0; moved = false;
-    };
-    const onPointerMove = (e: PointerEvent) => {
-      if (pointerId !== e.pointerId) return;
-      const dx = e.clientX - startX;
-      if (!moved) {
-        if (Math.abs(dx) < DRAG_THRESHOLD) return;
-        try { el.setPointerCapture(e.pointerId); } catch { /* Continue without capture. */ }
-        moved = true; s.dragging = true; el.dataset.dragging = "true"; c.cancelSettle(); c.cancelAnimation();
-      }
-      velocity = (e.clientX - lastX) / Math.max(1, e.timeStamp - lastTime);
-      lastX = e.clientX; lastTime = e.timeStamp;
-      let next = startLeft - dx;
-      const { copyWidth, maxScroll } = s.metrics;
-      if (copyWidth > 0 && maxScroll > copyWidth) {
-        if (next < copyWidth * 0.25) { next += copyWidth; startLeft += copyWidth; }
-        else if (next > maxScroll - copyWidth * 0.25) { next -= copyWidth; startLeft -= copyWidth; }
-      }
-      el.scrollLeft = next;
-    };
-    const onPointerEnd = (e: PointerEvent) => {
-      if (pointerId !== e.pointerId) return;
-      pointerId = null;
-      if (!moved) return;
-      s.dragging = false; delete el.dataset.dragging;
-      if (e.type !== "pointerup") { c.settleToClosest(); return; }
-      clearSwallow();
-      el.addEventListener("click", swallowClick, { capture: true, once: true });
-      swallowTimer = window.setTimeout(clearSwallow, 80);
-      if (e.timeStamp - lastTime <= 90 && Math.abs(velocity) > FLICK_VELOCITY && c.findClosest() === startLoop) {
-        if (s.motion.frame == null) s.motion.vel = -velocity * 1000;
-        step(velocity < 0 ? 1 : -1);
-      } else c.settleToClosest();
-    };
-    const preventDrag = (e: DragEvent) => e.preventDefault();
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onResize);
-    ro?.observe(el, { box: "border-box" });
-    if (s.metrics.nodes[0]) ro?.observe(s.metrics.nodes[0]);
-    if (!ro) window.addEventListener("resize", onResize);
-    el.addEventListener("scroll", onScroll, { passive: true });
-    el.addEventListener("scrollend", onScrollEnd);
-    el.addEventListener("pointerdown", onPointerDown);
-    if (total > 1) {
-      el.addEventListener("pointermove", onPointerMove);
-      el.addEventListener("pointerup", onPointerEnd);
-      el.addEventListener("pointercancel", onPointerEnd);
-      el.addEventListener("lostpointercapture", onPointerEnd);
-      el.addEventListener("dragstart", preventDrag);
-    }
-    return () => {
-      clearSwallow(); cancelAnimationFrame(scrollFrame); cancelAnimationFrame(s.freezeRaf);
-      ro?.disconnect();
-      if (!ro) window.removeEventListener("resize", onResize);
-      el.removeEventListener("scroll", onScroll); el.removeEventListener("scrollend", onScrollEnd);
-      el.removeEventListener("pointerdown", onPointerDown); el.removeEventListener("pointermove", onPointerMove);
-      el.removeEventListener("pointerup", onPointerEnd); el.removeEventListener("pointercancel", onPointerEnd);
-      el.removeEventListener("lostpointercapture", onPointerEnd); el.removeEventListener("dragstart", preventDrag);
-      delete el.dataset.dragging; s.dragging = false; c.cancelSettle(); c.cancelAnimation();
-    };
-  }, [step, total, ready]);
-
-  return { scrollerRef, activeIndex, activeLoopIndex, loopCopies, middleStart, step, focusLoopIndex };
+    const el = scrollerRef.current;
+    if (!ready || !el) return;
+    if (total <= 1) { setActiveLoopIndex(0); return; }
+    api.current = connectCarousel(el, total, setActiveLoopIndex);
+    return () => { api.current?.disconnect(); api.current = null; };
+  }, [total, ready]);
+  return {
+    scrollerRef, activeIndex: total ? activeLoopIndex % total : 0, activeLoopIndex,
+    loopCopies: total > 1 ? 3 : 1, middleStart,
+    step: (direction: -1 | 1) => api.current?.step(direction),
+    focusLoopIndex: (index: number) => api.current?.focus(index),
+  };
 };

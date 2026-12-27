@@ -14,7 +14,7 @@ import Index from "@/pages/Index";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
-import { toMiddleIndex, useLoopCarousel } from "@/hooks/useLoopCarousel";
+import { useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { copyText } from "@/lib/clipboard";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import ProjectGallery from "@/components/project/ProjectGallery";
@@ -38,6 +38,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   document.documentElement.classList.remove("instant-styles", "dark");
   localStorage.clear();
 });
@@ -328,7 +329,17 @@ describe("Content", () => {
     act(() => vi.advanceTimersByTime(150));
     expect(Math.sign(strip.scrollLeft - total * 100)).toBe(Math.sign(target - total));
     act(() => vi.advanceTimersByTime(1500));
-    expect(strip).toHaveAttribute("data-active", String(toMiddleIndex(target, total)));
+    expect(strip).toHaveAttribute("data-active", String(total + target % total));
+
+    // At either seam a second selection must work immediately, even before the next paint.
+    const media = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({ ...media(query), matches: query.includes("reduced-motion") }));
+    for (let i = 0; i < 3 * total; i++) {
+      fireEvent.click(screen.getByText(String(i)));
+      const expected = total + i % total;
+      expect(strip, `copy ${i} of ${total}`).toHaveAttribute("data-active", String(expected));
+      expect(strip.scrollLeft).toBe(expected * 100);
+    }
   });
 
   it("the film goes on from the same second when the theme changes", () => {
