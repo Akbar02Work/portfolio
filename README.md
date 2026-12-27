@@ -78,11 +78,12 @@ them, `place.js` keeps the reader’s place when the window changes its width an
 the way back from a project, `rail.js` is the scrollbar. The version switch opens the
 same page of the other version from its start.
 
-Business builds route-specific EN/RU metadata and `dist/sitemap.xml` from the
-public catalog. The EN/RU home pages also ship their markup, rendered at build
-time from `src/entry-server.tsx`, and the client hydrates it. Project pages carry
-metadata only. State that depends on storage or media queries starts from the
-server value during hydration (`src/lib/hydration.ts`). Unknown routes return
+Business renders the EN/RU home and project pages at build time from
+`src/entry-server.tsx`. Each project ships one gallery preview. The client
+hydrates the page and adds the interactive gallery and player. Storage and
+media queries use the server snapshot during hydration (`src/lib/hydration.ts`).
+The build and client navigator share `src/lib/seo.ts` for metadata and alternate
+links, including the ones in `dist/sitemap.xml`. Unknown routes return
 static 404s. The error page selects EN/RU from its URL and uses the saved
 theme. Localization of the static fallback requires JavaScript.
 

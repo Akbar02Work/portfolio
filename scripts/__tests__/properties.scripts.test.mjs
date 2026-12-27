@@ -77,6 +77,15 @@ test("prerendering puts any title into the page as text", () => {
   assert.ok(html.includes(`<title>${escapeHtml(hostile)}</title>`));
   assert.doesNotMatch(html, /Price[^<]*<script>/);
   assert.ok(html.includes('lang="ru"') && html.includes("https://example.com/projects/demo"));
+  for (const prefix of ["/", "//", "///", "/\\", "/\t/"]) {
+    const route = { path: prefix + "projects/demo", title: hostile, description: hostile, image: prefix + "og.png", lang: "ru" };
+    const stale = template.replace("</head>", '<meta data-seo="true" name="robots" content="noindex"></head>');
+    const page = renderRouteHtml(stripRouteSeo(stale), route, "https://example.com/folio/", [], "");
+    assert.ok(page.includes('rel="canonical" href="https://example.com/folio/projects/demo"'), JSON.stringify(prefix));
+    assert.ok(page.includes('property="og:image" content="https://example.com/folio/og.png"'));
+    assert.equal((page.match(/name="robots"/g) ?? []).length, 1);
+    assert.ok(page.includes('name="robots" content="index, follow"'));
+  }
 });
 
 test("the phone number is not in the prerendered pages", () => {

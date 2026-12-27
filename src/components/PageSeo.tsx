@@ -2,11 +2,11 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { SITE_URL } from "@/data/siteMetadata";
 import { useI18n } from "@/i18n/useI18n";
-import { LOCALES, OG_IMAGE, OG_LOCALE, localizePath } from "@/i18n/locales";
-import { trimSlash, withBase } from "@/lib/urls";
+import { OG_IMAGE } from "@/i18n/locales";
+import { trimSlash } from "@/lib/urls";
+import { pageTags, type HeadTag } from "@/lib/seo";
 
-const absoluteUrl = (path: string) => new URL(withBase(path), SITE_URL).href;
-type HeadTag = ["meta" | "link", Record<string, string>];
+const base = new URL(import.meta.env.BASE_URL, SITE_URL).href;
 const SEO_ATTR = "data-seo";
 const keyOf = (name: string, get: (k: string) => string | undefined | null) =>
   name === "meta" ? `meta:${get("name") ?? get("property")}` : `link:${get("rel")}:${get("hreflang") ?? ""}`;
@@ -32,29 +32,14 @@ export const syncHeadTags = (tags: HeadTag[]) => {
 export const PageSeo = ({ title, description, image, noIndex = false }: { title?: string; description?: string; image?: string; noIndex?: boolean }) => {
   const { pathname } = useLocation();
   const { locale, t } = useI18n();
-  const cleanPath = trimSlash(pathname);
-  const pageTitle = title ?? t.seo.homeTitle, pageDescription = description ?? t.seo.homeDescription;
-  const canonicalUrl = absoluteUrl(cleanPath), imageUrl = absoluteUrl(image ?? OG_IMAGE[locale]);
-  const ogLocale = OG_LOCALE[locale], siteName = t.seo.siteName;
-
   useEffect(() => {
+    const pageTitle = title ?? t.seo.homeTitle;
     document.title = pageTitle;
     document.documentElement.lang = locale;
-    syncHeadTags([
-      ["meta", { name: "title", content: pageTitle }], ["meta", { name: "description", content: pageDescription }],
-      ["meta", { name: "robots", content: noIndex ? "noindex, nofollow" : "index, follow" }],
-      ["link", { rel: "canonical", href: canonicalUrl }],
-      ...(noIndex ? [] : [
-        ...LOCALES.map((alt): HeadTag => ["link", { rel: "alternate", hreflang: alt, href: absoluteUrl(localizePath(cleanPath, alt)) }]),
-        ["link", { rel: "alternate", hreflang: "x-default", href: absoluteUrl(localizePath(cleanPath, "en")) }] as HeadTag,
-      ]),
-      ["meta", { property: "og:type", content: "website" }], ["meta", { property: "og:url", content: canonicalUrl }],
-      ["meta", { property: "og:title", content: pageTitle }], ["meta", { property: "og:description", content: pageDescription }],
-      ["meta", { property: "og:image", content: imageUrl }], ["meta", { property: "og:locale", content: ogLocale }], ["meta", { property: "og:site_name", content: siteName }],
-      ["meta", { name: "twitter:card", content: "summary_large_image" }], ["meta", { name: "twitter:url", content: canonicalUrl }],
-      ["meta", { name: "twitter:title", content: pageTitle }], ["meta", { name: "twitter:description", content: pageDescription }], ["meta", { name: "twitter:image", content: imageUrl }],
-    ]);
-  }, [canonicalUrl, cleanPath, imageUrl, locale, noIndex, ogLocale, pageDescription, pageTitle, siteName]);
-
+    syncHeadTags(pageTags({
+      path: trimSlash(pathname), lang: locale, title: pageTitle, siteName: t.seo.siteName,
+      description: description ?? t.seo.homeDescription, image: image ?? OG_IMAGE[locale], noIndex,
+    }, base));
+  }, [description, image, locale, noIndex, pathname, t, title]);
   return null;
 };

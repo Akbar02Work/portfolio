@@ -6,7 +6,7 @@ import path from "path";
 import { projectsSummaryByLocale } from "./src/data/projectsSummary.ts";
 import { projectsCatalogByLocale } from "./src/data/projectCatalog.ts";
 import { SITE_URL } from "./src/data/siteMetadata.ts";
-import { LOCALES, OG_IMAGE, OG_LOCALE, localizePath, type Locale } from "./src/i18n/locales.ts";
+import { LOCALES, OG_IMAGE, localizePath, type Locale } from "./src/i18n/locales.ts";
 import { messages } from "./src/i18n/messages.ts";
 import { HERO_PORTRAIT_SIZES, heroPortraitSrcSet } from "./src/data/heroPortrait.ts";
 import { prerenderRoutes, type PrerenderRoute } from "./scripts/prerender.ts";
@@ -52,11 +52,6 @@ const creativeRelease = (): Plugin => {
   };
 };
 
-const alternatesFor = (neutralPath: string) => [
-  ...LOCALES.map((locale) => ({ hrefLang: locale, path: localizePath(neutralPath, locale) })),
-  { hrefLang: "x-default", path: localizePath(neutralPath, "en") },
-];
-
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const base = env.VITE_BASE_URL ? env.VITE_BASE_URL.replace(/\/?$/, "/") : "/";
@@ -68,9 +63,7 @@ export default defineConfig(({ mode }) => {
     // Both translations size the project header. A late Cyrillic font moves even the English carousel.
     preloadFonts: locale === "ru" || neutralPath !== "/" ? [withRouteBase("/fonts/Geist-cyrillic.woff2")] : undefined,
     lang: locale,
-    ogLocale: OG_LOCALE[locale],
     siteName: messages[locale].seo.siteName,
-    alternates: alternatesFor(neutralPath),
   });
 
   const routes: PrerenderRoute[] = LOCALES.flatMap((locale): PrerenderRoute[] => [
@@ -136,7 +129,7 @@ export default defineConfig(({ mode }) => {
         },
       },
       prerenderRoutes({
-        siteUrl: SITE_URL,
+        siteUrl: new URL(base, SITE_URL).href,
         routes,
         app: { entry: "src/entry-server.tsx", plugins: [react(), projectSummaryPlugin] },
       }),

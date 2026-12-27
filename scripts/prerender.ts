@@ -2,12 +2,10 @@ import { glob, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin, PluginOption, ResolvedConfig } from "vite";
+import { alternatesFor, pageTags, siteLink, type PageMetadata } from "../src/lib/seo.ts";
 
-interface PrerenderAlternate { hrefLang: string; path: string }
-export interface PrerenderRoute {
-  path: string; title: string; description: string; image: string;
-  lang?: string; ogLocale?: string; siteName?: string; preloadFonts?: string[];
-  alternates?: PrerenderAlternate[];
+export interface PrerenderRoute extends PageMetadata {
+  preloadFonts?: string[];
   preloadImage?: { src: string; type?: string; srcSet?: string; sizes?: string };
   preloadModules?: string[]; themeImage?: { light: string; dark: string };
 }
@@ -18,19 +16,12 @@ interface PrerenderOptions {
 
 const ROOT_ELEMENT = '<div id="root"></div>';
 const THEME_INIT_SCRIPT = /<script(\b[^>]*\bsrc="[^"]*\/scripts\/theme-init\.js"[^>]*)>/;
-const SEO_META_RE = /\s*<meta\b[^>]*(?:name|property)\s*=\s*["'](?:title|description|og:(?:type|url|title|description|image|site_name|locale)|twitter:(?:card|url|title|description|image))["'][^>]*\/?>(?:\s*)/gi;
-
 export const escapeHtml = (v: string): string =>
   v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-const normalizeSiteUrl = (u: string): string => `${u.replace(/\/+$/, "")}/`;
-const resolveSiteUrl = (p: string, base: string): string => new URL(p.replace(/^\//, ""), base).toString();
-
 export const stripRouteSeo = (template: string): string => template
-  .replace(/\s*<title\b[^>]*>[\s\S]*?<\/title>\s*/gi, "\n")
-  .replace(SEO_META_RE, "\n")
-  .replace(/\s*<link\b[^>]*rel\s*=\s*["'](?:canonical|alternate)["'][^>]*\/?>\s*/gi, "\n")
-  .replace(/\s*<!-- Route-specific prerendered SEO -->\s*/gi, "\n");
+  .replace(/\s*<title\b[^>]*>[\s\S]*?<\/title>/gi, "")
+  .replace(/\s*<(?:link|meta)\b[^>]*\bdata-seo\b[^>]*>/gi, "");
 
 const validateRoutes = (routes: PrerenderRoute[]): void => {
   const seen = new Set<string>();
@@ -46,21 +37,12 @@ export const renderRouteHtml = (
   strippedTemplate: string, route: PrerenderRoute, siteUrl: string, moduleHrefs: string[], appHtml: string,
 ): string => {
   if (!strippedTemplate.includes("</head>")) throw new Error("Cannot prerender routes: dist/index.html has no </head> tag");
-  const base = normalizeSiteUrl(siteUrl);
-  const canonical = resolveSiteUrl(route.path, base), image = resolveSiteUrl(route.image, base);
-  const meta = (attr: string, key: string, val: string) => `  <meta data-seo="true" ${attr}="${key}" content="${escapeHtml(val)}" />`;
   const tags = [
-    "  <!-- Route-specific prerendered SEO -->",
     `  <title>${escapeHtml(route.title)}</title>`,
-    meta("name", "title", route.title), meta("name", "description", route.description),
-    `  <link data-seo="true" rel="canonical" href="${escapeHtml(canonical)}" />`,
-    meta("property", "og:type", "website"), meta("property", "og:url", canonical),
-    meta("property", "og:title", route.title), meta("property", "og:description", route.description),
-    meta("property", "og:image", image), meta("property", "og:site_name", route.siteName ?? "Akbar Azizov Portfolio"),
-    ...(route.ogLocale ? [meta("property", "og:locale", route.ogLocale)] : []),
-    ...(route.alternates ?? []).map((a) => `  <link data-seo="true" rel="alternate" hreflang="${escapeHtml(a.hrefLang)}" href="${escapeHtml(resolveSiteUrl(a.path, base))}" />`),
-    meta("name", "twitter:card", "summary_large_image"), meta("name", "twitter:url", canonical),
-    meta("name", "twitter:title", route.title), meta("name", "twitter:description", route.description), meta("name", "twitter:image", image),
+    ...pageTags(route, siteUrl).map(([tag, attrs]) => {
+      const fields = Object.entries(attrs).map(([k, v]) => `${k}="${escapeHtml(v)}"`);
+      return `  <${tag} data-seo="true" ${fields.join(" ")} />`;
+    }),
   ].join("\n");
 
   const p = route.preloadImage;
@@ -102,7 +84,6 @@ const loadAppRenderer = async (config: ResolvedConfig, app: PrerenderOptions["ap
 
 export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plugin => {
   validateRoutes(routes);
-  const base = normalizeSiteUrl(siteUrl);
   let resolvedConfig: ResolvedConfig;
   const moduleHrefs = new Map<string, string[]>();
 
@@ -138,14 +119,14 @@ export const prerenderRoutes = ({ siteUrl, routes, app }: PrerenderOptions): Plu
           });
           await mkdir(path.dirname(out), { recursive: true });
           const body = renderer.render(resolvedConfig.base + route.path.slice(1));
-          await writeFile(out, renderRouteHtml(stripped, route, base, [...new Set(hrefs)], body), "utf8");
+          await writeFile(out, renderRouteHtml(stripped, route, siteUrl, [...new Set(hrefs)], body), "utf8");
         }));
       } finally { await renderer.cleanup(); }
 
-      const toUrl = (p: string) => escapeHtml(resolveSiteUrl(p, base));
+      const toUrl = (p: string) => escapeHtml(siteLink(p, siteUrl));
       const urls = routes.map((r) => [
         "  <url>", `    <loc>${toUrl(r.path)}</loc>`,
-        ...(r.alternates ?? []).map((a) => `    <xhtml:link rel="alternate" hreflang="${escapeHtml(a.hrefLang)}" href="${toUrl(a.path)}" />`),
+        ...alternatesFor(r.path).map((a) => `    <xhtml:link rel="alternate" hreflang="${escapeHtml(a.hrefLang)}" href="${toUrl(a.path)}" />`),
         "  </url>",
       ].join("\n"));
       await writeFile(path.join(outDir, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`, "utf8");
