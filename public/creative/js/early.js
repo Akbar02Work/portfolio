@@ -8,7 +8,8 @@
   const settle = () => root.classList.remove("boot", "wait");
   root.classList.add("boot");
   document.addEventListener("DOMContentLoaded", () => {
-    // English modules still wait for en.js here. Importing a running module again only tells when it is done.
+    // Independent scenes start as soon as their own imports arrive. DOMContentLoaded
+    // doesn't wait for async scripts or the English dictionary. Reuse their promises.
     const modules = [...document.querySelectorAll("script[type=module]")].map(({ src }) => import(src));
     Promise.allSettled(modules).then(() => window.cover).then(settle, settle);
   }, { once: true });
@@ -16,7 +17,8 @@
   let saved = null;
   try { saved = localStorage.getItem("locale"); } catch { /* storage is closed: the tab remembers instead */ }
   const locale = (v) => v === "ru" || v === "en" ? v : null;
-  saved = locale(saved) ?? /^locale=(ru|en)(?:;|$)/.exec(window.name)?.[1];
+  const tab = /^locale=(ru|en)(;pending)?(?:;|$)/.exec(window.name);
+  if (tab?.[2] || !locale(saved)) saved = tab?.[1];
   const url = new URL(location.href);
   const english = url.pathname.endsWith("/en");
   const asked = english ? "en" : locale(url.searchParams.get("lang"));
@@ -24,11 +26,18 @@
     url.searchParams.delete("lang");
     history.replaceState(history.state, "", url);
   }
-  if (asked && asked !== saved) { saved = asked; try { localStorage.setItem("locale", asked); } catch { window.name = `locale=${asked}`; } }
+  if (asked && asked !== saved) {
+    saved = asked;
+    try {
+      localStorage.setItem("locale", asked);
+      if (tab?.[2]) window.name = "";
+    } catch { window.name = `locale=${asked};pending`; }
+  }
   let theme = "";
   try { theme = localStorage.getItem("theme-mode") ?? ""; } catch { /* as in the system */ }
-  if (/^"?dark"?$/.test(theme) || (!/^"?light"?$/.test(theme) && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
-  const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").slice(0, 2).toLowerCase());
+  theme = theme.replace(/^"(.*)"$/, "$1");
+  if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) root.dataset.theme = "dark";
+  const near = ["ru", "hy", "az", "be", "kk", "ky", "tg", "tk", "uz"].includes((navigator.language || "").split(/[-_]/)[0].toLowerCase());
   root.lang = saved ?? (near ? "ru" : "en");
   if (root.lang === "en") {
     if (!translated) root.classList.add("wait");
@@ -43,13 +52,6 @@
     poster.rel = "preload"; poster.as = "image"; poster.fetchPriority = "high";
     poster.href = `img/town/${root.lang === "en" ? "ru" : "en"}/first-${tall ? "tall" : "wide"}.webp`;
     document.head.append(poster);
-
-    // The short static layout would otherwise start a phone download.
-    // Release even if the demo fails to initialise.
-    root.classList.add("pending-demo");
-    const release = () => root.classList.remove("pending-demo");
-    document.addEventListener("DOMContentLoaded", release, { once: true });
-    setTimeout(release, 3000);
   }
   let hello;
   try {

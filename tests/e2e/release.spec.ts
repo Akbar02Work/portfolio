@@ -114,7 +114,12 @@ test("the project addresses open their cases in Business with their own link pre
   ]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(200);
-    expect(await response.text()).toContain(`og:image" content="${SITE_URL}/${picture}"`);
+    const html = await response.text();
+    expect(html).toContain(`og:image" content="${SITE_URL}/${picture}"`);
+    const project = projectsCatalog.find(({ slug }) => path.endsWith("/" + slug))!;
+    const headings = html.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/g) ?? [];
+    expect(headings, path).toHaveLength(1);
+    expect(headings[0], path).toContain(project.title);
     expect((await request.get(`/${picture}`)).status()).toBe(200);
   }
 });

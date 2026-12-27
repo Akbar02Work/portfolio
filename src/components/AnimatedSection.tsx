@@ -1,54 +1,34 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useBrowserState } from "@/lib/hydration";
-import { prefersReducedMotion } from "@/lib/motion";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export const AnimatedSection = ({ children, delay }: { children: ReactNode; delay: number }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const [reduceMotion, setReduceMotion] = useBrowserState(prefersReducedMotion, false);
-  const [state, setState] = useState<{ visible: boolean; instant: boolean }>(() => ({
-    visible: reduceMotion, instant: reduceMotion,
-  }));
 
   useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => {
-      setReduceMotion(mq.matches);
-      if (mq.matches) setState({ visible: true, instant: true });
-    };
-    sync();
-    mq.addEventListener?.("change", sync);
-    return () => mq.removeEventListener?.("change", sync);
-  }, [setReduceMotion]);
-
-  useEffect(() => {
-    if (reduceMotion) { setState({ visible: true, instant: true }); return; }
     const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") { setState({ visible: true, instant: false }); return; }
-    let handled = false;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!el?.animate || reduce?.matches || typeof IntersectionObserver === "undefined") return;
+
+    // Leave the HTML readable even when scripts never run. Never hide content
+    // somebody is already reading while the page loads or restores their place.
+    let first = true, animation: Animation | undefined;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry) return;
-      const passed = entry.boundingClientRect.top < 0;
-      const deepRestore = !handled && window.scrollY >= window.innerHeight;
-      handled = true;
-      if (entry.isIntersecting || passed) {
-        setState({ visible: true, instant: passed || deepRestore });
-        observer.disconnect();
-      }
+      const top = entry.boundingClientRect.top;
+      const alreadyVisible = first && (top < innerHeight || scrollY >= innerHeight);
+      first = false;
+      if (!entry.isIntersecting && top >= 0) return;
+      observer.disconnect();
+      if (alreadyVisible || top < 0) return;
+      animation = el.animate([
+        { opacity: 0, transform: "translateY(1.5rem)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ], { delay, duration: 700, easing: "cubic-bezier(0, 0, 0.2, 1)", fill: "backwards" });
     }, { threshold: 0.1, rootMargin: "0px 0px 200px 0px" });
+    const stop = () => { observer.disconnect(); animation?.cancel(); };
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [reduceMotion]);
+    reduce?.addEventListener?.("change", stop, { once: true });
+    return () => { stop(); reduce?.removeEventListener?.("change", stop); };
+  }, [delay]);
 
-  const instant = reduceMotion || state.instant;
-  const visible = reduceMotion || state.visible;
-  return (
-    <div
-      ref={ref}
-      className={`${instant ? "transition-none" : "transition-[opacity,transform] duration-700 ease-out"} ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-      style={{ transitionDelay: instant ? "0ms" : `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
+  return <div ref={ref}>{children}</div>;
 };

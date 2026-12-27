@@ -1,3 +1,5 @@
+import { withoutLeadingSlashes } from "../lib/urls.ts";
+
 export const LOCALES = ["en", "ru"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
@@ -17,19 +19,16 @@ export const preferredLocale = (stored: unknown, browserLanguages: readonly stri
   return CIS_LANGUAGES.has(primary) ? "ru" : DEFAULT_LOCALE;
 };
 
-const normalizeLeadingSlashes = (path: string): string => path.replace(/^\/+/, "/");
+const normalizeLeadingSlashes = (path: string): string => "/" + withoutLeadingSlashes(path);
 
 export const localeFromPath = (pathname: string): Locale =>
-  RU_PREFIX.test(normalizeLeadingSlashes(pathname)) ? "ru" : DEFAULT_LOCALE;
+  pathname.startsWith("/") && RU_PREFIX.test(normalizeLeadingSlashes(pathname)) ? "ru" : DEFAULT_LOCALE;
 
 /** Idempotently strips one or more /ru prefixes and prevents protocol-relative output (//host). */
 export const stripLocale = (path: string): string => {
   if (!path.startsWith("/")) return path;
   let out = normalizeLeadingSlashes(path);
-  while (RU_PREFIX.test(out)) {
-    out = out.replace(RU_PREFIX, "");
-    out = out === "" ? "/" : out.startsWith("/") ? normalizeLeadingSlashes(out) : `/${out}`;
-  }
+  while (RU_PREFIX.test(out)) out = normalizeLeadingSlashes(out.slice(3));
   return out;
 };
 

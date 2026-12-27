@@ -10,7 +10,7 @@ const copyWithSelection = (text: string): boolean => {
   input.readOnly = true;
   input.tabIndex = -1;
   input.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;";
-  (active?.closest('[role="dialog"], [role="alertdialog"]') ?? document.body).append(input);
+  (active?.closest('dialog[open], [role="dialog"], [role="alertdialog"]') ?? document.body).append(input);
   try {
     input.focus({ preventScroll: true });
     input.select();

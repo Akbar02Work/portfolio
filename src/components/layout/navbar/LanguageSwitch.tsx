@@ -1,15 +1,16 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { slidingIndicatorTransition, useSlidingIndicator } from "@/hooks/useSlidingIndicator";
+import { useSlidingIndicator } from "@/hooks/useSlidingIndicator";
 import { rememberLocale, useI18n } from "@/i18n/useI18n";
 import { localizePath, type Locale } from "@/i18n/locales";
 import { clsx as cn } from "clsx";
 import { NAV_FOCUS, SWITCH_FRAME } from "./navigation";
 import { hasModifier } from "@/lib/click";
+import { useHydrated } from "@/lib/hydration";
 
 const LABELS: Record<Locale, { short: string; full: string }> = { en: { short: "En", full: "English" }, ru: { short: "Ru", full: "Русский" } };
 /** The same order as in Creative. */
-const ORDER: readonly Locale[] = ["ru", "en"];
+const ORDER = ["ru", "en"] as const;
 const DRAG_THRESHOLD = 4;
 
 export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
@@ -18,18 +19,18 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
   const navigate = useNavigate();
   const activeIndex = ORDER.indexOf(locale);
   const [pressed, setPressed] = useState(false);
-  const { rootRef, indicatorRef, setDragPosition, getDragMetrics } = useSlidingIndicator(locale);
-  const gestureRef = useRef<{ pointerId: number; startX: number; thumbX: number; x: number; step: number; maxX: number; dragging: boolean } | null>(null);
+  const { rootRef, style, step } = useSlidingIndicator(locale);
+  const gestureRef = useRef<{ pointerId: number; startX: number; thumbX: number; x: number; step: number; dragging: boolean } | null>(null);
   const suppressClickRef = useRef(false);
 
-  const targetPath = (target: Locale) => localizePath(`${pathname}${search}${hash}`, target);
+  const hydrated = useHydrated();
+  const targetPath = (target: Locale) => localizePath(hydrated ? pathname + search + hash : pathname, target);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || gestureRef.current) return;
     suppressClickRef.current = false;
-    const { step, maxX } = getDragMetrics();
-    const thumbX = Math.min(maxX, Math.max(0, activeIndex * step));
-    gestureRef.current = { pointerId: e.pointerId, startX: e.clientX, thumbX, x: thumbX, step, maxX, dragging: false };
+    const thumbX = activeIndex * step.current;
+    gestureRef.current = { pointerId: e.pointerId, startX: e.clientX, thumbX, x: thumbX, step: step.current, dragging: false };
     setPressed(true);
   };
 
@@ -40,10 +41,11 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
     if (!g.dragging) {
       if (Math.abs(dx) < DRAG_THRESHOLD) return;
       g.dragging = true;
+      e.currentTarget.dataset.dragging = "";
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Continue without capture. */ }
     }
-    g.x = Math.min(g.maxX, Math.max(0, g.thumbX + dx));
-    setDragPosition(g.x);
+    g.x = Math.min(g.step, Math.max(0, g.thumbX + dx));
+    e.currentTarget.style.setProperty("--drag-x", `${g.x}px`);
   };
 
   const endGesture = (e: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
@@ -53,15 +55,16 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
     setPressed(false);
     if (!g.dragging) return;
     suppressClickRef.current = true;
-    setDragPosition(null);
+    delete e.currentTarget.dataset.dragging;
+    e.currentTarget.style.removeProperty("--drag-x");
     if (cancelled) return;
-    const target = ORDER[Math.min(ORDER.length - 1, Math.max(0, Math.round(g.x / g.step)))];
-    if (target && target !== locale) { rememberLocale(target); navigate(targetPath(target)); onSwitch?.(); }
+    const target = ORDER[g.x < g.step / 2 ? 0 : 1];
+    if (target !== locale) { rememberLocale(target); navigate(targetPath(target)); onSwitch?.(); }
   };
 
   return (
     <div
-      ref={rootRef} role="group" aria-label={t.nav.language}
+      ref={rootRef} style={style} role="group" aria-label={t.nav.language}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove}
       onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) endGesture(e, true); }}
       onPointerUp={(e) => endGesture(e, false)} onPointerCancel={(e) => endGesture(e, true)}
@@ -72,7 +75,7 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
       onClickCapture={(e) => { if (suppressClickRef.current && e.detail !== 0) { suppressClickRef.current = false; e.preventDefault(); e.stopPropagation(); } }}
       className={cn(SWITCH_FRAME, "relative tracking-[0.12em] touch-pan-y", pressed && "cursor-grabbing")}
     >
-      <span ref={indicatorRef} aria-hidden="true" className={cn("pointer-events-none absolute left-0 top-0 rounded-md bg-white dark:bg-black shadow-sm shadow-black/5 opacity-0", slidingIndicatorTransition)} />
+      <span aria-hidden="true" className="sliding-indicator pointer-events-none absolute inset-y-0.5 left-0.5 rounded-md bg-white dark:bg-black shadow-sm shadow-black/5" />
       {ORDER.map((target) => {
         const isActive = target === locale, label = LABELS[target];
         return (

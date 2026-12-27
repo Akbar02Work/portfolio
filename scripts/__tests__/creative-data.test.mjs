@@ -41,13 +41,23 @@ test("town worker emits finite positions, valid triangles and bounded draw range
       if (!Number.isFinite(vertices[j + axis])) assert.fail(`invalid vertex ${j / 6}`);
     }
   }
-  for (const index of indices) if (index >= count) assert.fail(`index ${index} >= ${count}`);
   let offset = 0;
   for (const kind of ["solid", "quiet", "edge", "line"]) for (let level = 0; level < 3; level++) {
     for (const part of parts) {
       const [start, length] = part[kind][level];
       assert.equal(start, offset);
       assert.ok(length >= 0 && length % 3 === 0);
+      // Frustum culling must contain the coordinates the GPU actually receives.
+      for (let j = start; j < start + length; j++) {
+        const index = indices[j];
+        if (index >= count) assert.fail(`index ${index} >= ${count}`);
+        for (let axis = 0; axis < 3; axis++) {
+          const value = vertices[index * 6 + axis];
+          if (value < part.lo[axis] || value > part.hi[axis]) {
+            assert.fail(`${part.name} vertex ${index}, axis ${axis}: ${value} outside [${part.lo[axis]}, ${part.hi[axis]}]`);
+          }
+        }
+      }
       offset += length;
     }
   }

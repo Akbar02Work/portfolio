@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { buildProjectUrl } from "@/constants/routes";
 import type { ProjectSummary } from "@/data/projectsSummary";
-import type { useProjectsMenu } from "@/hooks/useProjectsMenu";
+import type { usePopupMenu } from "@/hooks/usePopupMenu";
 import { useI18n } from "@/i18n/useI18n";
 import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -19,7 +19,7 @@ type Props = {
   handleNavItemClick: (sectionId: NavLinkId) => void;
   closeMobileMenu: () => void;
   projects: ProjectSummary[];
-  projectsMenu: ReturnType<typeof useProjectsMenu>;
+  projectsMenu: ReturnType<typeof usePopupMenu>;
   onContactClick: (returnFocusTo: HTMLElement | null) => void;
   onContactIntent: () => void;
 };
@@ -87,33 +87,30 @@ export const DesktopNav = ({ activeSection, handleNavItemClick, closeMobileMenu,
               <li
                 key={id}
                 className="relative group after:content-[''] after:absolute after:left-0 after:right-0 after:top-full after:h-6"
-                onMouseEnter={projectsMenu.openProjectsMenu} onMouseLeave={projectsMenu.scheduleCloseProjectsMenu}
-                onFocus={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) projectsMenu.openProjectsMenu(); }}
-                onBlur={projectsMenu.handleProjectsBlur}
+                onMouseEnter={() => projectsMenu.open("hover")} onMouseLeave={projectsMenu.leave}
+                onFocus={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) projectsMenu.open("focus"); }}
+                onBlur={projectsMenu.blur}
               >
                 <button
-                  type="button" data-nav-section={id} ref={projectsMenu.projectsTriggerRef}
-                  onClick={() => handleNavItemClick(id)} onKeyDown={projectsMenu.handleProjectsKeyDown}
-                  aria-haspopup="menu" aria-expanded={projectsMenu.isProjectsMenuOpen} aria-controls="projects-menu"
+                  type="button" data-nav-section={id} {...projectsMenu.trigger}
+                  onClick={() => handleNavItemClick(id)}
                   className={`${linkClass(isActive)} inline-flex items-center gap-1`}
                 >
                   <LocalizedText>{(copy) => copy.nav[id]}</LocalizedText>
-                  <ChevronDown aria-hidden="true" className={`w-4 h-4 transition-transform [transition-duration:420ms] [transition-timing-function:cubic-bezier(0.45,0,0.55,1)] motion-reduce:transition-none ${projectsMenu.isProjectsMenuOpen ? "rotate-180" : "rotate-0"}`} />
+                  <ChevronDown aria-hidden="true" className={`w-4 h-4 transition-transform [transition-duration:420ms] [transition-timing-function:cubic-bezier(0.45,0,0.55,1)] motion-reduce:transition-none ${projectsMenu.isOpen ? "rotate-180" : "rotate-0"}`} />
                 </button>
                 <div
-                  id="projects-menu" role="menu" aria-label={t.nav.projectsMenu} aria-hidden={!projectsMenu.isProjectsMenuOpen}
-                  ref={projectsMenu.projectsMenuRef} onKeyDown={projectsMenu.handleProjectsMenuKeyDown}
-                  onMouseEnter={projectsMenu.openProjectsMenu} onMouseLeave={projectsMenu.scheduleCloseProjectsMenu}
+                  {...projectsMenu.panel} aria-label={t.nav.projectsMenu}
                   className={`absolute left-1/2 top-full z-50 mt-5 w-max min-w-full -translate-x-1/2 before:-top-6 ${GLASS_MENU} ${
-                    projectsMenu.isProjectsMenuOpen
+                    projectsMenu.isOpen
                       ? "opacity-100 pointer-events-auto translate-y-0 scale-100 backdrop-blur-3xl before:backdrop-blur-2xl"
                       : "opacity-0 pointer-events-none translate-y-2 scale-[0.98]"
                   }`}
                 >
                   {projects.map((project) => (
                     <Link
-                      key={project.slug} to={localize(buildProjectUrl(project.slug))} role="menuitem" tabIndex={projectsMenu.isProjectsMenuOpen ? 0 : -1}
-                      onClick={() => { closeMobileMenu(); projectsMenu.closeProjectsMenuNow(); }}
+                      key={project.slug} to={localize(buildProjectUrl(project.slug))} role="menuitem" tabIndex={projectsMenu.isOpen ? 0 : -1}
+                      onClick={() => { closeMobileMenu(); projectsMenu.close(); }}
                       className={`block whitespace-nowrap px-3.5 py-2.5 text-body-sm text-gray-600 dark:text-slate-400 hover:text-black dark:hover:text-white hover:bg-gray-100/70 dark:hover:bg-slate-800/70 transition-colors first:pt-3 last:pb-3 ${NAV_FOCUS} focus-visible:-outline-offset-2`}
                     >
                       {project.title}

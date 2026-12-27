@@ -4,6 +4,36 @@ import { messages } from "../../src/i18n/messages";
 
 const ru = messages.ru;
 
+test("the project list, case study and first screen are readable without JavaScript", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto("/");
+    const link = page.locator('a[href="/projects/lumingo"]').filter({ hasText: "Open case study" });
+    await link.scrollIntoViewIfNeeded();
+    expect(await link.evaluate((el) => el.checkVisibility({ checkOpacity: true }))).toBe(true);
+    await link.click();
+    await expect(page.getByRole("heading", { name: "Lumingo", level: 1 })).toBeVisible();
+    // A static preview must not offer a device choice or a slide action that cannot run.
+    await expect(page.getByRole("tablist")).toHaveCount(0);
+    await expect(page.locator("#project-screens").getByRole("button")).toHaveCount(0);
+    const screen = page.locator("#project-screens img");
+    await expect(screen).toHaveCount(1);
+    expect(await screen.evaluate((img: HTMLImageElement) => img.naturalWidth > 0 && img.currentSrc.includes("-m-en."))).toBe(true);
+  } finally { await page.close(); }
+});
+
+test("a failed case study download offers a way to restore the interactive page", async ({ page }) => {
+  const module = "**/assets/ProjectDetail-*.js";
+  await page.route(module, (route) => route.abort());
+  await page.goto("/projects/lumingo");
+  const reload = page.getByRole("button", { name: messages.en.error.reload });
+  await expect(reload).toBeVisible();
+  await page.unroute(module);
+  await reload.click();
+  await expect(page.getByRole("heading", { name: "Lumingo", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tablist")).toBeVisible();
+});
+
 test("follows the editorial project detail flow with consistent route metadata", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -80,6 +110,7 @@ test("language switch keeps the page and remembers the choice", async ({ page })
 
   // A press that leaves the switch before it becomes a drag does not hold the next one.
   const languages = page.getByRole("group", { name: "Language" });
+  await expect(languages.getByRole("link", { name: "Русский" })).toHaveAttribute("href", "/ru/projects/voicenotes?platform=android");
   const box = (await languages.getByRole("link", { name: "English" }).boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();

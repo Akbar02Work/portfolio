@@ -15,10 +15,14 @@
   root.style.colorScheme = isDark ? "dark" : "light";
   root.style.backgroundColor = isDark ? "#0A0A0A" : "#FAFAF8";
 
+  var base = script && script.getAttribute("data-locale-redirect");
+  var locale = read("locale");
+  var tab = /^locale=(ru|en)(;pending)?(?:;|$)/.exec(window.name);
+  if (tab?.[2] || (locale !== "ru" && locale !== "en")) locale = tab?.[1];
   var path = window.location.pathname;
-  if (script && script.hasAttribute("data-locale-redirect") && read("locale") === "ru" && !/^\/ru(?:\/|$)/i.test(path)) {
-    var clean = path.replace(/^\/+/, "/");
-    window.location.replace("/ru" + (clean === "/" ? "" : clean) + window.location.search + window.location.hash);
+  if (base && path.startsWith(base) && locale === "ru" && !/^\/*ru(?:\/|$)/i.test(path.slice(base.length))) {
+    var clean = path.slice(base.length).replace(/^\/+/, "");
+    window.location.replace(base + "ru" + (clean ? "/" + clean : "") + window.location.search + window.location.hash);
     return;
   }
 

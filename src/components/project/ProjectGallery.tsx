@@ -12,7 +12,8 @@ import { clsx as cn } from "clsx";
 import { useI18n } from "@/i18n/useI18n";
 import { useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { useTheme } from "@/hooks/useTheme";
-import { useIsomorphicLayoutEffect } from "@/lib/hydration";
+import { useBrowserState, useHydrated, useIsomorphicLayoutEffect } from "@/lib/hydration";
+import { withBase } from "@/lib/urls";
 
 const PANEL_ID = "project-screens";
 
@@ -28,7 +29,8 @@ const ProjectGallery = ({ project }: { project: Project }) => {
   const devices = useMemo(() => [...new Set(project.screens.flatMap((s) => s.device ?? []))], [project.screens]);
   const soon = project.platforms.filter((p) => p.status === "soon").map((p) => p.platform);
   // Text on a computer screen is too small to read on a phone, so a phone starts with its own screens.
-  const [device, setDevice] = useState<ScreenDevice>(() => (window.matchMedia?.("(max-width: 767px)").matches ? "phone" : "desktop"));
+  const hydrated = useHydrated();
+  const [device, setDevice] = useBrowserState<ScreenDevice>(() => window.matchMedia?.("(max-width: 767px)").matches ? "phone" : "desktop", "desktop");
   const screens = useMemo<Array<ProjectScreen & { promo?: ProjectPromo }>>(() => {
     const shown = devices.length > 1 ? project.screens.filter((s) => s.device === device) : project.screens;
     return project.promo
@@ -39,7 +41,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
   const hasTabs = devices.length > 1;
 
   const total = screens.length;
-  const { scrollerRef, activeIndex, activeLoopIndex, loopCopies, middleStart, step, focusLoopIndex } = useLoopCarousel(total);
+  const { scrollerRef, activeIndex, activeLoopIndex, loopCopies, middleStart, step, focusLoopIndex } = useLoopCarousel(total, hydrated);
   const [nearby, setNearby] = useState<ReadonlySet<number>>(() => new Set());
 
   useIsomorphicLayoutEffect(() => {
@@ -53,7 +55,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
 
   useEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller || typeof IntersectionObserver === "undefined") return;
+    if (!hydrated || !scroller || typeof IntersectionObserver === "undefined") return;
     // Track physical copies separately so one leaving cannot hide its twin at the loop boundary.
     const visible = new Set<number>();
     const obs = new IntersectionObserver((entries) => {
@@ -62,18 +64,23 @@ const ProjectGallery = ({ project }: { project: Project }) => {
         if (isIntersecting) visible.add(index);
         else visible.delete(index);
       }
-      setNearby(new Set(Array.from(visible, (index) => index % total)));
+      setNearby(new Set(visible));
     }, { root: scroller, rootMargin: "0px 140px" });
-    scroller.querySelectorAll("[data-loop-index]").forEach((item) => obs.observe(item));
-    return () => obs.disconnect();
-  }, [scrollerRef, total]);
-
-  const loopedScreens = useMemo(() => (
-    Array.from({ length: total * loopCopies }, (_, index) => {
-      const realIndex = index % total, screen = screens[realIndex]!;
-      return { ...screen, loopIndex: index, realIndex };
-    })
-  ), [loopCopies, screens, total]);
+    // On constrained connections let the first screen finish before requesting its neighbours.
+    const first = scroller.querySelector<HTMLImageElement>('figure[aria-pressed="true"] img');
+    const pending = new AbortController();
+    const observe = () => {
+      pending.abort();
+      scroller.querySelectorAll("[data-loop-index]").forEach((item) => obs.observe(item));
+    };
+    if (first && !first.complete) {
+      // Moving to a different screen must also release the queue, even on a stalled request.
+      for (const event of ["load", "error", "pointerdown", "keydown"]) {
+        scroller.addEventListener(event, observe, { signal: pending.signal, capture: true });
+      }
+    } else observe();
+    return () => { pending.abort(); obs.disconnect(); };
+  }, [hydrated, scrollerRef, total]);
 
   if (total === 0) {
     return (
@@ -86,7 +93,9 @@ const ProjectGallery = ({ project }: { project: Project }) => {
     );
   }
 
-  const activeScreen = loopedScreens[activeLoopIndex] ?? loopedScreens[middleStart];
+  const activeScreen = screens[activeIndex];
+  // The static page needs only one centred preview, in the visitor's screen format.
+  const phone = !hydrated && wide && project.screens.find((s) => s.device === "phone");
   const activeCaption = activeScreen?.title ? splitCaption(activeScreen.title) : null;
   const stepBtn = "inline-flex h-10 w-10 items-center justify-center border border-neutral-200 text-gray-900 transition-colors hover:border-volt-ink dark:border-neutral-800 dark:text-white dark:hover:border-volt";
 
@@ -96,8 +105,10 @@ const ProjectGallery = ({ project }: { project: Project }) => {
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16">
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 md:mb-10">
             <SectionLabel className="min-w-0"><LocalizedText>{(c) => (project.promo ? c.project.filmAndScreens : c.project.screens)}</LocalizedText></SectionLabel>
-            {hasTabs && <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />}
-            <div className="flex items-center gap-4 shrink-0">
+            {/* Reserve space without publishing controls until the carousel can respond. */}
+            {hasTabs && (hydrated ? <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />
+              : <span aria-hidden="true" className="order-last h-10 w-full md:hidden" />)}
+            {hydrated ? <div className="flex items-center gap-4 shrink-0">
               <p className="font-mono text-caption tabular-nums text-neutral-500 dark:text-neutral-400 hidden sm:block">
                 <span className="text-gray-900 dark:text-white">{String(activeIndex + 1).padStart(2, "0")}</span>
                 <span className="mx-1.5 text-neutral-300 dark:text-neutral-600">/</span>
@@ -109,47 +120,61 @@ const ProjectGallery = ({ project }: { project: Project }) => {
                   <button type="button" onClick={() => step(1)} aria-label={t.project.nextScreen} className={stepBtn}><ArrowRight className="h-4 w-4" strokeWidth={1.75} /></button>
                 </div>
               )}
-            </div>
+            </div> : <span aria-hidden="true" className="h-10 w-[5.5rem]" />}
           </div>
         </div>
       </div>
 
       {/* The panel of the device tabs; its scroller inside takes the focus, so the panel itself does not. */}
-      <div id={PANEL_ID} className="relative" {...(hasTabs ? { role: "tabpanel", "aria-labelledby": deviceTabId(PANEL_ID, device) } : {})}>
+      <div id={PANEL_ID} className="relative" {...(hydrated && hasTabs ? { role: "tabpanel", "aria-labelledby": deviceTabId(PANEL_ID, device) } : {})}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-20 bg-gradient-to-r from-background to-transparent" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-gradient-to-l from-background to-transparent" />
         <div
-          ref={scrollerRef} tabIndex={0} role="region" aria-label={t.project.carousel}
+          ref={scrollerRef} tabIndex={hydrated ? 0 : undefined} role="region" aria-label={t.project.carousel}
           onKeyDown={(e) => {
             if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || (e.target instanceof Element && e.target.closest("video, [data-no-drag]"))) return;
             if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
             else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
           }}
-          className="flex cursor-grab gap-7 md:gap-10 overflow-x-auto overscroll-x-contain py-4 outline-none data-[dragging=true]:cursor-grabbing [&[data-dragging=true]_*]:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{ paddingInline: `max(1.5rem, calc(50% - ${wide ? "25.6rem" : "8rem"}))` }}
+          className="flex [&[tabindex]]:cursor-grab gap-7 md:gap-10 overflow-x-auto overscroll-x-contain py-4 outline-none data-[dragging=true]:cursor-grabbing [&[data-dragging=true]_*]:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={hydrated ? { paddingInline: `max(1.5rem, calc(50% - ${wide ? "25.6rem" : "8rem"}))` } : { justifyContent: "center" }}
         >
-          {loopedScreens.map((screen) => {
-            const isActive = screen.loopIndex === activeLoopIndex;
-            const isBuffer = total > 1 && (screen.loopIndex < middleStart || screen.loopIndex >= middleStart + total);
+          {Array.from({ length: hydrated ? total * loopCopies : 1 }, (_, index) => {
+            const loopIndex = hydrated ? index : middleStart, realIndex = loopIndex % total;
+            const screen = screens[realIndex]!;
+            const isActive = loopIndex === activeLoopIndex;
+            const isBuffer = total > 1 && (loopIndex < middleStart || loopIndex >= middleStart + total);
             const isPlayer = Boolean(screen.promo && isActive && !isBuffer);
-            const deferImage = typeof IntersectionObserver !== "undefined" && !isActive && !nearby.has(screen.realIndex);
+            const selectable = hydrated && !isPlayer;
+            const deferImage = typeof IntersectionObserver !== "undefined" && !isActive && !nearby.has(loopIndex);
             return (
               <figure
-                key={screen.loopIndex} data-loop-index={screen.loopIndex}
-                role={isPlayer ? "group" : "button"} tabIndex={isActive && !isBuffer && !isPlayer ? 0 : -1}
-                aria-hidden={isBuffer} aria-label={t.project.showScreen(screen.realIndex + 1)} aria-pressed={isPlayer ? undefined : isActive}
-                onClick={() => { if (!isPlayer) focusLoopIndex(screen.loopIndex); }}
-                onKeyDown={(e) => { if (!isPlayer && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusLoopIndex(screen.loopIndex); } }}
+                key={loopIndex} data-loop-index={loopIndex}
+                role={selectable ? "button" : "group"} tabIndex={selectable && isActive && !isBuffer ? 0 : -1}
+                aria-hidden={isBuffer} aria-label={hydrated ? t.project.showScreen(realIndex + 1) : undefined} aria-pressed={selectable ? isActive : undefined}
+                onClick={() => { if (selectable) focusLoopIndex(loopIndex); }}
+                onKeyDown={(e) => { if (selectable && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusLoopIndex(loopIndex); } }}
                 className={cn(
-                  "relative flex shrink-0 cursor-pointer select-none flex-col gap-4 transition-[opacity,transform] duration-300 ease-out",
+                  "relative flex shrink-0 select-none flex-col gap-4 transition-[opacity,transform] duration-300 ease-out",
+                  hydrated && "cursor-pointer",
                   // As tall as the phone from md up, so the page below stays put when the device changes.
-                  wide ? "w-[82vw] max-w-[51.2rem]" : "w-52 sm:w-56 md:w-64",
+                  phone ? "w-52 sm:w-56 md:w-[82vw] md:max-w-[51.2rem]" : wide ? "w-[82vw] max-w-[51.2rem]" : "w-52 sm:w-56 md:w-64",
                   isActive ? "z-[1] opacity-100" : "opacity-75 scale-[0.94] hover:opacity-100 motion-reduce:scale-100",
                 )}
               >
                 <div className={cn("rounded-2xl transition-shadow duration-300", isActive && "ring-1 ring-volt-ink shadow-[0_0_0_1px_rgba(0,0,0,0.03)] dark:ring-volt")}>
-                  {screen.promo ? (
-                    <ProjectPromoMedia promo={screen.promo} playable={isPlayer} className="w-full" />
+                  {phone ? (
+                    <div className="aspect-[1/2] md:aspect-[8/5] overflow-hidden rounded-2xl border border-neutral-300 bg-white shadow-xl dark:border-neutral-700">
+                      {/* Keep a real preview without JS. With JS, fetch it once the controls have loaded. */}
+                      <noscript>
+                        <picture>
+                          <source media="(max-width: 767px)" srcSet={withBase(phone.image)} />
+                          <img src={withBase(screen.image)} alt={screen.title} className="w-full" />
+                        </picture>
+                      </noscript>
+                    </div>
+                  ) : screen.promo ? (
+                    <ProjectPromoMedia promo={screen.promo} playable={isPlayer} deferImage={deferImage} className="w-full" />
                   ) : (
                     <ProjectMediaFrame image={theme === "dark" ? screen.darkImage ?? screen.image : screen.image} alt={screen.title || project.media.alt} device={screen.device} phoneClassName="w-full" deferImage={deferImage} priority={isActive} />
                   )}

@@ -164,6 +164,19 @@ test("invalid saved fields do not erase valid siblings or become styles", async 
   await expect(page.locator('[data-tint="5"]')).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--c"))).toBe("#2b69ac");
   expect(await page.evaluate(() => scrollY)).toBe(0);
+
+  // An unrelated three-letter language tag must not match the first two letters of "ru".
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "language", { value: "rup-RO" });
+    Object.defineProperty(navigator, "languages", { value: ["rup-RO"] });
+    localStorage.setItem("theme-mode", '"dark');
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  for (const path of ["/", "/creative/"]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("html.dark, html[data-theme=dark]")).toHaveCount(0);
+  }
 });
 
 test("storage denial preserves language changes and the interactive lesson", async ({ page }) => {
@@ -180,6 +193,22 @@ test("storage denial preserves language changes and the interactive lesson", asy
   await page.locator(".nav .vs a").click();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(page).toHaveURL("/projects/lumingo");
+
+  // A full store may still return the previous choice even though writes fail.
+  const full = await page.context().newPage();
+  await full.addInitScript(() => {
+    localStorage.setItem("locale", "ru");
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "locale") throw new DOMException("full", "QuotaExceededError");
+      set.call(this, key, value);
+    };
+  });
+  await full.goto("/creative/en");
+  await full.locator(".nav .vs a").click();
+  await expect(full).toHaveURL("/");
+  await expect(full.locator("html")).toHaveAttribute("lang", "en");
+  await full.close();
 });
 
 test("a late language module cannot reopen an expired greeting", async ({ page }) => {

@@ -137,8 +137,8 @@ enhance(".town", (signal) => {
   };
   /* Moves an element to a new parent and lets it travel there instead of jumping. */
   const carry = (el, to) => {
-    const focused = document.activeElement === el, a = el.getBoundingClientRect();
-    for (const move of el.getAnimations()) if (move.id === "carry") move.cancel();
+    const focused = document.activeElement === el, a = calm ? null : el.getBoundingClientRect();
+    if (!calm) for (const move of el.getAnimations()) if (move.id === "carry") move.cancel();
     to.append(el);
     if (focused && !el.disabled) el.focus({ preventScroll: true });
     if (calm) return;
@@ -210,7 +210,8 @@ enhance(".town", (signal) => {
     const enough = Math.ceil((NEED * 60) / YEAR), [say, how] = $$(".verdict span"), of = short % 10 === 1 && short % 100 !== 11 ? "часа" : "часов";
     say.textContent = short <= 0 ? tr("План по часам выполнен") : lang === "en" ? `${short} ${short === 1 ? "hour" : "hours"} short.` : `Не хватает ${short} ${of}.`;
     how.textContent = short <= 0 ? "" : lang === "en" ? `Study ${enough} minutes a day and you will make it` : `Занимайтесь по ${enough} минут, и успеете`;
-    range.setAttribute("aria-valuetext", lang === "en" ? `${minutes} minutes a day, ${h} hours in a year. ${$(".verdict").textContent}` : `${minutes} минут в день, ${h} ${word} за год. ${$(".verdict").textContent}`);
+    const verdict = $(".verdict").textContent.trim();
+    range.setAttribute("aria-valuetext", lang === "en" ? `${minutes} minutes a day, ${h} hours in a year. ${verdict}` : `${minutes} минут в день, ${h} ${word} за год. ${verdict}`);
   };
   range.oninput = () => { count(); keep({ minutes }); loop?.kick(); }; count();
   if (standing) planks.forEach((q, i) => { q.k = i < laid ? 1 : 0; });

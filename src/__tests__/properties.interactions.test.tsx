@@ -14,7 +14,7 @@ import Index from "@/pages/Index";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
-import { toMiddleIndex, useLoopCarousel } from "@/hooks/useLoopCarousel";
+import { useLoopCarousel } from "@/hooks/useLoopCarousel";
 import { copyText } from "@/lib/clipboard";
 import ProjectMediaFrame from "@/components/project/ProjectMediaFrame";
 import ProjectGallery from "@/components/project/ProjectGallery";
@@ -38,6 +38,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   document.documentElement.classList.remove("instant-styles", "dark");
   localStorage.clear();
 });
@@ -55,9 +56,13 @@ describe("Navigation", () => {
     const click = (name: string, init: MouseEventInit = {}) => { fireEvent.click(screen.getByText(name), { button: 0, ...init }); return taken; };
     window.addEventListener("click", look);
     try {
-      for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"]) expect(click("Normal", { [key]: true }), key).toBe(false);
-      expect(click("Blank")).toBe(false);
-      expect(click("Normal")).toBe(true);
+      const keys = ["metaKey", "ctrlKey", "shiftKey", "altKey"];
+      for (let mask = 0; mask < 16; mask++) for (const button of [0, 1, 2]) {
+        const modifiers = Object.fromEntries(keys.map((key, bit) => [key, Boolean(mask & (1 << bit))]));
+        const event = { ...modifiers, button };
+        expect(click("Normal", event), JSON.stringify(event)).toBe(!mask && !button);
+        expect(click("Blank", event), JSON.stringify(event)).toBe(false);
+      }
     } finally {
       window.removeEventListener("click", look);
     }
@@ -158,6 +163,14 @@ describe("Navigation", () => {
     vi.useFakeTimers();
     render(<Providers><Navbar /></Providers>);
     const trigger = screen.getByRole("button", { name: "Projects" });
+    const other = screen.getByRole("button", { name: "About" });
+    act(() => other.focus());
+    fireEvent.mouseEnter(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(other, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(other).toHaveFocus();
+
     act(() => trigger.focus());
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     fireEvent.keyDown(trigger, { key: "Escape" });
@@ -172,6 +185,19 @@ describe("Navigation", () => {
     act(() => vi.advanceTimersByTime(250));
     expect(first).toHaveFocus();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    const last = screen.getByRole("menuitem", { name: "Lumingo" });
+    for (const [direction, end] of [["ArrowUp", last], ["ArrowDown", first]] as const) {
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(trigger).toHaveFocus();
+      fireEvent.keyDown(trigger, { key: direction });
+      act(() => vi.advanceTimersByTime(50));
+      expect(end).toHaveFocus();
+      for (const [key, expected] of [["Home", first], ["ArrowUp", last], ["ArrowDown", first], ["End", last]] as const) {
+        fireEvent.keyDown(document.activeElement!, { key });
+        expect(expected).toHaveFocus();
+      }
+    }
   });
 
   it("restores the theme chosen in Creative when Back resumes a cached Business page", () => {
@@ -266,7 +292,8 @@ describe("Content", () => {
   it("copyText tells whether the text was copied, with or without the Clipboard API", async () => {
     const clipboard = navigator.clipboard, exec = document.execCommand;
     try {
-      for (const [api, command, copied] of [["ok", false, true], ["refused", true, true], ["missing", true, true], ["refused", false, false]] as const) {
+      for (const api of ["ok", "refused", "missing"]) for (const command of [true, false]) {
+        const copied = api === "ok" || command;
         Object.defineProperty(navigator, "clipboard", { configurable: true, value: api === "missing" ? undefined : { writeText: async () => { if (api === "refused") throw new Error("denied"); } } });
         document.execCommand = () => command;
         expect(await copyText("text"), `Clipboard API ${api}, old command ${command}`).toBe(copied);
@@ -278,31 +305,38 @@ describe("Content", () => {
     }
   });
 
-  it("the last copy wins even when an earlier one finishes after it", async () => {
-    const resolvers: Array<() => void> = [];
-    const origClipboard = navigator.clipboard;
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: vi.fn(() => new Promise<void>((res) => { resolvers.push(res); })),
-      },
-    });
+  it("only the latest request may report a copy or retry through the selection", async () => {
+    const clipboard = navigator.clipboard, command = document.execCommand;
+    const keys = ["a", "b", "c"];
+    const orders = ["abc", "acb", "bac", "bca", "cab", "cba"];
     try {
-      const { result, unmount } = renderHook(() => useCopyFeedback<"a" | "b">(5000));
-      let p1!: Promise<void>;
-      let p2!: Promise<void>;
-      act(() => {
-        p1 = result.current.copy("a", "first");
-        p2 = result.current.copy("b", "second");
-      });
-      await act(async () => { resolvers[1]!(); await p2; });
-      expect(result.current.copiedKey).toBe("b");
-      await act(async () => { resolvers[0]!(); await p1; });
-      // Stale op "a" MUST NOT overwrite copiedKey "b"
-      expect(result.current.copiedKey).toBe("b");
-      unmount();
+      for (const order of orders) for (let mask = 0; mask < 8; mask++) {
+        const pending = new Map<string, () => void>();
+        const success = (key: string) => Boolean(mask & (1 << keys.indexOf(key)));
+        const fallback = vi.fn(() => false);
+        document.execCommand = fallback;
+        const writeText = (key: string) => new Promise<void>((resolve, reject) => {
+          pending.set(key, () => success(key) ? resolve() : reject(new Error("denied")));
+        });
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+        const { result, unmount } = renderHook(() => useCopyFeedback());
+        const requests = new Map<string, Promise<void>>();
+        act(() => { for (const key of keys) requests.set(key, result.current.copy(key, key)); });
+        const completed = new Set<string>();
+        for (const key of order) {
+          await act(async () => { pending.get(key)!(); await requests.get(key); });
+          completed.add(key);
+          const latest = completed.has("c"), trace = `order ${order}, success mask ${mask}, after ${key}`;
+          expect(result.current.copiedKey, trace).toBe(latest && success("c") ? "c" : null);
+          expect(result.current.failedKey, trace).toBe(latest && !success("c") ? "c" : null);
+          expect(result.current.copiedKeys, trace).toEqual(new Set([...completed].filter(success)));
+          expect(fallback, trace).toHaveBeenCalledTimes(latest && !success("c") ? 1 : 0);
+        }
+        unmount();
+      }
     } finally {
-      Object.defineProperty(navigator, "clipboard", { configurable: true, value: origClipboard });
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
+      document.execCommand = command;
     }
   });
 
@@ -328,7 +362,17 @@ describe("Content", () => {
     act(() => vi.advanceTimersByTime(150));
     expect(Math.sign(strip.scrollLeft - total * 100)).toBe(Math.sign(target - total));
     act(() => vi.advanceTimersByTime(1500));
-    expect(strip).toHaveAttribute("data-active", String(toMiddleIndex(target, total)));
+    expect(strip).toHaveAttribute("data-active", String(total + target % total));
+
+    // At either seam a second selection must work immediately, even before the next paint.
+    const media = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({ ...media(query), matches: query.includes("reduced-motion") }));
+    for (let i = 0; i < 3 * total; i++) {
+      fireEvent.click(screen.getByText(String(i)));
+      const expected = total + i % total;
+      expect(strip, `copy ${i} of ${total}`).toHaveAttribute("data-active", String(expected));
+      expect(strip.scrollLeft).toBe(expected * 100);
+    }
   });
 
   it("the film goes on from the same second when the theme changes", () => {
@@ -337,17 +381,29 @@ describe("Content", () => {
         <PromoPlayer video={`/projects/voicenotes/promo-${theme}.mp4`} poster={`/projects/voicenotes/promo-${theme}-poster.jpg`} captions="/projects/voicenotes/promo.vtt" />
       </Providers>
     );
-    const { container, rerender } = render(film("light"));
-    const video = container.querySelector("video")!;
-    Object.defineProperty(video, "duration", { configurable: true, value: 42 });
-    Object.defineProperty(video, "currentTime", { configurable: true, writable: true, value: 12.5 });
-    Object.defineProperty(video, "paused", { configurable: true, value: false });
-    video.play = vi.fn().mockResolvedValue(undefined);
-    rerender(film("dark"));
-    video.currentTime = 0; // a new source starts from the beginning
-    fireEvent.loadedMetadata(video);
-    expect(video.currentTime).toBe(12.5);
-    expect(video.play).toHaveBeenCalled();
+    for (const time of [0, 0.01, 12.5, 41.999, 42]) for (const paused of [true, false]) {
+      for (const duration of [12, 42]) for (const changes of [1, 2]) {
+        const { container, rerender, unmount } = render(film("light"));
+        const current = () => container.querySelector("video")!;
+        const play = vi.fn().mockResolvedValue(undefined);
+        current().currentTime = time;
+        Object.defineProperty(current(), "paused", { configurable: true, value: paused });
+        for (let i = 0; i < changes; i++) {
+          rerender(film(i % 2 ? "light" : "dark"));
+          // Replacing a source resets playback before metadata for the last one arrives.
+          current().currentTime = 0;
+          Object.defineProperty(current(), "paused", { configurable: true, value: true });
+        }
+        const player = current();
+        player.play = play;
+        Object.defineProperty(player, "duration", { configurable: true, value: duration });
+        fireEvent.loadedMetadata(player);
+        const description = JSON.stringify({ time, paused, duration, changes });
+        expect(player.currentTime, description).toBe(Math.min(time, duration));
+        expect(play, description).toHaveBeenCalledTimes(paused ? 0 : 1);
+        unmount();
+      }
+    }
   });
 });
 
@@ -372,26 +428,20 @@ describe("DeviceTabs", () => {
     expect(panel.getAttribute("aria-labelledby")).toBe(selected().id);
     expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
 
+    const enabled = tabs();
     selected().focus();
-    fireEvent.keyDown(selected(), { key: "ArrowRight" });
-    expect(selected().id).toBe(deviceTabId("panel", "phone"));
-    expect(document.activeElement).toBe(selected());
-    expect(panel.getAttribute("aria-labelledby")).toBe(selected().id);
-    expect(tabs().map((tab) => tab.tabIndex)).toEqual([-1, 0]);
-
-    // Wraps around and skips the platforms that are not out yet
-    fireEvent.keyDown(selected(), { key: "ArrowRight" });
-    expect(document.activeElement?.id).toBe(deviceTabId("panel", "desktop"));
-    fireEvent.keyDown(selected(), { key: "ArrowLeft" });
-    expect(document.activeElement?.id).toBe(deviceTabId("panel", "phone"));
-    fireEvent.keyDown(selected(), { key: "Home" });
-    expect(document.activeElement?.id).toBe(deviceTabId("panel", "desktop"));
-    fireEvent.keyDown(selected(), { key: "End" });
-    expect(document.activeElement?.id).toBe(deviceTabId("panel", "phone"));
-
-    // Browser and system shortcuts are left alone
-    const shortcut = fireEvent.keyDown(selected(), { key: "ArrowLeft", altKey: true });
-    expect(shortcut).toBe(true);
-    expect(selected().id).toBe(deviceTabId("panel", "phone"));
+    for (const start of enabled) for (const key of ["ArrowRight", "ArrowLeft", "Home", "End"]) {
+      for (const modifier of [null, "altKey", "metaKey", "ctrlKey"]) {
+        fireEvent.click(start);
+        start.focus();
+        const consumed = !fireEvent.keyDown(start, modifier ? { key, [modifier]: true } : { key });
+        const target = modifier ? start : key === "Home" ? enabled[0] : key === "End" ? enabled[enabled.length - 1] : enabled.find((tab) => tab !== start);
+        expect(consumed).toBe(!modifier);
+        expect(document.activeElement).toBe(target);
+        expect(selected()).toBe(target);
+        expect(panel.getAttribute("aria-labelledby")).toBe(target!.id);
+        expect(enabled.filter((tab) => tab.tabIndex === 0)).toEqual([target]);
+      }
+    }
   });
 });

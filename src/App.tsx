@@ -9,13 +9,11 @@ import Index from "./pages/Index";
 import { ThemeProvider } from "./hooks/useTheme";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { localizePath, stripLocale } from "./i18n/locales";
-import { finishHydration } from "./lib/hydration";
 
 const NotFound = lazy(() => import("./pages/NotFound"));
 const loadProjectDetail = () => import("./pages/ProjectDetail");
 const ProjectDetail = lazy(loadProjectDetail);
 const loader = <div className="flex items-center justify-center min-h-screen bg-white dark:bg-slate-950"><Loader2 className="w-8 h-8 animate-spin text-gray-900 dark:text-white" /></div>;
-const projectRoute = <Suspense fallback={loader}><ProjectDetail /></Suspense>;
 
 const preloadRoute = (to: To) => {
   const pathname = typeof to === "string" ? to : to.pathname;
@@ -26,8 +24,11 @@ const ClientRouter = ({ children }: { children: ReactNode }) => (
   <BrowserRouter basename={import.meta.env.BASE_URL}>{children}</BrowserRouter>
 );
 
-export default function App({ router: Router = ClientRouter }: { router?: ComponentType<{ children: ReactNode }> }) {
-  useEffect(finishHydration, []);
+export default function App({ router: Router = ClientRouter, detail: Detail }: {
+  router?: ComponentType<{ children: ReactNode }>; detail?: ComponentType;
+}) {
+  useEffect(() => { performance.mark?.("business-ready"); }, []);
+  const projectRoute = Detail ? <Detail /> : <Suspense fallback={loader}><ProjectDetail /></Suspense>;
   return (
     <ThemeProvider>
       <ErrorBoundary>

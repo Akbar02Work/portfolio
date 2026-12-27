@@ -18,11 +18,16 @@ export const I18nContext = createContext<I18nValue>({
 
 export const useI18n = () => useContext(I18nContext);
 
-/** Creative's early.js uses the tab name when the browser blocks storage. */
-export const rememberedLocale = () =>
-  storage.getString(LOCALE_STORAGE_KEY) || /^locale=(ru|en)(?:;|$)/.exec(window.name)?.[1];
+/** A pending tab choice supersedes a readable but unwritable store. */
+export const rememberedLocale = () => {
+  const saved = storage.getString(LOCALE_STORAGE_KEY);
+  const tab = /^locale=(ru|en)(;pending)?(?:;|$)/.exec(window.name);
+  return tab?.[2] || (saved !== "ru" && saved !== "en") ? tab?.[1] : saved;
+};
 
 export const rememberLocale = (locale: Locale) => {
-  try { window.localStorage.setItem(LOCALE_STORAGE_KEY, locale); }
-  catch { window.name = `locale=${locale}`; }
+  try {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    if (/^locale=(ru|en);pending(?:;|$)/.test(window.name)) window.name = "";
+  } catch { window.name = `locale=${locale};pending`; }
 };

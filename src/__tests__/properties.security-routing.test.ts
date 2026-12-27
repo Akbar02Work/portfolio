@@ -23,7 +23,15 @@ describe("Links", () => {
   });
 
   it("never turns a path into the address of another site", () => {
-    expect(withBase("///evil.com").startsWith("//")).toBe(false);
+    const origin = "https://portfolio.test";
+    for (const prefix of ["", "/ru", "/RU/ru"]) for (const space of ["", "\t", "\r\n"]) {
+      for (const separator of ["/", "\\", "//", "\\/"]) {
+        const path = prefix + "/" + space + separator + "evil.com/x?url=//t.me#//github.com";
+        for (const result of [withBase(path), ...LOCALES.map((lang) => localizePath(path, lang))]) {
+          expect(new URL(result, origin).origin, JSON.stringify(path)).toBe(origin);
+        }
+      }
+    }
     expect(withBase("https://example.com")).toBe("https://example.com");
     expect(localizePath("/ru//evil.com", "en")).toBe("/evil.com");
   });
@@ -43,6 +51,17 @@ describe("Languages", () => {
     expect(localizePath("/RU", "ru")).toBe("/ru");
     expect(localizePath("/projects/voicenotes?platform=web#top", "ru")).toBe("/ru/projects/voicenotes?platform=web#top");
     expect(localizePath("https://example.com", "ru")).toBe("https://example.com");
+    for (const prefix of ["", "/ru", "//RU/ru", "/ru//ru"]) for (const path of ["/", "/russia", "/projects/lumingo"]) {
+      for (const suffix of ["", "?platform=web#top", "#/ru", "?next=//ru"]) {
+        const input = prefix + path + suffix;
+        for (const lang of LOCALES) {
+          const output = localizePath(input, lang);
+          expect(localeFromPath(output), input).toBe(lang);
+          expect(stripLocale(output), input).toBe(path + suffix);
+          for (const next of LOCALES) expect(localizePath(output, next), input).toBe(localizePath(input, next));
+        }
+      }
+    }
   });
 
   it("opens the language that was chosen, and without a choice the first one of the browser", () => {
@@ -72,6 +91,7 @@ describe("Page state", () => {
 
   it("replaces the SEO tags of the last page instead of piling them up", () => {
     syncHeadTags([["meta", { name: "robots", content: "index, follow" }], ["link", { rel: "alternate", hreflang: "ru", href: "https://example.com/ru" }]]);
+    for (const tag of document.head.querySelectorAll("[data-seo]")) document.head.append(tag.cloneNode());
     syncHeadTags([["meta", { name: "robots", content: "noindex, nofollow" }]]);
     expect([...document.head.querySelectorAll("[data-seo]")].map((el) => el.getAttribute("content"))).toEqual(["noindex, nofollow"]);
   });

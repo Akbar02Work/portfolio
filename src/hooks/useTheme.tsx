@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useCallback, useState, type ReactNode } from "react";
 import { storage } from "@/lib/storage";
 import { useHydrated } from "@/lib/hydration";
 
@@ -24,33 +24,31 @@ const ThemeContext = createContext<{ theme: ResolvedTheme; mode: ThemeMode; setT
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [mode, setMode] = useState<ThemeMode>(() => parseThemeMode(storage.getString(THEME_KEY, "system")));
-  const [resolved, setResolved] = useState<ResolvedTheme>(() => resolveTheme(mode));
-  const lastStoredRef = useRef(storage.getString(THEME_KEY, ""));
-
-  useEffect(() => { if (lastStoredRef.current !== mode) { storage.setString(THEME_KEY, mode); lastStoredRef.current = mode; } }, [mode]);
+  const [systemDark, setSystemDark] = useState(isSystemDark);
+  const resolved = resolveTheme(mode, systemDark);
+  const setTheme = useCallback((choice: ThemeMode) => {
+    storage.setString(THEME_KEY, choice);
+    setMode(choice);
+  }, []);
 
   useEffect(() => {
-    // Creative may have changed the shared theme while Business was in the back/forward cache.
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const sync = () => setSystemDark(Boolean(media?.matches));
+    // Creative and the system may have changed while Business was in the back/forward cache.
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
-      const next = parseThemeMode(storage.getString(THEME_KEY, mode));
-      lastStoredRef.current = next;
-      setMode(next);
-      setResolved(resolveTheme(next));
+      const saved = storage.getString(THEME_KEY);
+      if (saved) setMode(parseThemeMode(saved));
+      sync();
     };
+    sync();
+    media?.addEventListener?.("change", sync);
     window.addEventListener("pageshow", restore);
-    return () => window.removeEventListener("pageshow", restore);
-  }, [mode]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") { setResolved(resolveTheme(mode, false)); return; }
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => setResolved(resolveTheme(mode, mq.matches));
-    apply();
-    if (mode !== "system") return;
-    mq.addEventListener?.("change", apply);
-    return () => mq.removeEventListener?.("change", apply);
-  }, [mode]);
+    return () => {
+      media?.removeEventListener?.("change", sync);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -60,7 +58,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   }, [resolved]);
 
   const hydrated = useHydrated();
-  const value = useMemo(() => (hydrated ? { theme: resolved, mode, setTheme: setMode } : { theme: "light" as const, mode: "system" as const, setTheme: setMode }), [hydrated, resolved, mode]);
+  const value = useMemo(() => (hydrated ? { theme: resolved, mode, setTheme } : { theme: "light" as const, mode: "system" as const, setTheme }), [hydrated, resolved, mode, setTheme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
