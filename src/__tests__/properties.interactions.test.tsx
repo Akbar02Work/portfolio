@@ -2,13 +2,11 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { rememberLocale } from "@/i18n/useI18n";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ThemeProvider, useTheme } from "@/hooks/useTheme";
 import { PageTransitionProvider, ViewTransitionLink } from "@/hooks/usePageTransition";
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ThemeMenu } from "@/components/layout/navbar/ThemeMenu";
-import { HiddenVersionsDialog } from "@/components/layout/navbar/HiddenVersionsDialog";
 import { Navbar } from "@/components/layout/Navbar";
 import Index from "@/pages/Index";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
@@ -68,7 +66,7 @@ describe("Navigation", () => {
     }
   });
 
-  it("three plain clicks on the logo of the home page open the hidden versions", () => {
+  it("three plain clicks on the logo of the home page open the old version", () => {
     const onUnlock = vi.fn();
     const { result, rerender } = renderHook(
       ({ pathname, homePath }) => useEasterLogo({ pathname, homePath, onUnlock }),
@@ -147,16 +145,6 @@ describe("Navigation", () => {
     fireEvent.pointerDown(document.body);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     for (const item of items()) expect(item.tabIndex).toBe(-1);
-  });
-
-  it("carries a Russian URL choice into Creative from the hidden versions dialog", () => {
-    rememberLocale("en");
-    render(<Providers initial="/ru"><HiddenVersionsDialog open onOpenChange={() => {}} returnFocusRef={{ current: null }} /></Providers>);
-    const creative = screen.getByRole("link", { name: /Creative/ });
-    expect(creative).toHaveAttribute("href", "/creative/");
-    creative.addEventListener("click", (e) => e.preventDefault(), { once: true });
-    fireEvent.click(creative);
-    expect(localStorage.getItem("locale")).toBe("ru");
   });
 
   it("keeps keyboard focus out of a dismissed Projects menu and inside an active one", () => {

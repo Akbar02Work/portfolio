@@ -211,14 +211,13 @@ test("Voice Notes keeps the phone logo on English links with query parameters wi
   expect(await page.locator(".bk use").evaluate((el: SVGUseElement) => el.getBBox().width)).toBeGreaterThan(0);
 });
 
-test("Business opens Creative, and its project pages are reachable", async ({ page }) => {
+test("Business opens the old version from the logo and Creative from the switch, and its project pages are reachable", async ({ page }) => {
   await page.goto("/");
   const logo = page.locator("nav").getByRole("link").first();
   for (let i = 0; i < 3; i++) await logo.click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("link")).toHaveCount(2);
-  await expect(dialog.getByRole("link", { name: /^Old/ })).toHaveAttribute("href", "/old/");
-  await dialog.getByRole("link", { name: /^Creative/ }).click();
+  await expect(page).toHaveURL(/\/old\/$/);
+  await page.goBack();
+  await page.locator("[data-version-switch] a:visible").click();
   await expect(page).toHaveURL(/\/creative\/en$/);
   for (const [i, slug] of ["voicenotes", "lumingo"].entries()) {
     await expect(page.locator(".pin .cap a.btn").nth(i)).toHaveAttribute("href", `${slug}/en`);

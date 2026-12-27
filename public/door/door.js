@@ -92,7 +92,6 @@
     // The browser hides where its own Back button leads: then it is the page we came from.
     const to = e.activation?.entry?.url ?? (e.activation?.navigationType === "traverse" ? window.navigation?.activation?.from?.url : null);
     if (!e.viewTransition || !to || calm.matches || isCreative(to) === here) return;
-    dispatchEvent(new Event("door-leave")); // the dialog that led here closes and leaves the page as it was
     // The portrait travels only between two pages that both show it.
     const portrait = !cover() && portraitInView();
     try { sessionStorage.setItem(KEY, JSON.stringify(here ? { portrait, colour: colour() } : { portrait, way: outlines() })); } catch { /* opens from the middle, without the portrait */ }
@@ -130,9 +129,9 @@
   });
 
   // Fetch what the other page is drawn with as soon as someone reaches for the door, and in Creative for the next page.
-  const EVENTS = ["pointerover", "pointerdown", "focusin"], DOORS = "[data-version-switch] a,.vs a,.door-link,[data-hidden-version]", warmed = new Set([location.pathname]);
+  const EVENTS = ["pointerover", "pointerdown", "focusin"], DOORS = "[data-version-switch] a,.vs a,.door-link", warmed = new Set([location.pathname]);
   const warm = async (e) => {
-    const link = e.target.closest?.("a[href],[data-hidden-version]"), href = link?.href;
+    const link = e.target.closest?.("a[href]"), href = link?.href;
     if (!href || link.origin !== location.origin || warmed.has(link.pathname) || navigator.connection?.saveData) return;
     const toCreative = isCreative(href);
     const withinCreative = here && toCreative;
