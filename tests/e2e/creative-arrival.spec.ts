@@ -2,13 +2,34 @@ import { expect, test, type Page } from "./fixtures";
 
 test.use({ locale: "ru-RU" });
 
-/** Keeps the modules of a page on their way until the returned function is called. */
-async function hold(page: Page) {
+/** Keep a module in flight until the returned function is called. */
+async function hold(page: Page, name = "core") {
   let release!: () => void;
   const pending = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/js/core.js", async (route) => { await pending; await route.continue().catch(() => {}); });
+  await page.route(`**/js/${name}.js`, async (route) => { await pending; await route.continue().catch(() => {}); });
   return release;
 }
+
+test("the Creative menu and story work in either load order", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const trigger = page.locator(".nav[data-menu] .burger");
+  const swatch = page.locator('.story button[data-tint="3"]');
+  for (const slow of ["voice", "menu"]) {
+    const release = await hold(page, slow);
+    try {
+      await page.goto("/creative/voicenotes", { waitUntil: "commit" });
+      if (slow === "voice") {
+        await expect(trigger).toBeVisible();
+        await trigger.click();
+        await expect(page.locator(".m-contact")).toBeVisible();
+      } else {
+        await expect(swatch).toHaveAttribute("aria-pressed", /true|false/);
+      }
+    } finally { release(); }
+    if (slow === "voice") await expect(swatch).toBeAttached();
+    else await expect(trigger).toBeVisible();
+  }
+});
 
 const boxes = (page: Page, selectors: readonly string[]) => page.evaluate((list) => list.map((s) => {
   const { x, y, width, height } = document.querySelector(s)!.getBoundingClientRect();
