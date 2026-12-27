@@ -163,6 +163,14 @@ describe("Navigation", () => {
     vi.useFakeTimers();
     render(<Providers><Navbar /></Providers>);
     const trigger = screen.getByRole("button", { name: "Projects" });
+    const other = screen.getByRole("button", { name: "About" });
+    act(() => other.focus());
+    fireEvent.mouseEnter(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(other, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(other).toHaveFocus();
+
     act(() => trigger.focus());
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     fireEvent.keyDown(trigger, { key: "Escape" });
@@ -177,6 +185,19 @@ describe("Navigation", () => {
     act(() => vi.advanceTimersByTime(250));
     expect(first).toHaveFocus();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    const last = screen.getByRole("menuitem", { name: "Lumingo" });
+    for (const [direction, end] of [["ArrowUp", last], ["ArrowDown", first]] as const) {
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(trigger).toHaveFocus();
+      fireEvent.keyDown(trigger, { key: direction });
+      act(() => vi.advanceTimersByTime(50));
+      expect(end).toHaveFocus();
+      for (const [key, expected] of [["Home", first], ["ArrowUp", last], ["ArrowDown", first], ["End", last]] as const) {
+        fireEvent.keyDown(document.activeElement!, { key });
+        expect(expected).toHaveFocus();
+      }
+    }
   });
 
   it("restores the theme chosen in Creative when Back resumes a cached Business page", () => {

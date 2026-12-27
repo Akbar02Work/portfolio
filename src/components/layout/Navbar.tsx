@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { stripLocale } from "@/i18n/locales";
 import { useActiveSection } from "@/hooks/useActiveSection";
 import { useEasterLogo } from "@/hooks/useEasterLogo";
-import { useProjectsMenu } from "@/hooks/useProjectsMenu";
+import { usePopupMenu } from "@/hooks/usePopupMenu";
 import { LazyContactDialog, loadContactDialog } from "@/components/contact/lazyContactDialog";
 
 const loadHiddenVersions = () => import("@/components/layout/navbar/HiddenVersionsDialog").then((m) => ({ default: m.HiddenVersionsDialog }));
@@ -36,11 +36,11 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
     detailSection: getDetailActiveSection(location.pathname), homeSection: "home", offsetPx: 120,
   });
   const projects = projectsSummaryByLocale[locale];
-  const projectsMenu = useProjectsMenu();
+  const projectsMenu = usePopupMenu();
 
   useEffect(() => {
     setMobileOpen(false); setContactOpen(false); setHiddenOpen(false);
-    projectsMenu.closeProjectsMenuNow();
+    projectsMenu.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
 
@@ -55,13 +55,13 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
   const { handleLogoClick } = useEasterLogo({
     pathname: location.pathname, homePath,
     onUnlock: () => {
-      setMobileOpen(false); projectsMenu.closeProjectsMenuNow(); setHiddenOpen(true);
+      setMobileOpen(false); projectsMenu.close(); setHiddenOpen(true);
     },
   });
 
   const handleNavItemClick = (sectionId: NavLinkId) => {
     const wasMobile = mobileOpen;
-    setMobileOpen(false); projectsMenu.closeProjectsMenuNow();
+    setMobileOpen(false); projectsMenu.close();
     if (stripLocale(location.pathname) === ROUTES.HOME) {
       if (wasMobile) requestAnimationFrame(() => scrollToSection(sectionId));
       else scrollToSection(sectionId);
@@ -73,7 +73,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
 
   const openContact = (returnFocusTo: HTMLElement | null) => {
     contactReturnFocusRef.current = returnFocusTo;
-    setMobileOpen(false); projectsMenu.closeProjectsMenuNow();
+    setMobileOpen(false); projectsMenu.close();
     setContactMounted(true); setContactOpen(true);
   };
 
