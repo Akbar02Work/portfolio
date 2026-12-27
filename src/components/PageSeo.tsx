@@ -13,7 +13,12 @@ const keyOf = (name: string, get: (k: string) => string | undefined | null) =>
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const syncHeadTags = (tags: HeadTag[]) => {
-  const existing = new Map(Array.from(document.head.querySelectorAll(`[${SEO_ATTR}]`), (el) => [keyOf(el.tagName.toLowerCase(), (k) => el.getAttribute(k)), el]));
+  const existing = new Map<string, Element>();
+  for (const el of document.head.querySelectorAll(`[${SEO_ATTR}]`)) {
+    const key = keyOf(el.localName, (k) => el.getAttribute(k));
+    if (existing.has(key)) el.remove();
+    else existing.set(key, el);
+  }
   for (const [tag, attrs] of tags) {
     const key = keyOf(tag, (k) => attrs[k]);
     let el = existing.get(key);
