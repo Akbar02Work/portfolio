@@ -360,6 +360,7 @@ enhance(".town", (signal) => {
     const progressChanged = s !== seen, falls = dusk !== +isDark();
     if (falls) dusk = calm || !world || !here ? +isDark() : clamp(dusk + (isDark() ? 1 : -1) * Math.min(50, now - last) / 1100);
     const calls = progressChanged || busy || falls, going = calls && now - last < 300;
+    const pan = going && progressChanged && seen >= 0 && !calm;
     const alone = now - stirred;
     if (world && !world.lazy && !calm && !calls && now - last < (alone > 8000 ? 46 : 30)) return here;
     const dt = clamp((now - last) / 1000, 0, 0.05), time = clock += Math.min((now - last) / 1000, 0.1); last = now; seen = s;
@@ -422,7 +423,7 @@ enhance(".town", (signal) => {
     busy = !calm && (dusk !== +isDark() || moving || (joy > 0 && joy < 1) || lean.some((v, i) => Math.abs(aim[i] - v) > 0.004) || planks.some((q) => Math.abs(q.v) > 0.02));
     const c = along(s, x), away = Math.hypot(c[0] - c[3], c[2] - c[5]) * 0.035;
     try {
-      world.draw({ cam: { eye: [c[0] + lean[0] * away, c[1] - lean[1] * away * 0.5, c[2]], at: c.slice(3, 6), fov: c[6], shift: c.slice(7) }, day, lighting, time: calm ? 0 : time, going, rest: calm || (world.lazy && !calls && !busy), planks: planks.map((q) => q.k), cup, cat: { x, y, z: lerp(w.z, 4.4, onSea), size: wide ? 2.1 : 2.3, squash: breath, tilt: run * Math.sin(x * 1.05) * 0.1, pose } });
+      world.draw({ cam: { eye: [c[0] + lean[0] * away, c[1] - lean[1] * away * 0.5, c[2]], at: c.slice(3, 6), fov: c[6], shift: c.slice(7) }, day, lighting, time: calm ? 0 : time, going, pan, rest: calm || (world.lazy && !calls && !busy), planks: planks.map((q) => q.k), cup, cat: { x, y, z: lerp(w.z, 4.4, onSea), size: wide ? 2.1 : 2.3, squash: breath, tilt: run * Math.sin(x * 1.05) * 0.1, pose } });
     } catch (error) {
       console.warn(error);
       flat();

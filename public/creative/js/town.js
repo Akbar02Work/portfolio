@@ -354,17 +354,23 @@ export async function town(cv, signal, redraw) {
   const dark = (d) => { D = d; if (depth) gl.deleteTexture(depth); depth = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, depth); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, D, D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
   const FULL = small || top < 4096 ? 2048 : 4096; dark(weak ? 2048 : FULL);
 
-  let W = 1, H = 1, dots = 2, detailDots = 2, VP = SELF, cast = "", SUN = null, odd = false;
+  let W = 1, H = 1, dots = 2, detailDots = 2, VP = SELF, cast = "", SUN = null, reused = false;
   /* The picture is as fine as the machine can draw in time: one that cannot keep up gets a smaller picture, not a slow one. A screen that never shows more than 30 frames a second (a phone that saves its battery) is not a slow machine: there a smaller picture changes nothing, so the full one comes back. */
   // One that is still late then gets fewer dots than the page has (`rough`), and if that does not help either, it is `tired`: the page shows its pictures instead.
-  const LEAST = 0.5; let rough = false, tired = false, slowIdle = 0, scale = weak ? 0.75 : 1, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
-  const size = (quality = scale) => {
+  const initial = weak ? 0.75 : 1;
+  // Keep lettering sharp during a moderate slowdown. Reserve the lowest
+  // resolutions for sustained frame times above 42 ms (under 24 fps).
+  const SLOW = 42;
+  let rough = false, tired = false, slowIdle = 0, scale = initial, pace = 16, run = 0, was = 0, tried = null, rises = 2, steady = false, lazy = false;
+  let slowRun = 0, resting = true, lastPan = -Infinity;
+  const size = () => {
+    const quality = resting ? Math.max(initial, scale) : scale;
     W = cv.clientWidth; H = cv.clientHeight;
     const area = Math.max(1, W * H), floor = Math.min(1, Math.sqrt(1.5e6 / area));
     // Keep detail selection stable when the frame budget changes mid-pan.
     const density = Math.min(Math.max(devicePixelRatio || 1, 1.25), 2, Math.sqrt(6.5e6 / area));
-    detailDots = Math.max(floor, density * (weak ? 0.75 : 1));
-    dots = rough ? Math.max(0.55, density * quality * 0.65) : Math.max(floor, density * quality);
+    detailDots = Math.max(floor, density * initial);
+    dots = rough && !resting ? Math.max(0.55, density * quality * 0.65) : Math.max(floor, density * quality);
     const width = Math.round(W * dots), height = Math.round(H * dots);
     if (cv.width !== width) cv.width = width;
     if (cv.height !== height) cv.height = height;
@@ -374,17 +380,13 @@ export async function town(cv, signal, redraw) {
     if (d !== D) { dark(d); cast = ""; }
     size();
   };
-  let resting = false;
-  const judge = (going) => {
-    if (resting) {
-      resting = false;
-      size();
-    }
-    const now = performance.now(), d = was ? now - was : 0;
+  const judge = (pan, now) => {
+    const d = was ? now - was : 0;
     was = now;
     // A single pause says little about motion. Repeated idle frames above
     // 400 ms still count, or the slowest renderers never stop drawing.
-    if (!going) {
+    if (!pan || d > 400) slowRun = 0;
+    if (!pan) {
       run = 0; pace = 16;
       if (d > 70 && ++slowIdle >= 6) lazy = true;
       if (d <= 70) slowIdle = 0;
@@ -394,15 +396,23 @@ export async function town(cv, signal, redraw) {
     if (d > 400) { run = 0; pace = 16; return; }
     pace += (Math.min(d, 120) - pace) * 0.1;
     run++;
-    if (run < (pace > 45 ? 8 : 20) || steady) return;
+    // A 30 Hz cap can hide a later slowdown. Ignore isolated stalls, but
+    // reopen the quality trial after a sustained drop below the cap.
+    if (steady) {
+      slowRun = d > SLOW && pace > SLOW ? slowRun + 1 : 0;
+      if (slowRun < 6) return;
+      steady = false; tried = null; slowRun = 0;
+    }
+    if (run < (pace > 45 ? 8 : 20)) return;
     if (pace > 24) {
-      if (tried && pace > tried.pace * 0.9 && tried.pace < 37) {
+      const floor = pace > SLOW ? 0.5 : 0.75;
+      if (tried && pace > tried.pace * 0.9 && tried.pace < 37 && pace < 37) {
         steady = true; resize(tried.scale, tried.D);
-      } else if (scale > LEAST) {
+      } else if (scale > floor) {
         tried ??= { pace, scale, D };
         const factor = clamp(Math.sqrt(15 / pace), 0.5, 0.75);
-        resize(Math.max(LEAST, scale * factor), pace > 45 ? 1024 : 2048);
-      } else if (!rough && pace > 30) {
+        resize(Math.max(floor, scale * factor), pace > 45 ? 1024 : 2048);
+      } else if (!rough && pace > SLOW) {
         rough = true; resize(scale, 1024);
       } else {
         lazy = pace > 45;
@@ -477,13 +487,19 @@ export async function town(cv, signal, redraw) {
     tip(s) { return this.project(s.c.map((v, i) => v + s.v[i] * (s.h / 2 + 0.25))); },
     /** The sign under the pointer. */
     sign(x, y) { return pick(x, y, VP, W, H); },
-    /** `cam`: eye, at, fov, shift; `day` 0..1; `cat`: x, y, z, size, squash, tilt, pose; `planks`: 0..1 each; `cup`: 0..1; `going`: this frame follows right after the last one. */
-    draw({ cam, day, lighting, cat, planks, cup, time, going = false, rest = false }) {
+    /** `cam`: eye, at, fov, shift; `day` 0..1; `cat`: x, y, z, size, squash, tilt, pose; `planks`: 0..1 each; `cup`: 0..1; `going`: consecutive animation frame; `pan`: the walk is advancing. */
+    draw({ cam, day, lighting, cat, planks, cup, time, going = false, pan = false, rest = false }) {
       if (gl.isContextLost()) return;
-      if (rest) {
-        resting = true;
-        size(weak ? 0.75 : 1);
-      } else judge(going);
+      const now = performance.now();
+      if (!rest) judge(pan, now);
+      // Keep the cheaper backing buffer across short gaps in a swipe. The
+      // sea keeps animating at rest, so it must not keep the town blurry.
+      if (pan) lastPan = now;
+      const settled = rest || now - lastPan >= 150;
+      if (settled !== resting) {
+        resting = settled;
+        if (scale < initial || rough) size();
+      }
       const o = lighting, [ex, , ez] = cam.eye, aspect = W / H;
       const view = camera(cam, W, H, dots, detailDots);
       const { px, detailPx, reach } = view;
@@ -529,10 +545,19 @@ export async function town(cv, signal, redraw) {
       // Breathing only changes the sprite silhouette slightly. Reuse ambient shadows for half a second at rest. Changes to the camera and actors still invalidate them.
       const key = [day, reach, c[0], cat.x, cat.y, cat.z, cat.pose, cat.tilt, turn, cup, ...planks, Math.floor(time * (going ? 4 : 2))].join();
       let u;
-      odd = !odd; const wait = going && cast && scale < 1 && odd && SUN.x === c[0] && SUN.catX === cat.x && SUN.catY === cat.y; // on a slow machine every other frame makes do with the shadows of the one before
-      if (key !== cast && wait) SP = SUN.m;
+      // Try cheaper shadows before cutting the resolution. A stable frame
+      // cap alone is no reason to reduce quality.
+      const strained = scale < 1 || (!steady && run >= 6 && pace > 24);
+      // Keep the old projection for one frame only, never across a scene jump.
+      reused = pan && strained && !reused && key !== cast && !!cast &&
+        Math.abs(SUN.day - day) < 0.01 && Math.abs(SUN.x - c[0]) < 1 && Math.abs(SUN.reach - reach) < 1 &&
+        SUN.cat.pose === cat.pose && Math.hypot(SUN.cat.x - cat.x, SUN.cat.y - cat.y, SUN.cat.z - cat.z) < 0.1 &&
+        SUN.cup === cup && planks.every((v, i) => v === SUN.planks[i]);
+      if (reused) SP = SUN.m;
       else if (key !== cast) {
-        cast = key; SUN = { m: SP, x: c[0], catX: cat.x, catY: cat.y }; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, D, D); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+        cast = key;
+        SUN = { m: SP, day, reach, x: c[0], cat, cup, planks };
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, D, D); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
         u = P.cast.u; gl.useProgram(P.cast.p); gl.uniformMatrix4fv(u.VP, false, SP); solids(u, ["solid"], SP, true);
         u = P.castp.u; gl.useProgram(P.castp.p); gl.bindVertexArray(flat); gl.uniformMatrix4fv(u.VP, false, SP); gl.uniformMatrix4fv(u.M, false, SELF); gl.uniform1i(u.A, 0); gl.uniform4f(u.R, 0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, count.sign, count.word - count.sign);
         gl.uniformMatrix4fv(u.M, false, me); gl.uniform4f(u.R, ...R); gl.drawArrays(gl.TRIANGLES, count.word, 6); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
