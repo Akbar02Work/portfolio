@@ -313,7 +313,7 @@ export function board(root) {
   let session = 0;
   const rows = CONTACTS.map((c) => {
     const li = document.createElement("li"), out = c.open.startsWith("http") ? ' target="_blank" rel="noreferrer"' : "", text = c.copy ?? c.shown;
-    li.innerHTML = `<div class="strip"><a class="main" href="${c.open}"${out} aria-label="${c.word}, ${c.shown}"><span class="wd"><i data-i="${c.icon}"></i>${c.word}</span></a>
+    li.innerHTML = `<div class="strip"${c.icon === "phone" ? " data-nosnippet" : ""}><a class="main" href="${c.open}"${out} aria-label="${c.word}, ${c.shown}"><span class="wd"><i data-i="${c.icon}"></i>${c.word}</span></a>
       <div class="hd"><button class="cp" type="button" aria-label="${tr("Скопировать")} ${c.shown}"><span class="v">${c.shown}</span><i></i></button></div></div><div class="ok" aria-hidden="true"><span></span></div>`;
     const okBox = $(".ok", li);
     let timer = 0;

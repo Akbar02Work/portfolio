@@ -4,6 +4,7 @@ import { SITE_URL } from "@/data/siteMetadata";
 import { useI18n } from "@/i18n/useI18n";
 import { OG_IMAGE } from "@/i18n/locales";
 import { trimSlash } from "@/lib/urls";
+import { structuredData, type SeoProject } from "@/lib/structuredData";
 import { pageTags, type HeadTag } from "@/lib/seo";
 
 const base = new URL(import.meta.env.BASE_URL, SITE_URL).href;
@@ -29,17 +30,23 @@ export const syncHeadTags = (tags: HeadTag[]) => {
   existing.forEach((stale) => stale.remove());
 };
 
-export const PageSeo = ({ title, description, image, noIndex = false }: { title?: string; description?: string; image?: string; noIndex?: boolean }) => {
+export const PageSeo = ({ title, description, image, project, noIndex = false }: {
+  title?: string; description?: string; image?: string; project?: SeoProject; noIndex?: boolean;
+}) => {
   const { pathname } = useLocation();
   const { locale, t } = useI18n();
+  const pageTitle = title ?? t.seo.homeTitle;
+  const summary = description ?? t.seo.homeDescription;
+  const path = trimSlash(pathname);
   useEffect(() => {
-    const pageTitle = title ?? t.seo.homeTitle;
     document.title = pageTitle;
     document.documentElement.lang = locale;
     syncHeadTags(pageTags({
-      path: trimSlash(pathname), lang: locale, title: pageTitle, siteName: t.seo.siteName,
-      description: description ?? t.seo.homeDescription, image: image ?? OG_IMAGE[locale], noIndex,
+      path, lang: locale, title: pageTitle, siteName: t.seo.siteName,
+      description: summary, image: image ?? OG_IMAGE[locale], noIndex,
     }, base));
-  }, [description, image, locale, noIndex, pathname, t, title]);
-  return null;
+  }, [summary, image, locale, noIndex, path, t, pageTitle]);
+  if (noIndex) return null;
+  const json = structuredData({ path, lang: locale, title: pageTitle, description: summary, project }, base);
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
 };

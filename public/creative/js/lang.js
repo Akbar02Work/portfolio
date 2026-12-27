@@ -5,7 +5,7 @@ import { screenURL } from "./screens.js";
 
 const root = document.documentElement;
 export const lang = root.lang === "en" ? "en" : "ru";
-// The lazy src works without JS. Keep English screens hidden until the URL is selected.
+// The lazy src works without JS. Match the theme before loading the interactive scenes.
 const ahead = new Set();
 for (const img of document.querySelectorAll("img[data-screen]")) {
   const url = screenURL(img.dataset.screen, lang, isDark());
@@ -16,7 +16,6 @@ for (const img of document.querySelectorAll("img[data-screen]")) {
 const en = lang === "en" ? await (window.english ?? import("./en.js")) : null;
 export const tr = (s) => en ? en.english(s) : s;
 export const missing = () => en ? [...en.untranslated] : [];
-if (en && document.body.lang === "ru") en.translate(document);
 document.body.removeAttribute("lang");
 
 // A pinned scene moves its screens about, so the browser cannot tell by their place when they will be needed. They come with their section,
@@ -30,7 +29,6 @@ const near = new IntersectionObserver((entries) => {
 }, { rootMargin: "100% 0px" });
 const watch = () => { for (const section of ahead) near.observe(section); };
 if (document.readyState === "complete") watch(); else addEventListener("load", watch, { once: true });
-root.classList.remove("wait");
 
 /* The switch: remembers the choice, reopens the page in the other language and returns to the same place. */
 const next = lang === "ru" ? "en" : "ru", KEY = "studio-scroll";

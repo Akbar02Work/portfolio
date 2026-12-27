@@ -1,5 +1,5 @@
-import { isAllowedExternalUrl } from "@/lib/externalLinks";
-import { sanitizeUrl } from "@/lib/urlSanitizer";
+import { isAllowedExternalUrl } from "../lib/externalLinks.ts";
+import { sanitizeUrl } from "../lib/urlSanitizer.ts";
 
 export const EMAIL_USER = "Akbar02work", EMAIL_DOMAIN = "@gmail.com";
 export const CONTACT_EMAIL = EMAIL_USER + EMAIL_DOMAIN;

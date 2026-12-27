@@ -11,7 +11,7 @@ html{-webkit-text-size-adjust:100%}
 :where(html:not(.boot)){scroll-behavior:smooth}
 body{margin:0;overflow-x:clip;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 /* Keep the short layout from fetching a phone screen before its scene takes shape. */
-.wait img[data-screen],.boot .demo img[data-screen],
+.boot .demo img[data-screen],
 .vn.reel .fan img[loading=lazy],.show.live .fr img[loading=lazy]{display:none}
 h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}img,video{display:block;max-width:100%;height:auto}
 a{color:inherit}button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;letter-spacing:inherit}
@@ -63,7 +63,7 @@ html[data-theme=dark] .k-light{--b:#4f3300;--c:#ffc94d}html[data-theme=dark] .k-
 .burger::after{content:"";position:absolute;inset:-3px -2px}.burger svg{width:20px;height:20px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}.burger path{transform-origin:12px 12px;transition:transform .45s cubic-bezier(.3,1.5,.5,1),opacity .2s}
 .shown .burger path:nth-child(1){transform:rotate(45deg) translateY(7px)}.shown .burger path:nth-child(2){opacity:0;transform:scaleX(.2)}.shown .burger path:nth-child(3){transform:rotate(-45deg) translateY(-7px)}
 @media(max-width:900px){.nav div>a,.nav .btn,.nav .lng,.nav .look,.vs [aria-current]{display:none}.burger{display:grid}.vs{margin-left:0}.vs>*{width:66px}}
-.lng{min-height:44px;font-weight:600}.wait body,.wait body *{visibility:hidden!important}body{transition:opacity .22s}.off body{opacity:0}
+.lng{min-height:44px;font-weight:600}body{transition:opacity .22s}.off body{opacity:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:14px;font-size:18px;font-weight:600;text-decoration:none;background:var(--ink);color:var(--on);transition:transform .16s cubic-bezier(.2,0,0,1)}
 .btn:active{transform:scale(.96)}.nav .btn{min-height:34px;font-size:inherit;font-weight:500;border:0;border-radius:6px;box-shadow:none;color:inherit;background:none}.nav .btn:active{transform:none}.nav .btn:hover{transform:none;box-shadow:none;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .lnk{display:inline-flex;align-items:center;min-height:52px;font-size:18px;font-weight:600;text-underline-offset:6px;text-decoration-thickness:2px}

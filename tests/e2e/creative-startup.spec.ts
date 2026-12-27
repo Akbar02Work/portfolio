@@ -172,9 +172,10 @@ test("invalid saved fields do not erase valid siblings or become styles", async 
     localStorage.setItem("theme-mode", '"dark');
   });
   await page.emulateMedia({ colorScheme: "light" });
-  for (const path of ["/", "/creative/"]) {
+  // Creative serves the language of the URL even if the browser prefers another one.
+  for (const [path, lang] of [["/", "en"], ["/creative/", "ru"], ["/creative/en", "en"]]) {
     await page.goto(path);
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
     await expect(page.locator("html.dark, html[data-theme=dark]")).toHaveCount(0);
   }
 });
