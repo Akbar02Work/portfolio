@@ -59,13 +59,15 @@ export const renderRouteHtml = (
       ? html.replace(/<html\b([^>]*?)\slang\s*=\s*["'][^"']*["']/i, (_, attrs: string) => `<html${attrs} lang="${safeLang}"`)
       : html.replace(/<html\b/i, () => `<html lang="${safeLang}"`);
   }
-  if (route.themeImage) {
-    const { light, dark } = route.themeImage;
-    const next = html.replace(THEME_INIT_SCRIPT, (_, attrs: string) => `<script${attrs} data-preload-light="${escapeHtml(light)}" data-preload-dark="${escapeHtml(dark)}">`);
-    if (next === html) throw new Error(`Cannot prerender ${route.path}: no theme-init.js script in dist/index.html`);
-    html = next;
-  }
-  html = html.replace("</head>", () => `${tags}${imageHint}${fontHints}${moduleHint}\n</head>`);
+  // The text and portrait can paint before hydration. Keep the application download
+  // out of their way, and let the browser discover both fonts together.
+  html = html.replace('<script type="module"', '<script type="module" fetchpriority="low"');
+  const theme = html.match(THEME_INIT_SCRIPT), poster = route.themeImage;
+  if (poster && !theme) throw new Error(`Cannot prerender ${route.path}: no theme-init.js script in dist/index.html`);
+  const firstScript = theme?.[0] ?? "</head>";
+  const init = poster && theme ? `<script${theme[1]} data-preload-light="${escapeHtml(poster.light)}" data-preload-dark="${escapeHtml(poster.dark)}">` : firstScript;
+  html = html.replace(firstScript, () => `${fontHints}${imageHint}\n  ${init}`);
+  html = html.replace("</head>", () => `${tags}${moduleHint}\n</head>`);
   if (!html.includes(ROOT_ELEMENT)) throw new Error(`Cannot prerender ${route.path}: no empty ${ROOT_ELEMENT} in dist/index.html`);
   return html.replace(ROOT_ELEMENT, () => `<div id="root">${appHtml}</div>`);
 };
