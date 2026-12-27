@@ -1,17 +1,17 @@
 /** Cold and repeat visits through the actual version links, under the load lab's throttling. */
 import { chromium } from "playwright";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createStaticServer } from "./serve-static.mjs";
 
 const output = path.resolve(process.env.PERF_OUTPUT_DIR ?? "logs/performance", process.argv[2] ?? "current");
 const sha = process.env.GITHUB_SHA || execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 await mkdir(output, { recursive: true });
-const origin = "http://127.0.0.1:4182";
-const server = spawn(process.execPath, ["scripts/serve-static.mjs"], {
-  env: { ...process.env, PORT: "4182", PORTFOLIO_COMPRESSION: "gzip" }, stdio: ["ignore", "pipe", "inherit"],
-});
-await new Promise((res, rej) => { server.stdout.once("data", res); server.once("error", rej); server.once("exit", (c) => rej(new Error(`Preview exited: ${c}`))); });
+process.env.PORTFOLIO_COMPRESSION = "gzip";
+const server = await createStaticServer();
+await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+const origin = "http://127.0.0.1:" + server.address().port;
 const runs = Number(process.env.PERF_RUNS ?? 3), projectFlow = process.env.PERF_FLOW === "projects";
 const reportName = projectFlow ? "project-navigation" : "navigation";
 const rows = [];
@@ -82,5 +82,6 @@ try {
     flow: projectFlow ? "projects" : "versions",
   }, null, 2));
 } finally {
-  await browser?.close(); server.kill("SIGTERM");
+  await browser?.close();
+  server.close();
 }
