@@ -56,9 +56,13 @@ describe("Navigation", () => {
     const click = (name: string, init: MouseEventInit = {}) => { fireEvent.click(screen.getByText(name), { button: 0, ...init }); return taken; };
     window.addEventListener("click", look);
     try {
-      for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"]) expect(click("Normal", { [key]: true }), key).toBe(false);
-      expect(click("Blank")).toBe(false);
-      expect(click("Normal")).toBe(true);
+      const keys = ["metaKey", "ctrlKey", "shiftKey", "altKey"];
+      for (let mask = 0; mask < 16; mask++) for (const button of [0, 1, 2]) {
+        const modifiers = Object.fromEntries(keys.map((key, bit) => [key, Boolean(mask & (1 << bit))]));
+        const event = { ...modifiers, button };
+        expect(click("Normal", event), JSON.stringify(event)).toBe(!mask && !button);
+        expect(click("Blank", event), JSON.stringify(event)).toBe(false);
+      }
     } finally {
       window.removeEventListener("click", look);
     }
@@ -267,7 +271,8 @@ describe("Content", () => {
   it("copyText tells whether the text was copied, with or without the Clipboard API", async () => {
     const clipboard = navigator.clipboard, exec = document.execCommand;
     try {
-      for (const [api, command, copied] of [["ok", false, true], ["refused", true, true], ["missing", true, true], ["refused", false, false]] as const) {
+      for (const api of ["ok", "refused", "missing"]) for (const command of [true, false]) {
+        const copied = api === "ok" || command;
         Object.defineProperty(navigator, "clipboard", { configurable: true, value: api === "missing" ? undefined : { writeText: async () => { if (api === "refused") throw new Error("denied"); } } });
         document.execCommand = () => command;
         expect(await copyText("text"), `Clipboard API ${api}, old command ${command}`).toBe(copied);
@@ -279,31 +284,38 @@ describe("Content", () => {
     }
   });
 
-  it("the last copy wins even when an earlier one finishes after it", async () => {
-    const resolvers: Array<() => void> = [];
-    const origClipboard = navigator.clipboard;
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: vi.fn(() => new Promise<void>((res) => { resolvers.push(res); })),
-      },
-    });
+  it("only the latest request may report a copy or retry through the selection", async () => {
+    const clipboard = navigator.clipboard, command = document.execCommand;
+    const keys = ["a", "b", "c"];
+    const orders = ["abc", "acb", "bac", "bca", "cab", "cba"];
     try {
-      const { result, unmount } = renderHook(() => useCopyFeedback<"a" | "b">(5000));
-      let p1!: Promise<void>;
-      let p2!: Promise<void>;
-      act(() => {
-        p1 = result.current.copy("a", "first");
-        p2 = result.current.copy("b", "second");
-      });
-      await act(async () => { resolvers[1]!(); await p2; });
-      expect(result.current.copiedKey).toBe("b");
-      await act(async () => { resolvers[0]!(); await p1; });
-      // Stale op "a" MUST NOT overwrite copiedKey "b"
-      expect(result.current.copiedKey).toBe("b");
-      unmount();
+      for (const order of orders) for (let mask = 0; mask < 8; mask++) {
+        const pending = new Map<string, () => void>();
+        const success = (key: string) => Boolean(mask & (1 << keys.indexOf(key)));
+        const fallback = vi.fn(() => false);
+        document.execCommand = fallback;
+        const writeText = (key: string) => new Promise<void>((resolve, reject) => {
+          pending.set(key, () => success(key) ? resolve() : reject(new Error("denied")));
+        });
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+        const { result, unmount } = renderHook(() => useCopyFeedback());
+        const requests = new Map<string, Promise<void>>();
+        act(() => { for (const key of keys) requests.set(key, result.current.copy(key, key)); });
+        const completed = new Set<string>();
+        for (const key of order) {
+          await act(async () => { pending.get(key)!(); await requests.get(key); });
+          completed.add(key);
+          const latest = completed.has("c"), trace = `order ${order}, success mask ${mask}, after ${key}`;
+          expect(result.current.copiedKey, trace).toBe(latest && success("c") ? "c" : null);
+          expect(result.current.failedKey, trace).toBe(latest && !success("c") ? "c" : null);
+          expect(result.current.copiedKeys, trace).toEqual(new Set([...completed].filter(success)));
+          expect(fallback, trace).toHaveBeenCalledTimes(latest && !success("c") ? 1 : 0);
+        }
+        unmount();
+      }
     } finally {
-      Object.defineProperty(navigator, "clipboard", { configurable: true, value: origClipboard });
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
+      document.execCommand = command;
     }
   });
 
@@ -383,26 +395,20 @@ describe("DeviceTabs", () => {
     expect(panel.getAttribute("aria-labelledby")).toBe(selected().id);
     expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
 
+    const enabled = tabs();
     selected().focus();
-    fireEvent.keyDown(selected(), { key: "ArrowRight" });
-    expect(selected().id).toBe(deviceTabId("panel", "phone"));
-    expect(document.activeElement).toBe(selected());
-    expect(panel.getAttribute("aria-labelledby")).toBe(selected().id);
-    expect(tabs().map((tab) => tab.tabIndex)).toEqual([-1, 0]);
-
-    // Wraps around and skips the platforms that are not out yet
-    fireEvent.keyDown(selected(), { key: "ArrowRight" });
-    expect(document.activeElement?.id).toBe(deviceTabId("panel", "desktop"));
-    fireEvent.keyDown(selected(), { key: "ArrowLeft" });
-    expect(document.activeElement?.id).toBe(deviceTabId("panel", "phone"));
-    fireEvent.keyDown(selected(), { key: "Home" });
-    expect(document.activeElement?.id).toBe(deviceTabId("panel", "desktop"));
-    fireEvent.keyDown(selected(), { key: "End" });
-    expect(document.activeElement?.id).toBe(deviceTabId("panel", "phone"));
-
-    // Browser and system shortcuts are left alone
-    const shortcut = fireEvent.keyDown(selected(), { key: "ArrowLeft", altKey: true });
-    expect(shortcut).toBe(true);
-    expect(selected().id).toBe(deviceTabId("panel", "phone"));
+    for (const start of enabled) for (const key of ["ArrowRight", "ArrowLeft", "Home", "End"]) {
+      for (const modifier of [null, "altKey", "metaKey", "ctrlKey"]) {
+        fireEvent.click(start);
+        start.focus();
+        const consumed = !fireEvent.keyDown(start, modifier ? { key, [modifier]: true } : { key });
+        const target = modifier ? start : key === "Home" ? enabled[0] : key === "End" ? enabled.at(-1) : enabled.find((tab) => tab !== start);
+        expect(consumed).toBe(!modifier);
+        expect(document.activeElement).toBe(target);
+        expect(selected()).toBe(target);
+        expect(panel.getAttribute("aria-labelledby")).toBe(target!.id);
+        expect(enabled.filter((tab) => tab.tabIndex === 0)).toEqual([target]);
+      }
+    }
   });
 });
