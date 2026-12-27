@@ -8,9 +8,9 @@ import { SHEET } from "./town-print.js";
 
 const WALK = 0.14, GROUND = 4.05, FLOOR = 2.75, DEEP = 6;
 
-export const build = () => {
+export const build = (layout) => {
   // The town has about 375k vertices. Reserve its space once. The kit can still grow.
-  const t = kit(384 * 1024), prints = [], signs = [], { box, pull, tube, turned, ball, face, stroke, plate, trace } = t;
+  const t = kit(384 * 1024, layout), prints = [], signs = [], { box, pull, tube, turned, ball, face, stroke, plate, trace } = t;
   const flatQuad = (x, y, z, w, h) => { const c = t.spot(x, y, z), dir = (a, b, d) => t.spot(x + a, y + b, z + d).map((v, i) => v - c[i]); return { c, u: dir(1, 0, 0), v: dir(0, 1, 0), n: dir(0, 0, 1), w, h }; };
   const print = (name, [x, y, z], w, { own = 0, tall, night = false } = {}) => prints.push({ name, own: night ? -1 : own, ...flatQuad(x, y, z, w, tall ?? (w * SHEET[name][1]) / SHEET[name][0]) });
   const sign = (text, [x, y, z], w, ink, tall = 0.67, cloth = null) => signs.push({ text, ink, tall, cloth, ...flatQuad(x, y, z, w, 0) });

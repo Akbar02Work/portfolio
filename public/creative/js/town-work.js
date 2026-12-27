@@ -7,4 +7,5 @@ import "./town-street.js";
 import "./town-shore.js";
 import { build } from "./town-build.js";
 
-const town = build(); postMessage(town, [town.v, town.i]);
+// Only the release worker has a precomputed layout. The main-thread fallback stays dynamic.
+const town = build(import.meta.townLayout); postMessage(town, [town.v, town.i]);

@@ -58,7 +58,7 @@ const KINDS = ["solid", "quiet", "edge", "line"];
 const square = rect(0, 1, 0, 1);
 const boxProfile = { ...sides(square), triangles: cut(square) };
 
-export const kit = (capacity = 1 << 16) => {
+export const kit = (capacity = 1 << 16, layout) => {
   // Write directly into the 24-byte WebGL layout. The three views share the same storage.
   let n = 0, P, A, C;
   const allocate = (capacity) => {
@@ -74,7 +74,28 @@ export const kit = (capacity = 1 << 16) => {
   let m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], size = 1, pen = 1, wind = null, light = 0, fine = 0, airy = false, mode = "ink", now = null, wall = null, warp = null;
   const chunks = [];
   /* A chunk is what is shown or skipped as a whole. `solid` is drawn and casts a shadow, `quiet` is only drawn, `edge` is the ink outline, `line` holds pen lines. Each has three lists: always shown, only from nearby, only from afar. */
-  const chunk = (name) => ({ name, solid: [[], [], []], quiet: [[], [], []], edge: [[], [], []], line: [[], [], []], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
+  // The worker writes straight into draw order. Letter outlines and unbuilt
+  // scenes have no known lengths, so collect their triangles as before.
+  const starts = new Map();
+  let total = 0;
+  if (layout) {
+    for (const name of layout.names) starts.set(name, []);
+    layout.counts.forEach((triangles, j) => {
+      starts.get(layout.names[j % layout.names.length]).push(total);
+      total += triangles * 3;
+    });
+  }
+  const indices = layout && new Uint32Array(total);
+  const chunk = (name) => {
+    const part = { name, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] };
+    KINDS.forEach((kind, j) => { part[kind] = layout ? starts.get(name).slice(j * 3, j * 3 + 3) : [[], [], []]; });
+    return part;
+  };
+  const emit = indices ? (list, level, a, b, c) => {
+    let at = list[level];
+    indices[at++] = a; indices[at++] = b; indices[at++] = c;
+    list[level] = at;
+  } : (list, level, a, b, c) => list[level].push(a, b, c);
   const byte = (v) => (v > 127 ? 127 : v < -127 ? -127 : Math.round(v));
   const put = (x, y, z, a, b, c, d, e, f, col, k) => {
     if (n * 6 === P.length) allocate(n * 2);
@@ -96,13 +117,14 @@ export const kit = (capacity = 1 << 16) => {
     const i = a * 6, j = b * 6, k = c * 6, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], u = P[k] - P[i], v = P[k + 1] - P[i + 1], w = P[k + 2] - P[i + 2], g = y * w - z * v, h = z * u - x * w, q = x * v - y * u;
     if (g * g + h * h + q * q < 1e-14) return;
     const s = g * (A[a * 24] + A[b * 24] + A[c * 24]) + h * (A[a * 24 + 1] + A[b * 24 + 1] + A[c * 24 + 1]) + q * (A[a * 24 + 2] + A[b * 24 + 2] + A[c * 24 + 2]), l = fine;
-    const add = (list) => { if (s >= 0) list.push(a, b, c); else list.push(a, c, b); };
-    if (mode === "ink" || mode === "bare") add(now[airy ? "quiet" : "solid"][l]); else if (mode === "quiet" || mode === "line") add(now[mode][l]);
-    if (mode === "ink" || mode === "hull") add(now.edge[l]);
+    if (s < 0) { const swap = b; b = c; c = swap; }
+    if (mode === "ink" || mode === "bare") emit(airy ? now.quiet : now.solid, l, a, b, c);
+    else if (mode === "quiet" || mode === "line") emit(now[mode], l, a, b, c);
+    if (mode === "ink" || mode === "hull") emit(now.edge, l, a, b, c);
   };
   const four = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
   /** A piece of a pen line: it has no width until the shader gives it one. */
-  const band = (a, b, c, d) => now.line[fine].push(a, b, c, a, c, d);
+  const band = (a, b, c, d) => { emit(now.line, fine, a, b, c); emit(now.line, fine, a, c, d); };
   // a flat outline is laid into the plane across its axis: for x it is (z, y), for y (x, z), for z (x, y)
   const lay = { x: (u, v, w, a, b, c, d, e, f, col, k) => put(w, v, u, c, b, a, f, e, d, col, k), y: (u, v, w, a, b, c, d, e, f, col, k) => put(u, w, v, a, c, b, d, f, e, col, k), z: put };
 
@@ -234,11 +256,21 @@ export const kit = (capacity = 1 << 16) => {
     /** Everything in two buffers: 24 bytes for a corner, and the lists of triangles one kind after another. */
     done() {
       const v = P.buffer.transferToFixedLength?.(n * 24) ?? P.buffer.slice(0, n * 24);
-      let total = 0; for (const q of chunks) for (const k of KINDS) for (const l of q[k]) total += l.length;
-      const i = new Uint32Array(total); let o = 0; chunks.sort((a, b) => b.lo[2] + b.hi[2] - a.lo[2] - a.hi[2]); // near things first: what they hide is not painted at all
+      if (!layout) for (const q of chunks) for (const k of KINDS) for (const l of q[k]) total += l.length;
+      const i = indices ?? new Uint32Array(total); let o = 0; chunks.sort((a, b) => b.lo[2] + b.hi[2] - a.lo[2] - a.hi[2]); // near things first: what they hide is not painted at all
       // Round the extrema once per part, just as the vertex buffer rounds each coordinate.
       const parts = chunks.map((q) => ({ name: q.name, lo: q.lo.map(Math.fround), hi: q.hi.map(Math.fround), solid: [], quiet: [], edge: [], line: [] }));
-      for (const k of KINDS) for (const l of [0, 1, 2]) chunks.forEach((q, j) => { parts[j][k].push([o, q[k][l].length]); i.set(q[k][l], o); o += q[k][l].length; });
+      let range = 0;
+      for (const k of KINDS) for (let l = 0; l < 3; l++) chunks.forEach((q, j) => {
+        const list = q[k][l], length = layout ? layout.counts[range++] * 3 : list.length;
+        // A different topology must trigger the existing dynamic fallback, never upload overlapping ranges.
+        if (layout) {
+          if (layout.names[j] !== q.name || list !== o + length) throw Error("Unexpected town range: " + q.name);
+        } else i.set(list, o);
+        parts[j][k].push([o, length]);
+        o += length;
+      });
+      if (o !== i.length) throw Error("Incomplete town indices");
       return { v, i: i.buffer, parts };
     },
   };
