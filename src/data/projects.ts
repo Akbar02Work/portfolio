@@ -14,7 +14,7 @@ export interface Project {
 
 const toProject = (p: (typeof projectsCatalogByLocale.en)[number]): Project => ({
   title: p.title, slug: p.slug, summary: p.description,
-  icon: p.icon, media: p.media, promo: p.promo, socialImage: p.socialImage,
+  media: p.media, promo: p.promo, socialImage: p.socialImage,
   overview: p.overview, image: p.coverImage,
   technologies: "stack" in p.stackAndArchitecture ? p.stackAndArchitecture.stack : [],
   platforms: "platforms" in p.stackAndArchitecture ? p.stackAndArchitecture.platforms : [],

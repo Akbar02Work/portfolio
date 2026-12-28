@@ -176,6 +176,8 @@ body[data-scroll-locked] .site-navbar.fixed { padding-right: calc(var(--safe-rig
   margin: 0; overflow: hidden; border: 0; color: inherit;
 }
 .site-modal::backdrop { background: transparent; }
+/* Hold the last frame of the exit until the dialog unmounts, or it flashes back for a frame. */
+.site-modal[data-state="closed"], .site-modal > [data-state="closed"] { animation-fill-mode: forwards; }
 html[data-mobile-menu-open] #root { opacity: 0; }
 .mobile-menu-panel::backdrop { background-color: hsl(var(--background)); min-height: 100vh; min-height: 100lvh; animation: none; }
 :root .mobile-menu-panel[data-state] { --menu-header-gutter: 24px; height: 100vh; height: 100dvh; gap: 0; animation: none; transform: none; }
@@ -248,3 +250,10 @@ html.instant-styles *::after { transition: none !important; }
 }
 
 [data-jumping] > [data-loop-index] { transition: none; }
+
+/* Screenshots change language behind a soft edge that moves with the RU / EN switch. */
+.screen-wipe {
+  mask: linear-gradient(90deg, #000 40%, transparent 60%) 100% 0 / 250% 100% no-repeat;
+  transition: mask-position 700ms cubic-bezier(0.45, 0, 0.2, 1), -webkit-mask-position 700ms cubic-bezier(0.45, 0, 0.2, 1);
+}
+.screen-wipe[data-shown="true"] { mask-position: 0 0; }

@@ -75,7 +75,7 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 .door-sheet{position:fixed;inset:0;z-index:2147483647;pointer-events:none;--door-colour:var(--door-from,var(--door-to));background:var(--door-colour)}
 /* The foot of the colour melts on the way too, or its straight edge shows on a tall screen. A gradient, because a mask over the whole window costs frames. */
 .door-arch .door-sheet{background:linear-gradient(var(--door-colour) calc(var(--door-low) - var(--door-soft)),transparent var(--door-low))}
-.door-sheet[data-to=voicenotes]{--door-to:#c52c5e}.door-sheet[data-to=lumingo]{--door-to:#f0761f}/* their icons */
+.door-sheet[data-to=voicenotes]{--door-to:#c52c5e}.door-sheet[data-to=lumingo]{--door-to:#f0761f}/* the colours of their apps */
 .door-out::view-transition-old(root){z-index:1;animation:door-hide .22s ease-out both}
 .door-out::view-transition-old(door-copy){animation:door-hide .22s ease-out both}
 .door-out:not(.door-wait) .door-sheet{animation:door-gather var(--door-time) var(--door-ease) both,var(--door-tint,door-tint) .4s calc(var(--door-time) - .4s) both,door-hide var(--door-cool) var(--door-cool-at) both,door-melt var(--door-time) var(--door-ease) both}
@@ -85,7 +85,6 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 .door-wait::view-transition-image-pair(root){animation-play-state:paused}
 /* coming from another scene there is no portrait to bring along: it rises from the edge of the window in front of the closing arch */
 .door-rise::view-transition-image-pair(door-man){animation:door-rise .9s .3s cubic-bezier(.16,1,.3,1) both}
-.door-out:not(.door-wait) [data-door-icon]{animation:door-pop .34s calc(var(--door-time) - .04s) cubic-bezier(.3,1.5,.5,1) both}
 
 /* The words of the switch stay, the plate slides under them once the wave has passed. */
 .door-new [data-door-plate]{animation:door-plate .5s calc(var(--door-time)*.55) cubic-bezier(.5,0,.15,1) both}
@@ -104,7 +103,6 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 @keyframes door-hide{to{opacity:0}}
 @keyframes door-keep{from,to{visibility:visible}}
 @keyframes door-rise{from{transform:translateY(120%)}}
-@keyframes door-pop{from{transform:scale(.8)}}
 @keyframes door-plate{from{transform:translateX(var(--door-side))}}
 @keyframes door-word{from{color:var(--was)}}
 @media(prefers-reduced-motion:reduce){.door-glow,.door-label{transition:none}}

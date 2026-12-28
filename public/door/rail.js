@@ -3,22 +3,23 @@
 // [data-chapter], and a long scene adds its own steps as `element.chapters`: [[share of the scene, name]].
 // Mouse: it shows while the page moves; at the edge of the window it grows and tells the chapter, there it can be dragged or the edge pressed.
 // Finger: it only shows and never takes a touch meant for the page; a long flick tells the chapters on the way, hold the line or pull the Creative string sideways to grab it.
+// The Creative string is also a bow: pulled far and held still it gets an arrow, letting go shoots it out of the window and once across the page.
 // Loaded before the first paint, so the native bar takes no room first. Without this script the native bar stays. The looks are in rail.css.
 {
   const root = document.documentElement, creative = /\/creative(\/|$)/.test(location.pathname);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   // An old iPhone cannot hide its own indicator, and high contrast needs the bar of the system.
   const own = "findLast" in Array.prototype && !matchMedia("(forced-colors: active)").matches && (CSS.supports("scrollbar-width", "none") || !matchMedia("(pointer: coarse)").matches);
-  const NEAR = 28, AWAY = 44, HOLD = 220, REST = 900, LINGER = 500, SPRING = "cubic-bezier(.3,1.5,.5,1)";
+  const NEAR = 28, AWAY = 44, HOLD = 220, REST = 900, LINGER = 500, FAR = 96, NOCK = 300, SPRING = "cubic-bezier(.3,1.5,.5,1)";
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
   const build = () => {
     const box = document.createElement("div");
     box.innerHTML = `<div class="rail" aria-hidden="true"><div class="rail-strip"></div>${creative
-      ? '<svg class="rail-line"><defs><linearGradient id="rail-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1"></linearGradient></defs><path stroke="url(#rail-ink)"/></svg>'
+      ? `<svg class="rail-line"><defs><linearGradient id="rail-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1"></linearGradient></defs><path stroke="url(#rail-ink)"/></svg><div class="rail-arrow"><svg viewBox="0 0 84 24">${'<path d="M6 12H66M40 12L34 6M40 12L34 18M49 12L43 6M49 12L43 18M64 5L79 12L64 19Z"/>'.repeat(2)}</svg></div>`
       : '<i class="rail-line"></i>'}<div class="rail-tag"><span class="rail-name"></span></div><div class="rail-hit"></div></div>`;
     const rail = box.firstElementChild, part = (name) => rail.querySelector(name);
-    const strip = part(".rail-strip"), line = part(".rail-line"), tag = part(".rail-tag"), name = part(".rail-name"), hit = part(".rail-hit"), ink = part("linearGradient"), path = part("path");
+    const strip = part(".rail-strip"), line = part(".rail-line"), tag = part(".rail-tag"), name = part(".rail-name"), hit = part(".rail-hit"), ink = part("linearGradient"), path = part("path"), arrow = part(".rail-arrow");
 
     let on = false, near = false, hurry = false, grab = null, finger = false, touched = false;
     let measured = -Infinity, H = 0, top = 0, max = 0, len = 0, y = 0, chapters = [], bands = [];
@@ -85,23 +86,30 @@
           const a = clamp((b.from - at - top) / H), z = i + 1 < bands.length ? clamp((bands[i + 1].from - at - top) / H) : 1;
           b.stops[0].setAttribute("offset", i ? a : 0); b.stops[1].setAttribute("offset", z);
         });
+        const bow = clamp((-pull - 40) / 40); // drawn far, the curve sharpens to a corner at the arrow
         let d = "";
-        for (let i = 0; i <= 28; i++) { const t = i / 28, e = Math.sin(Math.PI * t); d += `${i ? "L" : "M"}${(54 + (Math.sin(t * Math.PI * 5 + wave) * amp + pull) * e).toFixed(2)} ${(y + t * l).toFixed(2)}`; }
+        for (let i = 0; i <= 28; i++) { const t = i / 28, e = Math.sin(Math.PI * t) * (1 - bow) + (1 - Math.abs(2 * t - 1)) * bow; d += `${i ? "L" : "M"}${(54 + (Math.sin(t * Math.PI * 5 + wave) * amp + pull) * e).toFixed(2)} ${(y + t * l).toFixed(2)}`; }
         path.setAttribute("d", d);
+        if (grab?.arrow) {
+          const b = bands.findLast((s) => s.from <= at + top + y + l / 2) ?? bands[0];
+          grab.x = 72 + pull + Math.cos(wave) * amp; grab.y = y + l / 2; // its tail sits on the string
+          arrow.style.transform = `translate(${grab.x}px,${grab.y}px)`;
+          if (b) { arrow.style.setProperty("--ink", b.ink); arrow.style.setProperty("--page", b.page); }
+        }
       } else { line.style.transform = `translateY(${y}px)`; line.style.height = `${l}px`; }
       if (!near && !grab && !hurry) return;
       const c = chapter();
       if (c) say(c.name, speed < 0);
       write(now);
       const half = name.offsetHeight / 2, middle = clamp(y + l / 2, Math.max(half, 66 - top + half), H - half); // the header stays clear
-      tag.style.transform = `translate(${Math.min(0, pull)}px,${middle}px)`;
+      tag.style.transform = `translate(${Math.min(0, Math.max(pull, name.offsetWidth + 72 - innerWidth))}px,${middle}px)`;
       if (creative) { const b = bands.findLast((s) => s.from <= at + top + middle) ?? bands[0]; if (b) { name.style.backgroundColor = b.ink; name.style.color = b.page; } }
     };
 
     /* ---------- Moving ---------- */
     /* Every 8 ms, so that the string moves the same on 60 and 120 Hz. */
     const tick = () => {
-      amp += ((calm.matches ? 0 : clamp(Math.abs(speed) * 1.5, 0, 4)) - amp) * 0.08; wave += 0.2;
+      amp += ((calm.matches ? 0 : grab?.arrow ? 1 : clamp(Math.abs(speed) * 1.5, 0, 4)) - amp) * 0.08; wave += 0.2;
       if (calm.matches) { pull = ring = 0; } else if (grab) { if (finger) pull = grab.pull; else pull += (grab.pull - pull) * 0.3; ring = 0; } else { ring = (ring - pull * 0.09) * 0.95; pull += ring; }
     };
     const frame = (now) => {
@@ -113,6 +121,7 @@
         const pace = Math.abs(speed) / innerHeight;
         if (pace > 0.0015 && trip > innerHeight * 1.2) { clearTimeout(calmDown); calmDown = 0; if (!hurry) { hurry = true; state(); } } else if (hurry && pace < 0.0004 && !calmDown) calmDown = setTimeout(slow, LINGER);
       }
+      if (grab?.since && !grab.arrow && now - grab.since > NOCK && !calm.matches) { grab.arrow = true; if (finger) navigator.vibrate?.(8); state(); }
       for (spare += dt; spare >= 8; spare -= 8) tick();
       const live = grab || typed || Math.abs(speed) > 0.01 || amp > 0.05 || Math.abs(pull) > 0.1 || Math.abs(ring) > 0.1;
       if (!live) { speed = amp = pull = ring = 0; measured = -Infinity; } // the last frame stays on the screen, so it is measured anew
@@ -124,7 +133,7 @@
     /* ---------- States ---------- */
     const state = () => {
       const open = Boolean(near || grab || hurry); if (!open) { said = ""; typed = 0; }
-      for (const [k, v] of Object.entries({ on, near, grab: Boolean(grab), open, touch: finger })) rail.classList.toggle(`rail-${k}`, v); // the scenes have their own .grab, .on and .open
+      for (const [k, v] of Object.entries({ on, near, grab: Boolean(grab), nock: Boolean(grab?.arrow), open, touch: finger })) rail.classList.toggle(`rail-${k}`, v); // the scenes have their own .grab, .on and .open
     };
     const fade = () => { if (near || grab || hurry) return; on = false; state(); };
     const wake = () => {
@@ -151,14 +160,37 @@
     const go = (share, behavior = "instant") => scrollTo({ top: clamp(share) * max, behavior });
     let hold = 0, held = false, spot = null;
     const take = (at) => { held = true; grab = { dy: at.clientY - top - y, pull: 0 }; wake(); state(); kick(); };
-    const pullTo = (at) => { grab.pull = clamp(at.clientX - innerWidth + 8, -40, 0); go((at.clientY - top - grab.dy) / (H - len)); wake(); kick(); };
-    const release = () => { clearTimeout(hold); spot = null; if (!grab) return; grab = null; wake(); state(); kick(); };
+    const pullTo = (at) => {
+      const far = Math.max(0, innerWidth - 8 - at.clientX);
+      grab.pull = -(far < 40 ? far : 40 + 80 * (1 - Math.exp((40 - far) / 80))); // the further, the tighter
+      aim(at, far); go((at.clientY - top - grab.dy) / (H - len)); wake(); kick();
+    };
+    /* The arrow comes to a string held far and still: a hand that only drifts off the edge while it scrolls does not call it. Eased back, the string drops it. */
+    const aim = (at, far) => {
+      if (!creative) return;
+      if (far < FAR * (grab.arrow ? 0.7 : 1)) { grab.since = 0; if (grab.arrow) { grab.arrow = false; state(); } } else if (!grab.since || (!grab.arrow && Math.abs(at.clientY - grab.still) > 24)) { grab.since = performance.now(); grab.still = at.clientY; }
+    };
+    /* The string stands at the right edge, so the arrow is gone at once. It comes back from the left and crosses the whole page. */
+    const shoot = ({ x, y: height }) => {
+      const shot = arrow.cloneNode(true), out = 100, across = 620, cut = out / (out + across), to = (left) => `translate(${left}px,${height}px)`;
+      shot.classList.add("rail-shot"); rail.append(shot);
+      shot.animate([{ transform: to(x) }, { transform: to(100), offset: cut }, { transform: to(-innerWidth - 16), offset: cut }, { transform: to(100) }], { duration: out + across }).onfinish = () => shot.remove();
+    };
+    const release = (fire) => {
+      clearTimeout(hold); spot = null; if (!grab) return;
+      const { arrow: loaded, x, y: height } = grab; grab = null;
+      if (fire === true && loaded && x !== undefined && !calm.matches) shoot({ x, y: height });
+      wake(); state(); kick();
+    };
     hit.addEventListener("pointerdown", (e) => {
       if (e.button || e.pointerType === "touch") return;
       e.preventDefault(); hit.setPointerCapture(e.pointerId); take(e);
     });
     hit.addEventListener("pointermove", (e) => { if (grab && e.pointerType !== "touch") pullTo(e); });
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(type, (e) => { if (e.pointerType !== "touch") release(); });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(type, (e) => {
+      if (e.pointerType === "touch" || !grab) return;
+      release(type === "pointerup"); lean(innerWidth - e.clientX < AWAY);
+    });
     /* A finger is followed by its touches: when it lands on a page that still glides, the browser takes the pointer away, but not these. A swipe that starts here belongs to the page. */
     addEventListener("touchstart", (e) => {
       if (e.touches.length > 1) release();
@@ -180,7 +212,7 @@
       }
       if (grab) { if (e.cancelable) e.preventDefault(); pullTo(at); }
     }, { passive: false });
-    for (const type of ["touchend", "touchcancel"]) hit.addEventListener(type, release);
+    for (const type of ["touchend", "touchcancel"]) hit.addEventListener(type, () => release(type === "touchend"));
     hit.addEventListener("contextmenu", (e) => { if (finger) e.preventDefault(); });
     /* A tap goes through to what lies below. */
     hit.addEventListener("click", (e) => {

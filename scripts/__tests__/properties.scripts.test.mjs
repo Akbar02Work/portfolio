@@ -102,7 +102,6 @@ test("every picture, video, font and CV the site names is in public/", () => {
     "/fonts/GeistMono-latin.woff2", "/fonts/GeistMono-cyrillic.woff2",
   ]);
   for (const project of [...projectsCatalogByLocale.en, ...projectsCatalogByLocale.ru]) {
-    if (project.icon) requiredAssets.add(project.icon);
     if (project.cover) requiredAssets.add(project.cover);
     if (project.coverImage) requiredAssets.add(project.coverImage);
     if (project.socialImage) requiredAssets.add(project.socialImage);

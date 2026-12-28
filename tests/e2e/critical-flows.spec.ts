@@ -127,6 +127,7 @@ test("language switch keeps the page and remembers the choice", async ({ page })
 });
 
 test("hero contact dialog opens, reveals and copies the phone, and returns focus", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1024, height: 520 });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
 
@@ -143,6 +144,12 @@ test("hero contact dialog opens, reveals and copies the phone, and returns focus
   await expect(phoneLink).toContainText("+998 90 694 67 69");
   await expect(phoneLink).toHaveAttribute("href", "tel:+998906946769");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("+998906946769");
+  await expect(dialog.getByRole("status")).toBeVisible();
+  await dialog.getByRole("link", { name: /github/i }).scrollIntoViewIfNeeded();
+  await expect.poll(() => dialog.getByRole("link", { name: /github/i }).evaluate((link) => {
+    const rect = link.getBoundingClientRect();
+    return link.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  })).toBe(true);
 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

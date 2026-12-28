@@ -1,9 +1,9 @@
 import { isAllowedExternalUrl } from "../lib/externalLinks.ts";
 import { sanitizeUrl } from "../lib/urlSanitizer.ts";
 
-export const EMAIL_USER = "Akbar02work", EMAIL_DOMAIN = "@gmail.com";
+export const EMAIL_USER = "akbar02work", EMAIL_DOMAIN = "@gmail.com";
 export const CONTACT_EMAIL = EMAIL_USER + EMAIL_DOMAIN;
-export const EMAIL_HREF = `mailto:${CONTACT_EMAIL.toLowerCase()}`;
+export const EMAIL_HREF = `mailto:${CONTACT_EMAIL}`;
 export type ContactLink = { id: "telegram" | "linkedin" | "github"; label: string; handle: string; href: string };
 
 const links: ContactLink[] = [
