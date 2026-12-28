@@ -3,6 +3,8 @@
 import { screenURL } from "./screens.js";
 
 const EN = {
+  "Свой цвет": "Custom colour",
+  "В приложении можно выбрать любой цвет, даже если его нет в палитре.": "In the app, you can choose any colour, even one outside this palette.",
   "Остановить смену этажей": "Pause floor changes", "Продолжить смену этажей": "Resume floor changes",
   "Пауза записи": "Pause the recording", "Остановить озвучивание названия": "Stop reading the name",
   // Navigation, contacts, footers

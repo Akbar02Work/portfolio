@@ -439,7 +439,26 @@ enhance(".story", (signal) => {
   onPause(() => { if (paused()) suspend(); else if (!take) quietIntro(); }, signal);
 
   /* ---------- Paint: a new colour turns the phone round once ---------- */
-  swatches($(".sws"));
+  const palette = $(".sws");
+  swatches(palette);
+  const picker = document.createElement("button");
+  picker.className = "pipette";
+  picker.setAttribute("aria-label", tr("Свой цвет"));
+  picker.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M20.71 5.63l-2.34-2.34a1 1 0 0 0-1.42 0L13.83 6.4 11.9 4.5l-1.4 1.4 1.42 1.42L3 16.25V21h4.75l8.93-8.92 1.42 1.42 1.4-1.4-1.9-1.93 3.11-3.12a1 1 0 0 0 0-1.42ZM6.92 19H5v-1.92l8.33-8.34 1.93 1.93Z"/></svg>`;
+  const tip = document.createElement("div");
+  tip.className = "colour-tip";
+  tip.popover = "auto";
+  tip.textContent = tr("В приложении можно выбрать любой цвет, даже если его нет в палитре.");
+  picker.popoverTargetElement = tip;
+  const dismiss = () => tip.hidePopover();
+  tip.onbeforetoggle = ({ newState }) => {
+    if (newState === "closed") return window.removeEventListener("scroll", dismiss);
+    const { top } = palette.getBoundingClientRect();
+    tip.style.bottom = `${innerHeight - top + 14}px`;
+    tip.style.right = `${Math.max(12, innerWidth - picker.getBoundingClientRect().right)}px`;
+    window.addEventListener("scroll", dismiss, { signal, once: true });
+  };
+  palette.append(picker, tip);
   /* Every new colour gives the phone one more turn. A spring carries it, so quick presses add up instead of starting over. */
   const { redraw, kick } = scrub(story, draw, { measure, signal });
   // Keep native Tab within groups and out of the story. Crossing a boundary
