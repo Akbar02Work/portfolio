@@ -397,8 +397,26 @@ enhance(".lu", (signal) => {
   const { redraw } = scrub(sec, draw, { measure: build, signal });
   warmTitle(sec, h2, redraw, signal);
   lookUp(`700 20px ${getComputedStyle(hey).fontFamily}`, HELLO.map(([word]) => word));
-  let k = 0;
-  cat.onclick = () => { greet(hey, ++k + 2); if (!calm) img.animate({ transform: ["none", "translateY(-90%) rotate(180deg)", "rotate(360deg)"] }, { duration: 700, easing: "cubic-bezier(.4,0,.3,1)" }); };
+  /* A press: she crouches, makes one full turn in the air, lands softly and only then speaks. A press during the flight does not restart it. */
+  const LAND = 0.68, jump = (rise) => [ // rise: a share of her height
+    { offset: 0, translate: "0 0", scale: "1 1", rotate: "0deg", easing: "ease-out" },
+    { offset: 0.15, translate: "0 8%", scale: "1.08 .84", easing: "cubic-bezier(.2,.6,.4,1)" },
+    { offset: 0.15, rotate: "0deg", easing: "cubic-bezier(.35,.2,.55,.95)" }, // the turn keeps its own pace, apart from the rise and the fall
+    { offset: 0.42, translate: `0 ${-rise * 100}%`, scale: "1 1", easing: "cubic-bezier(.6,0,.8,.4)" },
+    { offset: LAND, translate: "0 0", scale: ".96 1.05", rotate: "360deg", easing: "ease-out" },
+    { offset: 0.78, translate: "0 6%", scale: "1.07 .88", easing: "ease-in-out" },
+    { offset: 0.9, translate: "0 -1%", scale: ".99 1.02", easing: "ease-in-out" },
+    { offset: 1, translate: "0 0", scale: "1 1", rotate: "360deg" },
+  ];
+  let k = 0, flying = false;
+  cat.onclick = () => {
+    if (flying) return;
+    if (calm) { greet(hey, ++k + 2); return; }
+    flying = true; hey.classList.remove("on");
+    const duration = 820;
+    img.animate(jump(clamp((cat.getBoundingClientRect().top - 54) / catWidth, 0.3, 0.75)), { duration }); // not under the bar
+    setTimeout(() => { flying = false; greet(hey, ++k + 2); }, duration * LAND);
+  };
 });
 
 /* ---------- Bio: a phrase opens in place and takes the section into its colour ---------- */
