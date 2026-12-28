@@ -69,7 +69,12 @@
   const watch = (transition) => {
     const over = (e) => {
       const r = $(".door-link")?.getBoundingClientRect();
-      root.classList.toggle("door-near", Boolean(r?.width) && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom);
+      if (!r?.width) return;
+      // Match the rounded top of .door-link while the transition owns hit testing.
+      const radius = r.width / 2;
+      const x = e.clientX - r.left - radius;
+      const y = Math.min(0, e.clientY - r.top - radius);
+      root.classList.toggle("door-near", e.clientY < r.bottom && x * x + y * y < radius * radius);
     };
     const types = ["pointermove", "pointerover"], stop = () => { for (const type of types) removeEventListener(type, over); };
     for (const type of types) addEventListener(type, over, { passive: true });

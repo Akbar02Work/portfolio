@@ -94,7 +94,8 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 
 @keyframes door-spread{from{clip-path:var(--door-shut)}to{clip-path:var(--door-open)}}
 @keyframes door-gather{from{clip-path:var(--door-open)}to{clip-path:var(--door-shut)}}
-@keyframes door-melt{from{--door-low:calc(var(--door-foot)*4)}to{--door-low:var(--door-foot)}}
+/* Start the fade just below the viewport so it travels with the portrait. */
+@keyframes door-melt{from{--door-low:max(var(--door-foot),calc(100vh + var(--door-soft)))}to{--door-low:var(--door-foot)}}
 @keyframes door-tint{to{--door-colour:var(--door-to)}}
 @keyframes door-show{from{opacity:0}}
 @keyframes door-hide{to{opacity:0}}
