@@ -10,7 +10,6 @@ interface ProjectData {
   title: string;
   description: string;
   year: number;
-  icon?: string;
   media: { alt: string };
   /** Wide 1280×800 picture for the card on the home page. */
   cover?: string;
@@ -87,7 +86,6 @@ const projectDefinitions: ProjectData[] = [
     year: 2026,
     // TODO(Akbar): add measured numbers when ready (3 items: ~X s for 30 s offline speech,
     // X MB offline Russian ASR model, X MB release APK). Mirror Russian labels in projects.ru.ts.
-    icon: "/projects/voicenotes/icon.svg",
     media: { alt: "AI Voice Notes notes list with generated titles, summaries, and one-tap recording" },
     promo: {
       alt: "AI cleans it up — a spoken grocery list above a tangled voice waveform",
@@ -116,7 +114,6 @@ const projectDefinitions: ProjectData[] = [
     title: "Lumingo",
     description: "Lumingo turns the wish to learn a language into a personal plan with a task for every day. It runs in the browser on a computer or a phone, and a native Android app is on its way.",
     year: 2026,
-    icon: "/projects/lumingo/icon.webp",
     media: { alt: "Lumingo landing page with Lumi, a white fluffy cat" },
     cover: "/projects/previews/lumingo.webp",
     socialImage: "/og-lumingo.png",

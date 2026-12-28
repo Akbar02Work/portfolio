@@ -1,5 +1,5 @@
 // The door between the versions. It stands where both pages have the same thing: on the first page the arch behind the portrait,
-// on a project its round icon, and when neither is on the screen, the switch in the header.
+// and when it is not on the screen or the page has none, the switch in the header.
 // In: the next page spreads from the door. Out: Creative dissolves into the colour of its scene, and that plain colour draws together into the door.
 // Loaded by both versions before the first paint; the drawing itself is in door.css.
 {
@@ -19,11 +19,10 @@
       const arch = (n) => outline(x - r * n, y - r * n, x + r * n, y + (a.bottom - y) * n, `${r * n}px ${r * n}px 0px 0px`);
       return { door: "arch", shut: arch(1), open: arch(k), grow: `${k}`, axis: `${r}px`, foot: `${a.bottom}px`, soft: `${a.height * 0.45}px` };
     }
-    const icon = $("[data-door-icon]")?.getBoundingClientRect(), seen = icon?.width && icon.top > 0 && icon.bottom < innerHeight;
-    const s = seen ? icon : [...document.querySelectorAll("[data-version-switch] a, .vs a")].find((el) => el.offsetParent)?.getBoundingClientRect();
+    const s = [...document.querySelectorAll("[data-version-switch] a, .vs a")].find((el) => el.offsetParent)?.getBoundingClientRect();
     if (!s) return {};
     const x = (s.left + s.right) / 2, y = (s.top + s.bottom) / 2, h = s.height / 2, far = 1.03 * Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    return { door: seen ? "icon" : "switch", shut: outline(s.left, s.top, s.right, s.bottom, `${h}px`), open: outline(x - far, y - far, x + far, y + far, `${far}px`) };
+    return { door: "switch", shut: outline(s.left, s.top, s.right, s.bottom, `${h}px`), open: outline(x - far, y - far, x + far, y + far, `${far}px`) };
   };
   const portraitInView = () => {
     const r = $(here ? ".stage" : "[data-door-man]")?.getBoundingClientRect();
@@ -81,7 +80,7 @@
     transition.finished.then(stop, stop);
   };
   const aim = ({ door, ...way }) => {
-    if (!["arch", "icon", "switch"].includes(door)) return;
+    if (!["arch", "switch"].includes(door)) return;
     for (const name of ["shut", "open", "grow", "axis", "foot", "soft"]) {
       const value = way[name];
       if (typeof value !== "string") continue;
@@ -124,7 +123,7 @@
     mark(e.viewTransition, "door-out", portraitInView()); interrupt(e.viewTransition); watch(e.viewTransition);
     root.classList.add("door-new", "door-wait"); root.classList.toggle("door-rise", !left.portrait); // nothing moves before the door is measured
     // A project page is drawn by its script. Until the door is there the plain colour stays, under the header of Creative.
-    const start = performance.now(), wanted = project ? "[data-door-icon]" : "[data-door-arch]";
+    const start = performance.now(), wanted = project ? "[data-version-switch] a" : "[data-door-arch]";
     const go = () => {
       if (!$(wanted) && performance.now() - start < 2500) { requestAnimationFrame(go); return; }
       aim(outlines());

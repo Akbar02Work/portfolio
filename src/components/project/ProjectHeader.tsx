@@ -1,4 +1,3 @@
-import { withBase } from "@/lib/urls";
 import { LocalizedText } from "@/components/ui/LocalizedText";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
@@ -41,9 +40,6 @@ export const ProjectHeader = ({ project }: { project: Project }) => {
         </ViewTransitionLink>
 
         <div className="order-3 col-span-2 min-w-0 text-center sm:order-none sm:col-span-1">
-          {project.icon && (
-            <img data-door-icon src={withBase(project.icon)} alt="" width={72} height={72} className="mx-auto mb-4 size-14 rounded-full md:size-[4.5rem]" />
-          )}
           <h1 className="text-heading-1 text-gray-900 dark:text-white"><LocalizedText>{(_, loc) => getLocalizedProject(project, loc).title}</LocalizedText></h1>
           <p className="text-body-lg text-gray-600 dark:text-slate-300 mt-4 max-w-xl mx-auto"><LocalizedText>{(_, loc) => getLocalizedProject(project, loc).summary}</LocalizedText></p>
           {(siteHref || projectHref || hasStore) && (
