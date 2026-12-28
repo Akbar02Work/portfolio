@@ -11,6 +11,17 @@ html.dark{--door-to:#222b8e}
 .site-navbar [data-nav-section=about]{min-width:var(--about)}
 .site-navbar li>button[aria-haspopup=dialog]{min-width:var(--contact)}
 
+/* The portrait moves between layouts at one scale. */
+:root{--portrait-height:min(92svh,54vw,calc(400px * 934 / 586))}
+@media(max-width:1000px),(max-height:550px){
+  :root{--portrait-height:min(64svh,calc((100vw - 48px) * 934 / 586),calc(400px * 934 / 586))}
+}
+@media(min-width:540px) and (max-height:550px){
+  :root{--portrait-height:min(76svh,44vw)}
+}
+.hero-portrait{width:calc(var(--portrait-height) * 586 / 934)}
+[data-door-man] img{height:var(--portrait-height);object-fit:fill}
+
 /* ---------- Business: the arch ---------- */
 [data-door-man]{display:block;position:relative;z-index:10;-webkit-mask:linear-gradient(#000 calc(100% - 8rem),#0000);mask:linear-gradient(#000 calc(100% - 8rem),#0000)}
 .door-glow{position:absolute;inset:4rem 0 0;border-radius:9999px 9999px 0 0;background:linear-gradient(#efc25c,#dba63a 52%,#dba63a00);opacity:0;transition:opacity .7s cubic-bezier(.2,0,0,1);pointer-events:none}

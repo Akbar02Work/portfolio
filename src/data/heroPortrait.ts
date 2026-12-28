@@ -1,7 +1,6 @@
-// Match public/creative/index.html. Size for the larger of the two layouts
-// so crossing the door keeps the same image candidate in the browser cache.
+// Keep both preloads and pictures in sync with --portrait-height in door.css.
 export const HERO_PORTRAIT_SIZES =
-  "(max-width:1000px) max(clamp(280px, 25vw + 150px, 400px), min(41svh, 95vw)), max(400px, min(58svh, 34vw))";
+  "(min-width:540px) and (max-height:550px) min(48svh, 28vw), (max-width:1000px) min(41svh, 100vw - 48px, 400px), min(58svh, 34vw, 400px)";
 
 export const heroPortraitSrcSet = (format: "avif" | "webp", assetUrl: (file: string) => string) => {
   const widths = format === "avif" ? [780, 1172, 1682] : [586, 752, 1172, 1682];
