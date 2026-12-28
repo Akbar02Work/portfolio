@@ -134,12 +134,3 @@ h2{font-weight:600;letter-spacing:-.045em;line-height:1;font-size:clamp(40px,6.2
 
 /* A keyboard jump should not wait for the staggered entrance. */
 .story .on:focus-within .wo{transition:none}
-
-/* The same example is readable before any module loads. */
-html[lang=ru] .transcript [lang=en],html[lang=en] .transcript [lang=ru]{display:none}
-.transcript{font-size:clamp(15px,1.1vw,18px);line-height:1.45}
-.transcript summary{width:fit-content;cursor:pointer;min-height:44px;padding-block:11px;text-decoration:underline;text-underline-offset:.2em}
-.transcript p+b{display:block;margin-top:.75em}
-.story[data-ready] .transcript>div{position:absolute;bottom:100%;left:0;max-height:calc(100svh - 100% - 92px);overflow:auto;overscroll-behavior:contain;width:min(100%,32em);padding:1em 1.2em;background:#fff8ee;color:#33131f;border-radius:18px}
-:is(.boot .story,.story[data-ready]) .transcript summary{margin-bottom:-10px}
-@media(max-height:460px){.story[data-ready] .transcript>div{bottom:44px;max-height:calc(100svh - 116px);width:min(72%,32em)}}

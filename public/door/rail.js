@@ -2,7 +2,7 @@
 // Business draws a hairline, Creative a string that trembles with the speed and rings when it is let go. Both name the chapter:
 // [data-chapter], and a long scene adds its own steps as `element.chapters`: [[share of the scene, name]].
 // Mouse: it shows while the page moves; at the edge of the window it grows and tells the chapter, there it can be dragged or the edge pressed.
-// Finger: it only shows and never takes a touch meant for the page; a long flick tells the chapters on the way, holding the line grabs it.
+// Finger: it only shows and never takes a touch meant for the page; a long flick tells the chapters on the way, hold the line or pull the Creative string sideways to grab it.
 // Loaded before the first paint, so the native bar takes no room first. Without this script the native bar stays. The looks are in rail.css.
 {
   const root = document.documentElement, creative = /\/creative(\/|$)/.test(location.pathname);
@@ -102,7 +102,7 @@
     /* Every 8 ms, so that the string moves the same on 60 and 120 Hz. */
     const tick = () => {
       amp += ((calm.matches ? 0 : clamp(Math.abs(speed) * 1.5, 0, 4)) - amp) * 0.08; wave += 0.2;
-      if (calm.matches) { pull = ring = 0; } else if (grab) { pull += (grab.pull - pull) * 0.3; ring = 0; } else { ring = (ring - pull * 0.09) * 0.95; pull += ring; }
+      if (calm.matches) { pull = ring = 0; } else if (grab) { if (finger) pull = grab.pull; else pull += (grab.pull - pull) * 0.3; ring = 0; } else { ring = (ring - pull * 0.09) * 0.95; pull += ring; }
     };
     const frame = (now) => {
       const dt = clamp(now - then, 1, 50), step = scrollY - last; then = now; last = scrollY;
@@ -152,7 +152,7 @@
     let hold = 0, held = false, spot = null;
     const take = (at) => { held = true; grab = { dy: at.clientY - top - y, pull: 0 }; wake(); state(); kick(); };
     const pullTo = (at) => { grab.pull = clamp(at.clientX - innerWidth + 8, -40, 0); go((at.clientY - top - grab.dy) / (H - len)); wake(); kick(); };
-    const release = () => { clearTimeout(hold); if (!grab) return; grab = null; wake(); state(); kick(); };
+    const release = () => { clearTimeout(hold); spot = null; if (!grab) return; grab = null; wake(); state(); kick(); };
     hit.addEventListener("pointerdown", (e) => {
       if (e.button || e.pointerType === "touch") return;
       e.preventDefault(); hit.setPointerCapture(e.pointerId); take(e);
@@ -161,7 +161,7 @@
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) hit.addEventListener(type, (e) => { if (e.pointerType !== "touch") release(); });
     /* A finger is followed by its touches: when it lands on a page that still glides, the browser takes the pointer away, but not these. A swipe that starts here belongs to the page. */
     addEventListener("touchstart", (e) => {
-      if (e.touches.length > 1) { clearTimeout(hold); if (grab) release(); }
+      if (e.touches.length > 1) release();
     }, { passive: true });
     hit.addEventListener("touchstart", (e) => {
       held = false; clearTimeout(hold); spot = e.touches[0];
@@ -170,7 +170,15 @@
     hit.addEventListener("touchmove", (e) => {
       if (e.touches.length !== 1) { release(); return; }
       const at = e.touches[0];
-      if (grab) { if (e.cancelable) e.preventDefault(); pullTo(at); } else if (Math.hypot(at.clientX - spot.clientX, at.clientY - spot.clientY) > 8) clearTimeout(hold);
+      if (!grab && spot) {
+        const dx = spot.clientX - at.clientX, dy = Math.abs(at.clientY - spot.clientY);
+        if (Math.hypot(dx, dy) <= 8) return;
+        clearTimeout(hold);
+        // Decide once. A vertical swipe belongs to the page even if it later curves.
+        if (creative && dx > dy && e.cancelable) take(spot);
+        spot = null;
+      }
+      if (grab) { if (e.cancelable) e.preventDefault(); pullTo(at); }
     }, { passive: false });
     for (const type of ["touchend", "touchcancel"]) hit.addEventListener(type, release);
     hit.addEventListener("contextmenu", (e) => { if (finger) e.preventDefault(); });

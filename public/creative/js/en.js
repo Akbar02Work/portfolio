@@ -3,7 +3,6 @@
 import { screenURL } from "./screens.js";
 
 const EN = {
-  "Остановить смену слов": "Pause changing words", "Продолжить смену слов": "Resume changing words",
   "Остановить смену этажей": "Pause floor changes", "Продолжить смену этажей": "Resume floor changes",
   "Пауза записи": "Pause the recording", "Остановить озвучивание названия": "Stop reading the name",
   // Navigation, contacts, footers
@@ -62,7 +61,7 @@ export const english = (s) => {
 export function translate(document) {
   document.title = english(document.title);
   const text = document.createTreeWalker(document.body, 4); // NodeFilter.SHOW_TEXT
-  while (text.nextNode()) { const n = text.currentNode; if (/[а-яё]/i.test(n.data) && !n.parentElement.closest(".transcript")) n.data = english(n.data); }
+  while (text.nextNode()) { const n = text.currentNode; if (/[а-яё]/i.test(n.data)) n.data = english(n.data); }
   const example = document.querySelector(".town .example"); // the language that is being learned
   if (example) { example.textContent = english(example.textContent); example.lang = "ru"; }
   for (const name of ["aria-label", "alt", "content", "data-chapter"]) for (const el of document.querySelectorAll(`[${name}]`)) el.setAttribute(name, english(el.getAttribute(name)));

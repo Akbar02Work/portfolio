@@ -69,9 +69,8 @@ const go = () => { if (seen && t0 && !raf) { last = performance.now(); raf = req
 /* The verbs keep turning over letter by letter for as long as the cover is on screen. */
 const VERBS = ["придумываю", "рисую", "пишу", "ломаю", "чиню", "довожу до ума"].map(tr);
 const visible = () => !paused() && !$(".veil");
-let seen = true, stopped = false, verb = 0, timer = 0;
-const vb = $(".vb"), toggle = document.createElement("button");
-toggle.type = "button"; toggle.className = "auto";
+let seen = true, verb = 0, timer = 0;
+const vb = $(".vb");
 const write = (value) => {
   const line = document.createElement("i");
   for (const letter of value) {
@@ -91,18 +90,13 @@ const cycle = () => {
   });
   timer = setTimeout(() => { old.remove(); cycle(); }, verb === VERBS.length - 1 ? 3600 : 2150);
 };
-const verbs = (resume = false) => {
+const verbs = () => {
   clearTimeout(timer);
   if (!t0) return;
-  if (calm) toggle.remove();
-  else if (!toggle.isConnected) $(".big .sr").before(toggle);
-  toggle.setAttribute("aria-label", tr(stopped ? "Продолжить смену слов" : "Остановить смену слов"));
-  toggle.classList.toggle("resume", stopped);
   vb.replaceChildren();
   write(calm ? VERBS.at(-1) : VERBS[verb]);
-  if (seen && !calm && !stopped && (resume || !hero.matches(":focus-within"))) timer = setTimeout(cycle, 2600);
+  if (seen && !calm && !hero.matches(":focus-within")) timer = setTimeout(cycle, 2600);
 };
-toggle.onclick = () => { stopped = !stopped; verbs(!stopped); };
 hero.addEventListener("focusin", () => verbs());
 hero.addEventListener("focusout", () => queueMicrotask(verbs));
 

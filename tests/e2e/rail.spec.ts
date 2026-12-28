@@ -99,6 +99,18 @@ test.describe("on a phone", () => {
     expect(await top(page)).toBeGreaterThan(before); // up with the finger, down the page: an ordinary swipe
 
     await swipe(page);
+    // Pull sideways immediately, then drag down without waiting for a long press.
+    const string = await grip(page), cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [string] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: string.x - 60, y: string.y }] });
+    await expect.poll(() => page.locator(".rail-line path").evaluate((line) => line.getBoundingClientRect().width)).toBeGreaterThan(20);
+    const pulled = await top(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: string.x - 60, y: string.y + 120 }] });
+    await expect.poll(() => top(page)).toBeGreaterThan(pulled + 200);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(rail(page)).not.toHaveClass(/grab|open/);
+
+    await swipe(page);
     const hold = await grip(page), start = await top(page);
     await finger(page, [[hold.x, hold.y, 400], [hold.x, hold.y + 60, 60], [hold.x, hold.y + 160, 120]]);
     expect(await top(page)).toBeGreaterThan(start + 400);

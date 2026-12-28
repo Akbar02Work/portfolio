@@ -37,9 +37,9 @@ enhance(".story", (signal) => {
   let M = [], early = false, box = null; // box: the glass without its tilt, for the two halves of the text
 
   const talk = (p, tilt, sink) => {
-    // The controls remain usable while fading. A replay or transcript opened then must also stop on exit.
+    // A replay started while the button fades must also stop on exit.
     const hidden = p > 0.12;
-    if (p > 0.02 && (!early || (hidden && (hear.dataset.s === "on" || transcript.open)))) {
+    if (p > 0.02 && (!early || (hidden && hear.dataset.s === "on"))) {
       early = true; leave(); speak(END + 2); ui("end");
     }
     if (p <= 0.02) early = false;
@@ -76,7 +76,7 @@ enhance(".story", (signal) => {
   };
   // The text runs silently until the visitor chooses a recording. Both
   // controls share one stop action. Scrolling never grants audio permission.
-  const voice = new Audio(), title = new Audio(), transcript = $(".transcript");
+  const voice = new Audio(), title = new Audio();
   const LABEL = { play: tr("Включить запись"), on: tr("Пауза записи"), end: tr("Включить сначала") };
   const ui = (s) => { hear.dataset.s = s; hear.setAttribute("aria-label", LABEL[s]); };
   let clock = 0, silent = false, take = 0, beat = 0;
@@ -86,12 +86,6 @@ enhance(".story", (signal) => {
     if (t < END + 1.2) { run.id = requestAnimationFrame(run); return; }
     run.id = 0; ui("end");
   };
-  transcript.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && transcript.open) {
-      transcript.open = false;
-      $("summary", transcript).focus({ preventScroll: true });
-    }
-  });
   /* Sound never breaks off when the page scrolls on: it keeps playing and gets quieter until it is gone. */
   const full = (a) => { clearInterval(a.fade); a.volume = 1; };
   const fade = (a, ms) => {
@@ -105,7 +99,7 @@ enhance(".story", (signal) => {
     }, 16);
   };
   const stopWords = () => { take++; cancelAnimationFrame(run.id); run.id = 0; silent = false; };
-  const leave = () => { stopWords(); transcript.open = false; fade(voice, 2800); };
+  const leave = () => { stopWords(); fade(voice, 2800); };
   const titleIdle = () => {
     cancelAnimationFrame(beat); beat = 0; disc.style.scale = "";
     disc.setAttribute("aria-label", tr("Послушать название"));
@@ -451,7 +445,7 @@ enhance(".story", (signal) => {
   // Keep native Tab within groups and out of the story. Crossing a boundary
   // reveals the next chapter before its controls receive keyboard focus.
   const groups = [
-    { at: 0, actions: [$("summary", transcript), hear] },
+    { at: 0, actions: [hear] },
     { at: (TALK + FIRST) / 2, actions: [$(".gh", story)] },
     { at: PLACE + (PAINT - PLACE) * 0.75, actions: $$(".pl", story) },
     { at: PAINT + (FIN - PAINT) * 0.75, actions: $$(".sws button", story) },
