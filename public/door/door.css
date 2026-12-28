@@ -1,6 +1,7 @@
 /* The door between Business and Creative, see door.js. */
 @view-transition{navigation:auto}
 :root{--door-shut:xywh(50% 50% 0px 0px round 14px);--door-open:xywh(-60vmax -60vmax 220vmax 220vmax round 110vmax);--door-time:.9s;--door-cool:.3s;--door-cool-at:var(--door-time);--door-ease:cubic-bezier(.6,0,.2,1);--door-to:#dba63a}
+@property --door-low{syntax:"<length>";inherits:false;initial-value:9999px}
 @property --door-colour{syntax:"<color>";inherits:false;initial-value:#dba63a}
 html.dark{--door-to:#222b8e}
 
@@ -34,9 +35,10 @@ html:has(:is(.door-link,[data-version-switch] a):is(:hover,:focus-visible)) .doo
 html:has(:is(.door-link,[data-version-switch] a):is(:hover,:focus-visible)) .door-label{opacity:1;transform:translate(-50%,0)}
 html:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{color:#111827}
 html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{color:#fff}
-/* The plain colour of Creative closes over the finished arch and dissolves as a whole. The arch waits under it at full strength:
-   a gradient or a tint of its own on the sheet would show as a second arch, and fading both would dip in the middle. */
-.door-arch.door-out{--door-tint:none;--door-cool:.6s;--door-cool-at:calc(var(--door-time) - .06s)}
+/* The arch itself closes together with the plain colour of Creative: one centre, one curve, so both have the same outline in every frame.
+   The colour dissolves on the way, and what comes to rest is already the finished arch. Two outlines of different size would show as stripes. */
+.door-arch.door-out{--door-tint:none;--door-cool:.5s;--door-cool-at:.38s}
+.door-arch.door-out:not(.door-wait) [data-door-arch]{transform-origin:50% var(--door-axis);animation:door-shrink var(--door-time) var(--door-ease) both}
 /* Ignore brief exits over the rounded edge while the pointer moves onto the portrait. */
 .door-out:not(.door-near) .door-glow{transition-delay:.2s}
 .door-near .door-glow{opacity:1;transition-duration:.3s}
@@ -71,10 +73,12 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 
 /* out: the page dissolves into the colour of its scene, the sheet of that colour draws together into the door */
 .door-sheet{position:fixed;inset:0;z-index:2147483647;pointer-events:none;--door-colour:var(--door-from,var(--door-to));background:var(--door-colour)}
+/* The foot of the colour melts on the way too, or its straight edge shows on a tall screen. A gradient, because a mask over the whole window costs frames. */
+.door-arch .door-sheet{background:linear-gradient(var(--door-colour) calc(var(--door-low) - var(--door-soft)),transparent var(--door-low))}
 .door-sheet[data-to=voicenotes]{--door-to:#c52c5e}.door-sheet[data-to=lumingo]{--door-to:#f0761f}/* their icons */
 .door-out::view-transition-old(root){z-index:1;animation:door-hide .22s ease-out both}
 .door-out::view-transition-old(door-copy){animation:door-hide .22s ease-out both}
-.door-out:not(.door-wait) .door-sheet{animation:door-gather var(--door-time) var(--door-ease) both,var(--door-tint,door-tint) .4s calc(var(--door-time) - .4s) both,door-hide var(--door-cool) var(--door-cool-at) both}
+.door-out:not(.door-wait) .door-sheet{animation:door-gather var(--door-time) var(--door-ease) both,var(--door-tint,door-tint) .4s calc(var(--door-time) - .4s) both,door-hide var(--door-cool) var(--door-cool-at) both,door-melt var(--door-time) var(--door-ease) both}
 .door-out:not(.door-wait)::view-transition-old(door-nav){animation:door-gather var(--door-time) var(--door-ease) both,door-hide .3s var(--door-time) both}
 /* lasts as long as the sheet is there, and as long as the next page is not drawn */
 .door-out::view-transition-image-pair(root){animation:door-keep calc(var(--door-cool-at) + var(--door-cool)) both}
@@ -93,6 +97,8 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 
 @keyframes door-spread{from{clip-path:var(--door-shut)}to{clip-path:var(--door-open)}}
 @keyframes door-gather{from{clip-path:var(--door-open)}to{clip-path:var(--door-shut)}}
+@keyframes door-melt{from{--door-low:calc(100vh + var(--door-soft))}to{--door-low:var(--door-foot)}}
+@keyframes door-shrink{from{transform:scale(var(--door-grow))}}
 @keyframes door-tint{to{--door-colour:var(--door-to)}}
 @keyframes door-show{from{opacity:0}}
 @keyframes door-hide{to{opacity:0}}
