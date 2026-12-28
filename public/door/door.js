@@ -17,7 +17,7 @@
       const r = a.width / 2, x = a.left + r, y = a.top + r;
       const k = 1.03 * Math.max(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, 0)) / r, (innerHeight - y) / (a.bottom - y), 1);
       const arch = (n) => outline(x - r * n, y - r * n, x + r * n, y + (a.bottom - y) * n, `${r * n}px ${r * n}px 0px 0px`);
-      return { door: "arch", shut: arch(1), open: arch(k), foot: `${a.bottom}px`, soft: `${a.height * 0.45}px` };
+      return { door: "arch", shut: arch(1), open: arch(k) };
     }
     const icon = $("[data-door-icon]")?.getBoundingClientRect(), seen = icon?.width && icon.top > 0 && icon.bottom < innerHeight;
     const s = seen ? icon : [...document.querySelectorAll("[data-version-switch] a, .vs a")].find((el) => el.offsetParent)?.getBoundingClientRect();
@@ -48,7 +48,7 @@
     root.classList.toggle("door-man", portrait);
     const clean = () => {
       root.classList.remove(...[...root.classList].filter((name) => /^door/.test(name)));
-      for (const name of ["shut", "open", "foot", "soft"]) root.style.removeProperty(`--door-${name}`);
+      for (const name of ["shut", "open"]) root.style.removeProperty(`--door-${name}`);
       $(".door-sheet")?.remove();
     };
     transition.finished.then(clean, clean);
@@ -82,12 +82,10 @@
   };
   const aim = ({ door, ...way }) => {
     if (!["arch", "icon", "switch"].includes(door)) return;
-    for (const name of ["shut", "open", "foot", "soft"]) {
+    for (const name of ["shut", "open"]) {
       const value = way[name];
       if (typeof value !== "string") continue;
-      const valid = name === "foot" || name === "soft"
-        ? /^\d+(?:\.\d+)?px$/.test(value)
-        : /^xywh\([^()]+\)$/.test(value) && CSS.supports("clip-path", value);
+      const valid = /^xywh\([^()]+\)$/.test(value) && CSS.supports("clip-path", value);
       if (valid) root.style.setProperty(`--door-${name}`, value);
     }
     root.classList.toggle("door-arch", door === "arch");
