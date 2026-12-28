@@ -37,7 +37,6 @@ const en = {
     credit: "Designed & built by Akbar",
   },
   contact: {
-    eyebrow: "Contact",
     title: "Let’s talk",
     location: "Tashkent · UTC+5",
     email: "Email", phone: "Phone", showNumber: "Show number",
@@ -158,8 +157,7 @@ const ru: Messages = {
     credit: "Дизайн и разработка — Akbar",
   },
   contact: {
-    eyebrow: "Контакты",
-    title: "Напишите мне",
+    title: "На связи",
     location: "Ташкент · UTC+5",
     email: "Почта", phone: "Телефон", showNumber: "Показать номер",
     openMail: "Открыть почту", call: "Позвонить", close: "Закрыть",
