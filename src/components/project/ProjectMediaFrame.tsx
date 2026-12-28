@@ -55,7 +55,7 @@ const useLanguageSwap = (image: string, enabled: boolean) => {
     // A fixed order, English on top, lets a quick switch back reverse the same wipe.
     .sort((a, b) => LOCALES.indexOf(b.locale) - LOCALES.indexOf(a.locale));
   return {
-    layers, swapping: Boolean(from), topShown: (layers.at(-1)?.image === image) === ready,
+    layers, swapping: Boolean(from), topShown: (layers[layers.length - 1]?.image === image) === ready,
     onReady: (loaded: string) => setView((v) => (v.image === loaded && !v.ready ? { ...v, ready: true } : v)),
     onEnd: () => setView((v) => (v.from && v.ready ? { ...v, from: undefined } : v)),
   };
