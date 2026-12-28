@@ -311,7 +311,7 @@ export function startFan(frameBudget, phone) {
 /* ---------- Lumingo: she hops along the name, every letter answers in its own language ---------- */
 enhance(".lu", (signal) => {
   const sec = $(".lu"), h2 = $(".lu h2"), L = split(h2), cat = $(".lu .cat"), img = $("img", cat), hey = $(".hi", cat), cards = $$(".cards>li"), hours = $(".hrs b"), why = $$(".why button"), todo = $(".todo"), tasks = $$("button", todo);
-  let P = [], tops = [], catWidth = 0, kick = 0, p = 0, said = -1, picked = false, begun = false;
+  let P = [], tops = [], catWidth = 0, kick = 0, p = 0, said = -1, flip = false, picked = false, begun = false;
   // The first task is ticked off for you on arrival, the rest are yours.
   const tick = (b, on) => b.setAttribute("aria-pressed", String(on));
   for (const b of tasks) b.onclick = () => tick(b, b.getAttribute("aria-pressed") !== "true");
@@ -374,7 +374,8 @@ enhance(".lu", (signal) => {
     cat.style.transform = `translate(${x}px,${y}px) rotate(${j === n - 1 ? m * 360 : Math.sin(m * Math.PI) * (stacked ? 5 : 14)}deg) scale(${1 + dip * 0.3},${1 - dip * 0.5})`;
     hey.classList.toggle("fl", x > innerWidth * (innerWidth > 1000 ? 0.7 : 0.44));
     const word = f >= 1 ? n : j;
-    if (j === n - 1 && m > 0 && f < 1) hey.classList.remove("on"); // no bubble during the flip
+    flip = j === n - 1 && m > 0 && f < 1;
+    if (flip) hey.classList.remove("on"); // no bubble during the flip
     if (word !== said) { said = word; if (word > 0 && (stacked ? word < n : y > 108)) greet(hey, word - 1); else hey.classList.remove("on"); }
     const done = u >= n - 0.02;
     if (kick !== +done) { kick = +done; img.src = POSES[+done]; }
@@ -413,9 +414,9 @@ enhance(".lu", (signal) => {
     if (flying) return;
     if (calm) { greet(hey, ++k + 2); return; }
     flying = true; hey.classList.remove("on");
-    const duration = 820;
+    const duration = 820, spot = said;
     img.animate(jump(clamp((cat.getBoundingClientRect().top - 54) / catWidth, 0.3, 0.75)), { duration }); // not under the bar
-    setTimeout(() => { flying = false; greet(hey, ++k + 2); }, duration * LAND);
+    setTimeout(() => { flying = false; if (!flip && said === spot) greet(hey, ++k + 2); }, duration * LAND); // scrolled on meanwhile: the scene speaks for itself
   };
 });
 
