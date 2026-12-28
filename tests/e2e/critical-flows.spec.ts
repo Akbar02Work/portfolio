@@ -181,7 +181,7 @@ test("mobile gallery loads adjacent screenshots, then fetches more as needed", a
   await expect(page.locator("#projects img").first()).toHaveAttribute("src", /dark.*poster/);
   expect([...requests].some((url) => url.includes("light-9x19-poster"))).toBe(false);
   await page.locator('a[href="/projects/voicenotes"]').filter({ hasText: "Open case study" }).click();
-  const screens = () => [...requests].filter((url) => url.endsWith(".avif"));
+  const screens = () => [...requests].filter((url) => /^\/projects\/.*\.avif$/.test(url));
   await expect.poll(screens).toHaveLength(2);
   expect([...requests].some((url) => url.endsWith(".mp4"))).toBe(false);
   await page.getByRole("button", { name: messages.en.project.nextScreen }).click();
