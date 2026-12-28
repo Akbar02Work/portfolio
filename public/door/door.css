@@ -35,9 +35,9 @@ html:has(:is(.door-link,[data-version-switch] a):is(:hover,:focus-visible)) .doo
 html:has(:is(.door-link,[data-version-switch] a):is(:hover,:focus-visible)) .door-label{opacity:1;transform:translate(-50%,0)}
 html:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{color:#111827}
 html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{color:#fff}
-/* Back in Business the colour draws together into the arch and cools down to its resting tint in one go. The glow stays out of it: lit under the
-   sheet it would flare up as the sheet fades. Only a pointer that already waits on the photo lights it, before the sheet is gone. */
-.door-arch.door-out{--door-cool:.6s;--door-cool-at:calc(var(--door-time) - .1s)}
+/* Fade straight from the Creative scene into the arch. Tinting the sheet
+   towards the hover colour first would flash blue in dark mode. */
+.door-arch.door-out{--door-tint:none;--door-cool:.6s;--door-cool-at:calc(var(--door-time) - .1s)}
 .door-near .door-glow{opacity:1;transition-duration:.3s}
 
 /* ---------- Creative: the portrait has arrived with the transition ---------- */
@@ -75,7 +75,7 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 .door-sheet[data-to=voicenotes]{--door-to:#c52c5e}.door-sheet[data-to=lumingo]{--door-to:#f0761f}/* their icons */
 .door-out::view-transition-old(root){z-index:1;animation:door-hide .22s ease-out both}
 .door-out::view-transition-old(door-copy){animation:door-hide .22s ease-out both}
-.door-out:not(.door-wait) .door-sheet{animation:door-gather var(--door-time) var(--door-ease) both,door-tint .4s calc(var(--door-time) - .4s) both,door-hide var(--door-cool) var(--door-cool-at) both,door-melt var(--door-time) var(--door-ease) both}
+.door-out:not(.door-wait) .door-sheet{animation:door-gather var(--door-time) var(--door-ease) both,var(--door-tint,door-tint) .4s calc(var(--door-time) - .4s) both,door-hide var(--door-cool) var(--door-cool-at) both,door-melt var(--door-time) var(--door-ease) both}
 .door-out:not(.door-wait)::view-transition-old(door-nav){animation:door-gather var(--door-time) var(--door-ease) both,door-hide .3s var(--door-time) both}
 /* lasts as long as the sheet is there, and as long as the next page is not drawn */
 .door-out::view-transition-image-pair(root){animation:door-keep calc(var(--door-cool-at) + var(--door-cool)) both}
