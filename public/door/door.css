@@ -38,6 +38,8 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 /* Fade straight from the Creative scene into the arch. Tinting the sheet
    towards the hover colour first would flash blue in dark mode. */
 .door-arch.door-out{--door-tint:none;--door-cool:.6s;--door-cool-at:calc(var(--door-time) - .1s)}
+/* Ignore brief exits over the rounded edge while the pointer moves onto the portrait. */
+.door-out:not(.door-near) .door-glow{transition-delay:.2s}
 .door-near .door-glow{opacity:1;transition-duration:.3s}
 
 /* ---------- Creative: the portrait has arrived with the transition ---------- */
