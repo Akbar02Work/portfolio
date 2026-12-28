@@ -1,5 +1,5 @@
 import { LocalizedText } from "@/components/ui/LocalizedText";
-import { useState, type MouseEventHandler, type RefObject } from "react";
+import { useEffect, useState, type MouseEventHandler, type RefObject } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Modal } from "@/components/ui/Modal";
@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/useI18n";
 import { useIsomorphicLayoutEffect } from "@/lib/hydration";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { ThemeMenu } from "./ThemeMenu";
+import { VersionSwitch } from "./VersionSwitch";
 import { LogoMark, navLinks, type NavLinkId } from "./navigation";
 
 type Props = {
@@ -30,6 +31,13 @@ export const MobileMenu = ({ activeSection, handleLogoClick, handleNavItemClick,
     return () => document.documentElement.removeAttribute("data-mobile-menu-open");
   }, []);
 
+  // Back from Creative restores the page as it was left, with the menu open over it.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) close(); };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [close]);
+
   return (
     <Modal open onDismiss={close} label={t.nav.menuTitle} descriptionId="mobile-menu-description"
       returnFocusRef={trigger} className="mobile-menu-panel flex flex-col bg-background">
@@ -38,9 +46,12 @@ export const MobileMenu = ({ activeSection, handleLogoClick, handleNavItemClick,
         <Link to={localize(ROUTES.HOME)} state={{ scrollTo: "home" }} onClick={(e) => { handleLogoClick(e); if (!e.defaultPrevented) close(); }} className="flex items-center">
           <LogoMark />
         </Link>
-        <button type="button" onClick={close} className="text-gray-500 dark:text-slate-400 p-2 w-10 h-10 inline-flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">
-          <X className="w-5 h-5" /><span className="sr-only"><LocalizedText>{(c) => c.nav.closeMenu}</LocalizedText></span>
-        </button>
+        <div className="flex items-center gap-2">
+          <VersionSwitch />
+          <button type="button" onClick={close} className="text-gray-500 dark:text-slate-400 p-2 w-10 h-10 inline-flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors">
+            <X className="w-5 h-5" /><span className="sr-only"><LocalizedText>{(c) => c.nav.closeMenu}</LocalizedText></span>
+          </button>
+        </div>
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

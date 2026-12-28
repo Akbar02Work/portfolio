@@ -196,44 +196,7 @@ addEventListener("scroll", bar, { passive: true }); addEventListener("resize", b
 for (const s of under) new MutationObserver(bar).observe(s, { attributeFilter: ["data-bar", "data-page"] });
 bar();
 // under the footer Safari's toolbar shows the page itself, so the page takes the footer's colour
-for (const f of $$(".ftr")) new IntersectionObserver(([e]) => { document.documentElement.toggleAttribute("data-end", e.isIntersecting); }).observe(f);
-
-/* Safari on an iPhone fills the strips under the clock and under its toolbar with the colour of whatever is fixed or pinned at that edge, keeps the first colour it met and
-   looks again only when the element is another one. So each edge has a thin line in the colour of the scene there, and a new line replaces it when that colour changes. */
-const edges = () => {
-  const home = document.documentElement, parts = $$("[data-bar]:not(html),.ftr"), seen = {}, lines = {}, again = {}; let timer = 0, rest = 0;
-  const colour = (s, top) => {
-    const own = getComputedStyle(s), of = (name) => own.getPropertyValue(name).trim();
-    if (s.matches(".hero")) return top ? s.dataset.page : of("--edge") || s.dataset.page;
-    if (s.matches(".story")) return of({ cream: "--calm", paint: "--near", end: "--far", split: "--far" }[s.dataset.under] ?? "--loud");
-    if (s.matches(".town")) return top ? s.dataset.page : of("--sea") || "#a9cbff";
-    if (s.matches(".show") && !top) return of("--low") || own.backgroundColor;
-    return own.backgroundColor;
-  };
-  const put = (side) => {
-    lines[side]?.remove();
-    const line = lines[side] = document.createElement("i"); line.className = "edge"; line.style[side] = 0; line.style.background = seen[side]; ($("dialog[open]") ?? document.body).append(line);
-  };
-  const paint = () => {
-    timer = 0;
-    const over = $("dialog[open]"); // the contacts lie over everything
-    for (const side of ["top", "bottom"]) {
-      const y = side === "top" ? 1 : innerHeight - 1, s = parts.find((x) => { const r = x.getBoundingClientRect(); return r.top <= y && r.bottom > y; });
-      const c = over ? getComputedStyle(over).backgroundColor : s ? colour(s, side === "top") : seen[side];
-      if (c === seen[side]) continue;
-      seen[side] = c; put(side); clearTimeout(again[side]); again[side] = setTimeout(put, 450, side); // in the middle of a scroll Safari may miss the first one
-    }
-  };
-  const soon = () => { timer ||= setTimeout(paint, 120); };
-  addEventListener("scroll", () => { soon(); clearTimeout(rest); rest = setTimeout(() => { put("top"); put("bottom"); }, 260); }, { passive: true }); addEventListener("resize", soon);
-  const watch = new MutationObserver(soon);
-  for (const s of parts) watch.observe(s, { attributeFilter: ["data-under", "data-page", "style", "class"] });
-  watch.observe(home, { attributeFilter: ["style"] });
-  onTheme(() => { seen.top = seen.bottom = ""; soon(); });
-  watch.observe(document.body, { subtree: true, attributeFilter: ["open"] });
-  paint();
-};
-if (CSS.supports("-webkit-touch-callout", "none")) edges();
+for (const f of $$(".ftr")) new IntersectionObserver(([e]) => { document.documentElement.toggleAttribute("data-end", e.isIntersecting); }, { rootMargin: "0px 0px 120px" }).observe(f); // it is seen under the toolbar first
 
 const PHONE = ["+998", "90", "694", "67", "69"];
 const CONTACTS = [
@@ -348,6 +311,12 @@ dlg.innerHTML = `<header><h2 id="ct-h">${tr("На связи")}</h2><button clas
 document.body.append(dlg);
 const lines = board($("ul", dlg));
 /* The sheet rises from the bottom edge like a curtain and pushes the page up; closing plays the same move back. */
+/** A window opened by a finger takes the focus itself: Safari would draw a ring round its first link, as for a keyboard. The same in src/components/ui/Modal.tsx. */
+export function quietFocus(dialog) {
+  if (!matchMedia("(pointer:coarse)").matches) return;
+  dialog.tabIndex = -1; dialog.focus({ preventScroll: true });
+}
+
 export function syncOverlay() {
   const root = document.documentElement;
   const active = !!$("dialog.ct[open],dialog.menu[open]");
@@ -393,7 +362,7 @@ for (const b of $$("[data-contact]")) b.addEventListener("click", (e) => {
   if (dlg.open) return;
   for (const l of lines) l.classList.remove("copied");
   lines.rest();
-  dlg.showModal();
+  dlg.showModal(); quietFocus(dlg);
   syncOverlay();
   if (calm) return;
   const move = { duration: 500, easing: "cubic-bezier(.65,0,.12,1)", fill: "both" };

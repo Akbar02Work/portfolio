@@ -63,6 +63,7 @@ export function englishPage(html, page) {
     else if (/^\.\.\/ru(\/|$)/.test(href)) a.setAttribute("href", href.replace(/^\.\.\/ru\/?/, "../"));
   }
   if (page !== "index.html") { // the address is one step deeper, everything still loads relative to /creative/
+    for (const a of document.querySelectorAll('a[href^="#"]')) a.setAttribute("href", `${path.basename(page, ".html")}/en${a.getAttribute("href")}`);
     const base = document.createElement("base"); base.setAttribute("href", "../"); document.head.prepend(base);
   }
   return dom.serialize();

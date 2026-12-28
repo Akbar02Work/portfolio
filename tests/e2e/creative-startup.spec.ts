@@ -21,7 +21,7 @@ async function staticContent(page: Page, path: string) {
     await readable(page, ".example", 1);
     expect(await page.locator(".intro").evaluate((intro) => getComputedStyle(intro, "::before").display)).toBe("none");
     await readable(page, ".floors li p", 5);
-    await readable(page, ".demo li p", 6);
+    await readable(page, ".demo li p", 4);
   } else if (path === "voicenotes") {
     await readable(page, ".story h1, .story h2", 6);
     await readable(page, ".place .fc", 6);
@@ -81,7 +81,7 @@ const MODULES = {
   ],
   lumingo: [
     ["lumingo", ".town", ".town h1, .town h2, .example", 7, ".show.live"],
-    ["demo", ".show", ".demo li p", 6, ".town[data-ready]"],
+    ["demo", ".show", ".demo li p", 4, ".town[data-ready]"],
     ["house", ".inner", ".floors li p", 5, ".show.live"],
   ],
 } as const;
@@ -140,7 +140,7 @@ test("a failed first measure restores moved images and unregisters the scene", a
   await failed;
   await page.setViewportSize({ width: 600, height: 900 });
   await page.locator(".show").scrollIntoViewIfNeeded();
-  await readable(page, ".show:not(.live) .demo li img", 6);
+  await readable(page, ".show:not(.live) .demo li img", 4);
   await expect(page.locator(".show .rig, .show canvas")).toHaveCount(0);
   await page.locator(".floors button").last().click();
   await expect(page.locator(".floors li").last().locator("p")).toBeVisible();
@@ -177,6 +177,7 @@ test("invalid saved fields do not erase valid siblings or become styles", async 
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
     await expect(page.locator("html.dark, html[data-theme=dark]")).toHaveCount(0);
+    await expect(page.locator("html")).toHaveCSS("color-scheme", /only/); // or Safari on a dark iPhone repaints the light theme
   }
 });
 
@@ -205,6 +206,7 @@ test("storage denial preserves language changes and the interactive lesson", asy
       set.call(this, key, value);
     };
   });
+  await full.setViewportSize({ width: 1200, height: 800 });
   await full.goto("/creative/en");
   await full.locator(".nav .vs a").click();
   await expect(full).toHaveURL("/");

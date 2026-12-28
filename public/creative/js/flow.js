@@ -15,7 +15,7 @@ const REST = {
   ".pin.vn": [[0.75, 0.98]], ".pin.lu": [[0.83, 0.99]],
   ".town": [[1.28, 1.98], [2.52, 3.18], [3.72, 4.33], [4.88, 5.48], [6.12, 7.28]].map((r) => r.map((s) => s / 9.2)),
   ".story": [[1.95, 2.7], [3.35, 3.7], [4.35, 4.75], [5.55, 5.95], [6.6, 7.2], [7.75, 8.3]].map((r) => r.map((s) => s / 9.55)),
-  ".show": (el) => !el.scene ? [] : [1, 2, 3, 4, 5].map((k) => [el.scene.to(k - 0.04), el.scene.to(k + (k === 3 ? 0.16 : 0.28))]),
+  ".show": (el) => !el.scene ? [] : [1, 2, 3].map((k) => [el.scene.to(k - 0.04), el.scene.to(k + (k === 2 ? 0.16 : 0.28))]),
 };
 /* The short changes: the walks of the town, the turns of the phone and the floods of colour. */
 const TURNS = {

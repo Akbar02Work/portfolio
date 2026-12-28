@@ -32,6 +32,8 @@ export function Modal({ open, onDismiss, label, descriptionId, className, childr
     document.body.setAttribute("data-scroll-locked", "");
     if (el.showModal) el.showModal();
     else el.open = true;
+    // Opened by a finger: Safari would draw a ring round the first link, as for a keyboard.
+    if (window.matchMedia?.("(pointer: coarse)").matches) el.focus({ preventScroll: true });
     return () => {
       el.close?.();
       document.body.removeAttribute("data-scroll-locked");
@@ -43,7 +45,7 @@ export function Modal({ open, onDismiss, label, descriptionId, className, childr
 
   return visible ? createPortal(
     <dialog
-      ref={ref} aria-label={label} aria-describedby={descriptionId} className={`site-modal ${className}`}
+      ref={ref} tabIndex={-1} aria-label={label} aria-describedby={descriptionId} className={`site-modal ${className}`}
       data-state={open ? "open" : "closed"}
       onCancel={(event) => { event.preventDefault(); onDismiss(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onDismiss(); }}

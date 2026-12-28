@@ -22,6 +22,24 @@ enhance(".story", (signal) => {
   const story = $(".story"), st = $(".story .st"), rig = $(".rig"), ph = $(".ph"), shell = phone(rig, { after: arrived, signal }), glass = $(".fr"), stacked = matchMedia("(max-width:539px),(max-width:1000px) and (max-aspect-ratio:1199/1000),(max-aspect-ratio:999/1000)"), low = matchMedia("(min-width:540px) and (max-height:520px) and (min-aspect-ratio:6/5)"), wide = () => !stacked.matches;
   story.style.height = `${(LENGTH + 1) * 100}svh`;
 
+  /* One swipe on a phone runs past the whole first scene. The first time a page that rolls on by itself comes to the place where the words have landed in the note, it stops there. */
+  if (matchMedia("(pointer:coarse)").matches && !calm && scrollY < 8 && !location.hash) {
+    const root = document.documentElement, once = new AbortController(), on = { passive: true, signal: once.signal };
+    signal.addEventListener("abort", () => once.abort(), { once: true });
+    let held = false;
+    addEventListener("touchstart", () => { held = true; }, on);
+    for (const type of ["touchend", "touchcancel"]) addEventListener(type, (e) => { held = e.touches.length > 0; }, on);
+    addEventListener("scroll", () => {
+      const over = story.getBoundingClientRect().top + TALK * 0.93 * st.clientHeight;
+      if (over > 0) return;
+      once.abort();
+      if (held || over < -innerHeight) return; // led there by the finger, or a jump from the menu
+      root.style.overflow = "hidden"; // the only thing that ends the run of the page in every browser
+      scrollTo({ top: scrollY + over, behavior: "instant" });
+      setTimeout(() => { root.style.overflow = ""; }, 60);
+    }, on);
+  }
+
   /* ---------- Speech: words appear with the voice, then settle into the note ---------- */
   // The phone shows the list with an empty note. Every kept word flies to its own place in it and becomes the real one.
   const W = STORY.words, T = W.map((w) => w[1]), END = STORY.end;
@@ -158,7 +176,7 @@ enhance(".story", (signal) => {
   /* ---------- One phone: it leans a little on the way and the next screen pushes the last one aside. Only for the new paint it turns round once ---------- */
   let home = [0, 0, 0, 0], drop = [0, 0, 0, 0, 0, 0];
   const POSE = () => { // x, y, scale, rotateY, rotateX, rotateZ, screen
-    const w = innerWidth, k = wide(), side = parseFloat(getComputedStyle($(".nav")).paddingLeft), a = k ? Math.min(w * 0.235, w / 2 - side - rig.offsetWidth * 0.55) : 0, whole = k && !low.matches, css = getComputedStyle(place), top = parseFloat(css.getPropertyValue("--phone-top")), tall = parseFloat(css.getPropertyValue("--phone-height")) || rig.offsetHeight * 0.86;
+    const w = innerWidth, k = wide(), side = parseFloat(getComputedStyle($(".nav")).paddingLeft), a = k ? Math.min(w * 0.235, w / 2 - side - rig.offsetWidth * 0.4) : 0, whole = k && !low.matches, css = getComputedStyle(place), top = parseFloat(css.getPropertyValue("--phone-top")), tall = parseFloat(css.getPropertyValue("--phone-height")) || rig.offsetHeight * 0.86;
     return [
       { x: 0, y: drop[0], s: 1, ry: 0, rx: 0, rz: 0, img: 0 },
       { x: a, y: drop[1], s: 1, ry: -16, rx: 3, rz: 2, img: 1 },
@@ -170,7 +188,7 @@ enhance(".story", (signal) => {
     ];
   };
   let poses, text = null, lean = [0, 0], stage = -1;
-  const cream = $(".cream"), paint = $(".paint"), place = $(".place"), steps = $$(".steps li"), tintBox = $(".tint"), pick = $(".pick"), grab = $(".grab"), fin = $(".fin"), logo = $(".logo"), disc = $(".disc");
+  const cream = $(".cream"), paint = $(".paint"), place = $(".place"), halves = $$(".hf"), steps = $$(".steps li"), tintBox = $(".tint"), pick = $(".pick"), grab = $(".grab"), fin = $(".fin"), logo = $(".logo"), disc = $(".disc");
   poses = POSE();
   /* One way to appear and to leave for every text: word by word up into place, then on up and away (css: .wo). */
   const words = (el, i, each = 1) => {
@@ -246,19 +264,21 @@ enhance(".story", (signal) => {
     return fading || tilting || turning;
   };
 
+  const lip = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--over")) || 0; // how far the colours go on above the screen, under the clock of an iPhone
   const paintScene = ({ s, k }) => {
     for (let i = 1; i < 4; i++) if (k === i || (calm && k > i)) play[i](calm ? 1 : span(s, START[i] + TURN * 0.7, START[i + 1] - 0.14));
 
     const cx = innerWidth / 2, r1 = ease(span(s, FIRST, FIRST + TURN)), r2 = ease(span(s, PLACE + 0.04, PLACE + TURN)), r3 = ease(span(s, PAINT, PAINT + TURN));
-    const reach = Math.hypot(cx, innerHeight * 0.53) * 1.15; // the flood passes the corners while still moving
-    cream.style.clipPath = r1 < 1 ? `circle(${r1 * reach}px at 50% 52%)` : "none"; cream.style.visibility = r1 && r1 < 1 ? "visible" : "hidden";
-    place.style.setProperty("--in", `${(1 - r2) * 101}%`); place.style.visibility = r2 && r3 < 1 ? "visible" : "hidden";
+    const reach = Math.hypot(cx, innerHeight * 0.53 + lip) * 1.15; // the flood passes the corners while still moving
+    cream.style.clipPath = r1 < 1 ? `circle(${r1 * reach}px at 50% calc(52svh + ${lip}px))` : "none"; cream.style.visibility = r1 && r1 < 1 ? "visible" : "hidden";
+    place.style.visibility = r2 && r3 < 1 ? "visible" : "hidden";
+    halves.forEach((el, i) => { el.style.transform = `translateX(${(i ? 1 : -1) * (1 - r2) * 101}%)`; el.style.visibility = place.style.visibility; });
     const shut = ease(span(s, FIN + 0.1, FIN + 0.5)); // the coloured page closes into the disc of the app icon
-    const far = Math.hypot(cx + Math.abs(home[0]), Math.max(home[3], innerHeight - home[3]));
-    paint.style.clipPath = shut ? `circle(${lerp(far, home[2], shut)}px at ${cx + home[0]}px ${home[3]}px)` : r3 < 1 ? `circle(${r3 * reach}px at 50% 52%)` : "none";
+    const far = Math.hypot(cx + Math.abs(home[0]), Math.max(home[3], innerHeight - home[3]) + lip);
+    paint.style.clipPath = shut ? `circle(${lerp(far, home[2], shut)}px at ${cx + home[0]}px ${home[3] + lip}px)` : r3 < 1 ? `circle(${r3 * reach}px at 50% calc(52svh + ${lip}px))` : "none";
     paint.style.setProperty("--shut", shut);
     paint.style.visibility = r3 && (r3 < 1 || shut) ? "visible" : "hidden"; fin.style.visibility = shut ? "visible" : "hidden";
-    const under = shut === 1 ? "end" : r3 === 1 ? "paint" : r2 === 1 ? "split" : r1 === 1 ? "cream" : ""; // what has covered the scene is also the section's own colour, behind Safari's bars
+    const under = shut === 1 ? "end" : r3 === 1 ? "paint" : r2 ? "split" : r1 === 1 ? "cream" : ""; // what has covered the scene is also the section's own colour, behind Safari's bars
     if (story.dataset.under !== under) story.dataset.under = under;
     snap(s > FIN + 0.52);
   };

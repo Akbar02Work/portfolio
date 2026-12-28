@@ -107,7 +107,7 @@ const projectDefinitions: ProjectData[] = [
       { title: "A library that stays in order", description: "Search covers titles and transcripts. Notes can be pinned, renamed, selected in groups, shared, copied or saved as .txt, and the trash gives them back." },
       { title: "Looks the way you like", description: "Light, dark and black themes, system colors, a ready palette or your own HEX. The interface speaks English and Russian." },
     ],
-    engineeringNote: "Recording, processing and storage are separate stages. The processing router picks a strategy for each note — the cloud service or local inference — and every strategy returns the same structured result: title, summary and transcript. Room stores that result while the original audio stays in app-private storage, so a failed note can always be reprocessed from its source file.",
+    engineeringNote: "Recording, processing and storage are separate stages. The user decides where recordings are processed — in the cloud service or by the models on the device — and either way returns the same structured result: title, summary and transcript. Room stores that result while the original audio stays in app-private storage, so a failed note can always be reprocessed from its source file.",
   },
   {
     slug: "lumingo",

@@ -89,7 +89,7 @@ test("Lumingo town remembers its guest: the coffee, the bridge and the next task
   await expect(page.locator(".tray .chip").first()).toBeFocused();
 });
 
-/** Puts the pinned scene `n` of "Take a look inside the app" on the screen (1–6). */
+/** Puts the pinned scene `n` of "Take a look inside the app" on the screen (1–4). */
 const scene = async (page: Page, n: number) => {
   await page.locator(".show.live").waitFor({ state: "attached" });
   await page.evaluate((k) => { const el = document.querySelector<HTMLElement>(".show")!, room = el.offsetHeight - innerHeight, { scene } = el as unknown as { scene: { to: (n: number) => number } }; scrollTo({ top: el.offsetTop + room * scene.to(k), behavior: "instant" }); }, n);
@@ -100,9 +100,10 @@ const scene = async (page: Page, n: number) => {
 test("Lumingo app: every scene fits on a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await open(page, "ru"); // the longer words
-  for (let n = 1; n <= 6; n++) {
+  for (const [i, picture] of [1, 2, 4, 5].entries()) {
+    const n = i + 1;
     await scene(page, n);
-    await expect(page.locator(".show .fr > img.on")).toHaveAttribute("src", new RegExp(`lumingo-${n}-m\\.webp$`));
+    await expect(page.locator(".show .fr > img.on")).toHaveAttribute("src", new RegExp(`lumingo-${picture}-m\\.webp$`));
     await expect(page.locator(".show .demo li").nth(n - 1)).toBeInViewport({ ratio: 0.99 });
   }
 });
@@ -148,21 +149,21 @@ test("Lumingo town works without WebGL and without motion", { tag: "@compat" }, 
 });
 
 test("Lumingo app isolates a failed texture and offers the app if both images fail", async ({ page }) => {
-  await page.route(/lumingo-[12](-en)?\.webp$/, (route) => route.abort());
-  await page.route(/lumingo-1-m(-en)?\.webp$/, (route) => route.abort());
+  await page.route(/lumingo-1(-en)?\.webp$/, (route) => route.abort());
+  await page.route(/lumingo-4-m(-en)?\.webp$/, (route) => route.abort());
   await open(page);
-  await scene(page, 2);
+  await scene(page, 1);
   const spare = page.locator(".show .spare"), lap = page.locator(".lap");
   await expect(spare).toBeInViewport();
-  await expect(spare).toHaveAttribute("src", /lumingo-2-m(-en)?\.webp$/);
+  await expect(spare).toHaveAttribute("src", /lumingo-1-m(-en)?\.webp$/);
   await expect.poll(() => spare.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(lap).toBeHidden();
   await expect(lap).not.toHaveAttribute("data-ready", "");
-  await scene(page, 1);
+  await scene(page, 3);
   await expect(page.locator(".show .retry")).toBeInViewport();
   await expect(page.locator(".show .retry")).toHaveAttribute("href", (await page.locator(".where .go").getAttribute("href"))!);
-  await scene(page, 3);
-  await expect(lap).toHaveAttribute("data-view", "3");
+  await scene(page, 2);
+  await expect(lap).toHaveAttribute("data-view", "2");
   await expect(lap).toBeVisible();
   await expect(spare).toBeHidden();
   await expect(page.locator(".show .retry")).toBeHidden();
@@ -175,15 +176,15 @@ test("Lumingo app ignores a delayed screen and switches devices on the same step
   await open(page);
   await scene(page, 2);
   await expect(page.locator(".show .spare")).toBeInViewport();
-  await scene(page, 3);
-  await expect(page.locator(".lap")).toHaveAttribute("data-view", "3");
+  await scene(page, 1);
+  await expect(page.locator(".lap")).toHaveAttribute("data-view", "1");
   release();
   await page.waitForTimeout(200); // the place is written down 120 ms after the last scroll (public/door/place.js)
   await resizeAndSettle(page, 390, 844);
-  await expect(page.locator(".show")).toHaveAttribute("data-scene", "3");
-  await expect(page.locator(".fr > img.on")).toHaveAttribute("src", /lumingo-3-m(-en)?\.webp$/);
+  await expect(page.locator(".show")).toHaveAttribute("data-scene", "1");
+  await expect(page.locator(".fr > img.on")).toHaveAttribute("src", /lumingo-1-m(-en)?\.webp$/);
   await resizeAndSettle(page, 1280, 800);
-  await expect(page.locator(".lap")).toHaveAttribute("data-view", "3");
+  await expect(page.locator(".lap")).toHaveAttribute("data-view", "1");
   await scene(page, 2);
   await expect(page.locator(".lap")).toHaveAttribute("data-view", "2");
 });
@@ -237,10 +238,10 @@ test("Lumingo restores the town once and the laptop at the current step", async 
   await expect(lap).toHaveAttribute("data-view", "2");
   const restore = await lose(".lap");
   await expect(page.locator(".show .spare")).toBeInViewport();
-  await scene(page, 3);
-  await expect(page.locator(".show .spare")).toHaveAttribute("src", /lumingo-3-m(-en)?\.webp$/);
+  await scene(page, 1);
+  await expect(page.locator(".show .spare")).toHaveAttribute("src", /lumingo-1-m(-en)?\.webp$/);
   await restore();
-  await expect(lap).toHaveAttribute("data-view", "3");
+  await expect(lap).toHaveAttribute("data-view", "1");
   await expect(lap).toBeVisible();
   await expect(page.locator(".show .spare")).toBeHidden();
 });

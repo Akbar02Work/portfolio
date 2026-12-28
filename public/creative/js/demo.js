@@ -1,4 +1,4 @@
-// "Take a look inside the app": six screens. A phone shows them all; on a computer a laptop shows the first three, closes, and the phone takes over. The words stand beside the device, it turns by hand.
+// "Take a look inside the app": four screens. A phone shows them all; on a computer a laptop shows the first two, closes, and the phone takes over. The words stand beside the device, it turns by hand.
 import { $, $$, calm, clamp, ease, lerp, scrub, span, enhance, rotateGesture, turntable } from "./core.js";
 import { lang } from "./lang.js";
 import { isDark, onTheme } from "./theme.js";
@@ -7,12 +7,12 @@ import { screenURL } from "./screens.js";
 enhance(".show", (signal) => {
   const L = (ru, en) => (lang === "ru" ? ru : en);
   const show = $(".show"), st = $(".st", show), title = $("h2", show), texts = $$(".demo li", show);
-  const N = texts.length, STEP = 0.8, REST = 0.4, SWAP = 3, SLOW = 0.7; // a scene is STEP screens of scrolling; after scene SWAP the laptop gives way to the phone, that takes SLOW scenes more
-  const DAY = ["#fff3e6", "#ffd45e", "#f9a8ec", "#a9cbff", "#b9e58f", "#c9b5ff", "#7fdccb"];
-  const NIGHT = ["#241005", "#171f73", "#470f3e", "#073a5e", "#17400f", "#2f1d6b", "#053f39"]; // a deep shade of the same colour, the bright one goes into the words. Dark yellow turns brown, so yellow stands on blue, as on the first page
+  const N = texts.length, STEP = 0.8, REST = 0.4, SWAP = 2, SLOW = 0.7; // a scene is STEP screens of scrolling; after scene SWAP the laptop gives way to the phone, that takes SLOW scenes more
+  const DAY = ["#fff3e6", "#ffd45e", "#f9a8ec", "#b9e58f", "#c9b5ff"];
+  const NIGHT = ["#241005", "#171f73", "#470f3e", "#17400f", "#2f1d6b"]; // a deep shade of the same colour, the bright one goes into the words. Dark yellow turns brown, so yellow stands on blue, as on the first page
   let TONES = isDark() ? NIGHT : DAY;
   texts.forEach((li, i) => li.style.setProperty("--tone", DAY[i + 1]));
-  const MOODS = ["rest", "main", "wink", "cool", "main", "wink", "cool"];
+  const MOODS = ["rest", "main", "wink", "cool", "main"];
   const side = matchMedia("(min-width:901px),(min-width:640px) and (max-height:620px)"); // the same line is in css/demo.css
   const desk = matchMedia("(min-width:901px) and (min-height:501px)"); // and this one
 
@@ -83,29 +83,31 @@ enhance(".show", (signal) => {
     if (near) loadDevices();
     pc = desk.matches && !failed && (!near || !lap || lap.wake()); show.classList.toggle("pc", pc);
     W = st.clientWidth; H = st.clientHeight; lw = lumi.offsetWidth;
-    if (pc) { pw = Math.min(W * 0.46, H * 0.8, 980); cx = W * 0.6; cy = H * 0.55; lap?.size(pw); }
+    if (pc) { pw = Math.min(W * 0.46, H * 0.8, 1040); cx = W * 0.6; cy = H * 0.55; lap?.size(pw); }
     shell?.size(); F = { w: rig.offsetWidth, x: rig.offsetLeft, y: rig.offsetTop }; if (!pc) { pw = F.w; cx = F.x; cy = F.y; }
     if (near && !pc) shell?.wake();
     const wide = side.matches, top = title.offsetTop + title.offsetHeight + lw * 0.86;
     tall = pw * (pc ? 0.86 : 2.058);
     const rise = Math.max(top, H * 0.56), big = pc ? 1.08 : wide ? 1.12 : clamp((H - rise) / (pw * 1.42), 0.6, 1.16); // on a phone the back is seen down to the logo, then it comes nearer
     POSE = [{ x: W / 2 - cx, y: rise + tall * big / 2 - cy, s: big, ry: 180, rx: pc ? 9 : 0, rz: 0, seat: 0 }];
-    // Test → result, pace → plan, chat → progress. Keep the display facing the reader.
+    // Test → result on the laptop, plan → chat on the phone. Keep the display facing the reader.
     // Horizontal offset from centre, scale, yaw, pitch.
     const views = [
       [0.18, 0.94, 14, 15], [0.17, 1.04, 3, 11],
-      [-0.18, 0.92, -15, 18], [-0.18, 0.98, -6, 12],
-      [0.18, 0.95, 12, 14], [0.17, 1.02, 0, 10],
+      [-0.18, 0.98, -12, 0], [-0.17, 1.02, -3, 0],
     ];
+    const edge = parseFloat(getComputedStyle($(".bar-w")).paddingLeft); // the words keep to the edges of the header
     const phoneTop = lw * 0.86 + (wide ? 52 : Math.max(...texts.map((li) => li.offsetTop + li.offsetHeight)) + 10); // under the words, or under the links of the bar
     texts.forEach((li, i) => {
       const [offset, scale, yaw, pitch] = views[i], dir = Math.sign(offset);
-      li.style.left = pc ? `${W * (dir > 0 ? 0.06 : 0.59)}px` : "";
+      const room = Math.min(W * 0.32, 575), half = pw * scale * 0.55; // the words and half of the laptop with its tilt
+      const middle = Math.max(W * (0.5 + offset), edge + room + 40 + half), left = dir > 0 ? edge : Math.min(W * 0.59, W - edge - room);
+      li.style.left = pc ? `${left}px` : ""; li.style.width = pc ? `${Math.min(W * 0.35, (dir > 0 ? middle - half - 40 : W - edge) - left)}px` : "";
       if (pc && i >= SWAP) { // Lumi sits on the phone under the links of the bar
         const s = Math.min(1, (H * 0.96 - 58 - lw * 0.8) / (F.w * 2.058));
-        POSE.push({ x: W * (0.5 + dir * 0.21) - F.x, y: 58 + lw * 0.8 + F.w * 1.029 * s - F.y, s, ry: yaw, rx: 0, rz: 0, seat: -0.2 }); return;
+        POSE.push({ x: Math.max(W * (0.5 + dir * 0.21), edge + F.w * s * 0.5) - F.x, y: 58 + lw * 0.8 + F.w * 1.029 * s - F.y, s, ry: yaw, rx: 0, rz: 0, seat: -0.2 }); return;
       }
-      const x = pc ? W * (0.5 + offset) - cx : wide ? 0 : pw * offset * 0.23;
+      const x = pc ? middle - cx : wide ? 0 : pw * offset * 0.23;
       const y = pc ? 0 : phoneTop + tall / 2 - cy;
       POSE.push({ x, y, s: pc ? scale : 1,
         ry: yaw * (wide ? 1 : 0.35), rx: pc ? pitch : 0, rz: wide ? 0 : yaw * 0.09,
@@ -165,8 +167,8 @@ enhance(".show", (signal) => {
     const t = calm ? Math.round(progress) : progress, n = t < 0.5 ? k : k + 1;
     return { k, swap, late, t, n, phoneIndex: Math.max(pc ? SWAP : 0, n - 1), laptopIndex: clamp(n - 1, 0, SWAP - 1) };
   };
-  // The six images share the same rectangle. Native lazy loading alone
-  // would fetch all six on a jump. Prefer the selected step, then its neighbours.
+  // The images share the same rectangle. Native lazy loading alone
+  // would fetch all of them on a jump. Prefer the selected step, then its neighbours.
   let pendingScreen;
   function prepare(index) {
     const selected = pictures[index];
@@ -194,7 +196,8 @@ enhance(".show", (signal) => {
       if (near || (p > 0 && p < 1)) prepare(phoneIndex);
       face(MOODS[n]); lap?.show(laptopIndex);
       pictures.forEach((m, i) => m.classList.toggle("on", i === phoneIndex));
-      glass.classList.toggle("pale", n === 5);
+      glass.classList.toggle("pale", n === 4);
+      texts.forEach((li, i) => li.classList.toggle("on", i === n - 1));
       show.dataset.scene = n;
       syncScreen();
     }
@@ -233,11 +236,6 @@ enhance(".show", (signal) => {
     lumi.style.transform = `translate(${spot[0] - lw / 2}px,${spot[1] - lw * 0.83}px) rotate(${spot[2]}rad) rotate(${sway.a * 0.45}deg) skewX(${sway.a * -0.55}deg)`;
     const gone = span(t, 0, swap ? 0.2 : 0.32);
     title.style.opacity = k ? 0 : 1 - gone; title.style.transform = `translateY(${k ? 0 : -gone * 40}px)`;
-    texts.forEach((li, i) => {
-      const incoming = i === k, v = incoming ? span(t, swap ? 0.74 : 0.6, 1) : i === k - 1 ? 1 - gone : 0, q = 1 - (1 - v) ** 3;
-      li.style.opacity = q; if (!v) return;
-      li.style.transform = pc ? `translateX(${(parseFloat(li.style.left) < W * 0.3 ? -30 : 30) * (1 - q)}px)` : `translateY(${(incoming ? 14 : -14) * (1 - q)}px)`;
-    });
     return busy || moving || leaning;
   };
   const loop = scrub(show, draw, { measure, signal });

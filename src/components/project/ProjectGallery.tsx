@@ -103,8 +103,8 @@ const ProjectGallery = ({ project }: { project: Project }) => {
     <section data-chapter={project.promo ? t.project.filmAndScreens : t.project.screens} className="pb-16 md:pb-24">
       <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         <div className="border-t border-neutral-200 dark:border-neutral-800 pt-12 md:pt-16">
-          <div className="flex flex-wrap items-end justify-between gap-6 mb-8 md:mb-10">
-            <SectionLabel className="min-w-0"><LocalizedText>{(c) => (project.promo ? c.project.filmAndScreens : c.project.screens)}</LocalizedText></SectionLabel>
+          <div className="flex flex-wrap items-center md:items-end justify-between gap-x-3 gap-y-6 md:gap-6 mb-8 md:mb-10">
+            <SectionLabel className="min-w-0 flex-1"><LocalizedText>{(c) => (project.promo ? c.project.filmAndScreens : c.project.screens)}</LocalizedText></SectionLabel>
             {/* Reserve space without publishing controls until the carousel can respond. */}
             {hasTabs && (hydrated ? <DeviceTabs devices={devices} soon={soon} device={device} onSelect={setDevice} panelId={PANEL_ID} className="order-last w-full md:order-none md:ml-auto md:w-auto" />
               : <span aria-hidden="true" className="order-last h-10 w-full md:hidden" />)}

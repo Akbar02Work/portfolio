@@ -85,7 +85,7 @@ const CASTP = [`#version 300 es
 layout(location=0) in vec3 p; layout(location=2) in vec2 t; uniform mat4 VP, M; uniform vec4 R; out vec2 T; void main(){ gl_Position = VP * M * vec4(p, 1.); T = R.xy + t * R.zw; }`, `#version 300 es
 precision mediump float; in vec2 T; uniform sampler2D A; void main(){ if (texture(A, T).a < .5) discard; }`];
 const SKY = [`#version 300 es
-out vec2 q; void main(){ q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(q, .99999, 1.); }`, `#version 300 es
+out vec2 q; uniform vec2 fit; void main(){ q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(q, .99999, 1.); q.y = (q.y - fit.y) / fit.x; }`, `#version 300 es
 precision highp float; in vec2 q; out vec4 O; uniform vec3 top, haze, disc; uniform vec4 orb; uniform float aspect, night, dot1, big;
 void main(){ vec3 c = mix(haze, top, smoothstep(-.15, .95, q.y)); vec2 g = vec2(q.x * aspect, q.y) * 15., i = floor(g); float h = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5), r = length(fract(g) - .5 - (vec2(h, fract(h * 57.)) - .5) * .6), e = fwidth(g.y);
   c = mix(c, vec3(1., .95, .8), night * step(.8, h) * (1. - smoothstep(.05, .05 + e, r))); vec2 o = vec2((q.x - orb.x) * aspect, q.y - orb.y); float d = length(o), f = fwidth(d);
@@ -181,13 +181,13 @@ function streetView(bodies) {
   const planes = Array.from({ length: 6 }, () => ({}));
   let last;
   const same = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
-  return (cam, width, height, dots, detailDots) => {
+  return (cam, width, height, dots, detailDots, [k, d]) => {
     const { eye, at, fov, shift } = cam;
-    if (last && width === last.width && height === last.height && dots === last.dots && detailDots === last.detailDots &&
+    if (last && width === last.width && height === last.height && k === last.k && d === last.d && dots === last.dots && detailDots === last.detailDots &&
         fov === last.cam.fov && same(eye, last.cam.eye) && same(at, last.cam.at) &&
         shift[0] === last.cam.shift[0] && shift[1] === last.cam.shift[1]) return last;
     const [ex, ey, ez] = eye, px = 2 * Math.tan(fov * Math.PI / 360) / height / dots, detailPx = px * dots / detailDots;
-    const matrix = mul(lens(fov, width / height, shift[0], shift[1]), look(eye, at));
+    const matrix = mul(new Float32Array([1, 0, 0, 0, 0, k, 0, 0, 0, 0, 1, 0, 0, d, 0, 1]), mul(lens(fov, width / height, shift[0], shift[1]), look(eye, at)));
     const reach = clamp(Math.hypot(ex - at[0], ey - at[1], ez - at[2]) * 0.86, 15, 56);
     const near2 = (NEAR / detailPx) ** 2;
     // Each clipping plane tests the farthest corner. Choose its three bounds once for all buildings.
@@ -216,7 +216,7 @@ function streetView(bodies) {
       const d2 = x * x + y * y + z * z;
       p.close = Math.abs(d2 - near2) < 1e-12 * near2 ? detailPx * Math.hypot(x, y, z) < NEAR : d2 < near2;
     }
-    last = { cam, width, height, dots, detailDots, matrix, px, detailPx, reach };
+    last = { cam, width, height, k, d, dots, detailDots, matrix, px, detailPx, reach };
     return last;
   };
 }
@@ -359,7 +359,8 @@ export async function town(cv, signal, redraw) {
   const dark = (d) => { D = d; if (depth) gl.deleteTexture(depth); depth = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, depth); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, D, D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
   const FULL = small || top < 4096 ? 2048 : 4096; dark(weak ? 2048 : FULL);
 
-  let W = 1, H = 1, dots = 2, detailDots = 2, VP = SELF, cast = "", SUN = null, reused = false;
+  /* On an iPhone the canvas goes on above and below the scene, under the clock and the toolbar. W and H stay the frame the camera is set for, `tall` is the whole canvas, `fit` puts the frame into it: scale and slide, in clip space. */
+  let W = 1, H = 1, tall = 1, above = 0, fit = [1, 0], dots = 2, detailDots = 2, VP = SELF, cast = "", SUN = null, reused = false;
   /* The picture is as fine as the machine can draw in time: one that cannot keep up gets a smaller picture, not a slow one. A screen that never shows more than 30 frames a second (a phone that saves its battery) is not a slow machine: there a smaller picture changes nothing, so the full one comes back. */
   // One that is still late then gets fewer dots than the page has (`rough`), and if that does not help either, it is `tired`: the page shows its pictures instead.
   const initial = weak ? 0.75 : 1;
@@ -370,13 +371,14 @@ export async function town(cv, signal, redraw) {
   let slowRun = 0, resting = true, lastPan = -Infinity;
   const size = () => {
     const quality = resting ? Math.max(initial, scale) : scale;
-    W = cv.clientWidth; H = cv.clientHeight;
-    const area = Math.max(1, W * H), floor = Math.min(1, Math.sqrt(1.5e6 / area));
+    W = cv.clientWidth; tall = cv.clientHeight; above = -cv.offsetTop; H = above ? cv.offsetParent.clientHeight : tall;
+    fit = above ? [H / tall, 1 - (2 * above + H) / tall] : [1, 0];
+    const area = Math.max(1, W * tall), floor = Math.min(1, Math.sqrt(1.5e6 / area));
     // Keep detail selection stable when the frame budget changes mid-pan.
     const density = Math.min(Math.max(devicePixelRatio || 1, 1.25), 2, Math.sqrt(6.5e6 / area));
     detailDots = Math.max(floor, density * initial);
     dots = rough && !resting ? Math.max(0.55, density * quality * 0.65) : Math.max(floor, density * quality);
-    const width = Math.round(W * dots), height = Math.round(H * dots);
+    const width = Math.round(W * dots), height = Math.round(tall * dots);
     if (cv.width !== width) cv.width = width;
     if (cv.height !== height) cv.height = height;
   };
@@ -468,7 +470,7 @@ export async function town(cv, signal, redraw) {
     const depth = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
     const u = VP[0] * x + VP[4] * y + VP[8] * z + VP[12];
     const v = VP[1] * x + VP[5] * y + VP[9] * z + VP[13];
-    return [(u / depth / 2 + 0.5) * W, (0.5 - v / depth / 2) * H, depth];
+    return [(u / depth / 2 + 0.5) * W, (0.5 - v / depth / 2) * tall - above, depth];
   };
   const pick = signPicker(signs, project);
 
@@ -506,7 +508,7 @@ export async function town(cv, signal, redraw) {
         if (scale < initial || rough) size();
       }
       const o = lighting, [ex, , ez] = cam.eye, aspect = W / H;
-      const view = camera(cam, W, H, dots, detailDots);
+      const view = camera(cam, W, H, dots, detailDots, fit);
       const { px, detailPx, reach } = view;
       VP = view.matrix;
       const c = [cam.at[0], 0, 0]; let SP = mul(new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -1 / 90, 0, 0, 0, -1, 1]), look([c[0] + o.L[0] * 90, o.L[1] * 90, o.L[2] * 90], c));
@@ -568,12 +570,12 @@ export async function town(cv, signal, redraw) {
         gl.uniformMatrix4fv(u.M, false, me); gl.uniform4f(u.R, ...R); gl.drawArrays(gl.TRIANGLES, count.word, 6); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
       gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.DEPTH_BUFFER_BIT);
-      const skyline = () => { const x = cam.at[0] - ex, z = cam.at[2] - ez; return (VP[1] * x + VP[9] * z) / (VP[3] * x + VP[11] * z); }; // the height of the horizon: the light on the water goes out with the sun
-      const tall = aspect < 0.8, orb = orbit(day, tall), big = tall ? 0.075 : 0.13, night = clamp((o.night[0] - 0.5) * 2);
+      const skyline = () => { const x = cam.at[0] - ex, z = cam.at[2] - ez; return ((VP[1] * x + VP[9] * z) / (VP[3] * x + VP[11] * z) - fit[1]) / fit[0]; }; // the height of the horizon: the light on the water goes out with the sun
+      const upright = aspect < 0.8, orb = orbit(day, upright), big = upright ? 0.075 : 0.13, night = clamp((o.night[0] - 0.5) * 2);
       const lit = (v) => { gl.uniform3fv(v.L, o.L); gl.uniform3fv(v.light, o.light); gl.uniform3fv(v.shade, o.shade); gl.uniform3fv(v.haze, o.haze); gl.uniform3fv(v.eye, cam.eye); gl.uniform1f(v.night, o.night[0]); gl.uniform1i(v.SM, 1); gl.uniform1f(v.grain, 1 / D); gl.uniform1f(v.px, px); gl.uniform1f(v.dots, dots); gl.uniform1f(v.time, time); gl.uniformMatrix4fv(v.VP, false, VP); gl.uniformMatrix4fv(v.SP, false, SP); };
       u = P.solid.u; gl.useProgram(P.solid.p); lit(u); gl.uniform3fv(u.sea, o.sea); gl.uniform3fv(u.disc, o.disc); gl.uniform4f(u.orb, orb[0], orb[1], aspect, 0.72 * clamp((day - 0.62) * 9) * clamp((orb[1] + big - skyline()) / big / 2)); gl.uniform2f(u.view, cv.width, cv.height); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); solids(u, ["solid", "quiet"], VP);
       u = P.edge.u; gl.useProgram(P.edge.p); lit(u); gl.cullFace(gl.FRONT); solids(u, ["edge"], VP); gl.disable(gl.CULL_FACE);
-      u = P.sky.u; gl.useProgram(P.sky.p); gl.bindVertexArray(none); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.uniform3fv(u.top, o.top); gl.uniform3fv(u.haze, o.haze); gl.uniform3fv(u.disc, o.disc); gl.uniform1f(u.aspect, aspect); gl.uniform1f(u.night, night); gl.uniform4f(u.orb, orb[0], orb[1], 0, 0); gl.uniform1f(u.big, big); gl.uniform1f(u.dot1, 7 / H); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+      u = P.sky.u; gl.useProgram(P.sky.p); gl.bindVertexArray(none); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.uniform3fv(u.top, o.top); gl.uniform3fv(u.haze, o.haze); gl.uniform3fv(u.disc, o.disc); gl.uniform1f(u.aspect, aspect); gl.uniform1f(u.night, night); gl.uniform4f(u.orb, orb[0], orb[1], 0, 0); gl.uniform1f(u.big, big); gl.uniform1f(u.dot1, 7 / H); gl.uniform2f(u.fit, ...fit); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = P.line.u; gl.useProgram(P.line.p); lit(u); gl.uniform1f(u.detailPx, detailPx); solids(u, ["line"], VP);
       u = P.print.u; gl.useProgram(P.print.p); gl.bindVertexArray(flat); lit(u); gl.uniform1i(u.A, 0); gl.uniformMatrix4fv(u.M, false, SELF); gl.uniform4f(u.R, 0, 0, 1, 1); gl.uniform1f(u.own, 0);
       gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, count.sign); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, count.sign, count.word - count.sign);

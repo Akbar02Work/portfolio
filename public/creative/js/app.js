@@ -1,4 +1,4 @@
-// The app's screens, drawn live. One note goes through all of them: said, written down, found by a word, asked about.
+// The app's screens, drawn live. One note goes through them: said, written down, asked about. The search finds another one, by a word that is only in its transcript.
 import { $, $$, clamp, span } from "./core.js";
 import { lang } from "./lang.js";
 import { dress } from "./palette.js";
@@ -13,8 +13,8 @@ export const STORY = {
     voice: "audio/speech-ru.mp4", end: 9.1,
     words: [["Так,", 0.1, "f"], ["э-э…", 0.9, "f"], ["По", 1.62, "k"], ["дороге", 1.75, "k"], ["домой", 2.12, "k"], ["ну,", 3.32, "f"], ["купить", 3.92, "k"], ["базилик,", 4.24, "k"], ["короче,", 5.44, "f"], ["два", 5.84, "k"], ["лимона", 6, "k"], ["и", 7.2, "k"], ["а,", 7.78, "f"], ["свежий", 8.3, "k"], ["хлеб.", 8.7, "k"]],
     raw: "Так, э-э… по дороге домой, ну, купить базилик, короче, два лимона и… а, свежий хлеб.",
-    title: "Купить по дороге домой", time: "20:34", length: 9, find: "лимон",
-    rest: [["Первый выпуск подкаста", "Начать со звуков рынка и спросить Майю, как она нашла первую историю.", "19:16 · 0:09"], ["Фотопрогулка на рассвете", "Встречаемся у старого моста в 6:30. Взять штатив и запасной аккумулятор.", "16:32 · 0:19"], ["Уголок для чтения", "Переставить торшер к окну и найти низкую полку для книг.", "07:51 · 0:08"]],
+    title: "Купить по дороге домой", time: "20:34", length: 9, find: "отражения",
+    rest: [["Первый выпуск подкаста", "Начать со звуков рынка и спросить Майю, как она нашла первую историю.", "19:16 · 0:09"], ["Фотопрогулка на рассвете", "Встречаемся у старого моста в 6:30. Взять штатив и запасной аккумулятор.", "16:32 · 0:19", "Давайте встретимся в субботу у старого моста в половине седьмого утра, до восхода солнца. Хочу снять отражения домов в реке, пока вода спокойная. Нужно взять маленький штатив и запасной аккумулятор."], ["Уголок для чтения", "Переставить торшер к окну и найти низкую полку для книг.", "07:51 · 0:08"]],
     ask: "Что из этого приготовить?", reply: "Пасту с базиликом и лимоном. А хлеб к ней уже в списке.",
     ui: { notes: "Мои заметки", today: "Сегодня", count: "4 заметки", mode: "Выбрана обработка на устройстве", rec: "Запись", sum: "Кратко", check: "Проверьте краткое содержание по расшифровке.", text: "Расшифровка", hint: "Поиск по заметкам…", chat: "Чат", ask: "Спросите о заметке" },
   },
@@ -22,8 +22,8 @@ export const STORY = {
     voice: "audio/speech-en.mp4", end: 6.95,
     words: [["So,", 0.08, "f"], ["um…", 0.9, "f"], ["I", 2.1, "h"], ["need", 2.48, "h"], ["to…", 2.62, "h"], ["uh…", 3.14, "f"], ["get", 3.52, "h"], ["eggs.", 3.68, "k", "Eggs,"], ["And", 4.66, "h"], ["bread…", 4.88, "k", "bread"], ["oh,", 5.82, "f"], ["and", 6.32, "k"], ["milk.", 6.46, "k"]],
     raw: "So, um… I need to… uh… get eggs. And bread… oh, and milk.",
-    title: "Groceries", time: "20:34", length: 7, find: "milk",
-    rest: [["The first podcast episode", "Open with street sounds, then ask Maya how she found her first story.", "19:16 · 0:08"], ["Sunrise photo walk", "Meet at the old bridge at 6:30. Bring a tripod and a spare battery.", "16:32 · 0:17"], ["A quieter reading corner", "Move the lamp to the window and add a low shelf for paperbacks.", "07:51 · 0:06"]],
+    title: "Groceries", time: "20:34", length: 7, find: "reflections",
+    rest: [["The first podcast episode", "Open with street sounds, then ask Maya how she found her first story.", "19:16 · 0:08"], ["Sunrise photo walk", "Meet at the old bridge at 6:30. Bring a tripod and a spare battery.", "16:32 · 0:17", "Let’s meet by the old bridge at six thirty on Saturday, just before sunrise. I want to catch the reflections on the river while the water is still. Bring the small tripod and a spare battery."], ["A quieter reading corner", "Move the lamp to the window and add a low shelf for paperbacks.", "07:51 · 0:06"]],
     ask: "What can I cook with this?", reply: "French toast! You already have eggs, bread and milk on the list.",
     ui: { notes: "My Notes", today: "Today", count: "4 notes", mode: "On-device processing selected", rec: "Record", sum: "Summary", check: "Check the summary against the transcript.", text: "Transcription", hint: "Search notes…", chat: "Chat", ask: "Ask about this note" },
   },
@@ -55,7 +55,7 @@ export function createApp(signal) {
     <div class="pr"><i>${I.play}</i><div><div class="wv">${wave.map((h) => `<u style="--h:${h.toFixed(2)}"></u>`).join("")}</div><small><span></span><span>0${mm(X.length)}</span></small></div></div>
     <div class="hd4">${I.star}<b>${U.sum}</b><i>${I.copy}</i></div><p class="sum">${text}</p><small class="ck">${U.check}</small><div class="hd4">${I.lines}<b>${U.text}</b><i>${I.copy}</i></div><p class="raw">${X.raw}</p>`);
   const list = view("list on", `<div class="top"><em>${I.find}${I.dots}</em></div><h4>${U.notes}</h4><div class="day"><b>${U.today}</b><span>${U.count}</span></div>
-    <div class="cds">${card(X.title, kept.map((w) => `<span>${w}</span>`).join(" "), meta, "mine")}${X.rest.map((r) => card(...r)).join("")}</div><div class="ft"><small>${U.mode}</small><div>${I.mic}<b>${U.rec}</b></div></div>`);
+    <div class="cds">${card(X.title, kept.map((w) => `<span>${w}</span>`).join(" "), meta, "mine")}${X.rest.map(([a, b, c]) => card(a, b, c)).join("")}</div><div class="ft"><small>${U.mode}</small><div>${I.mic}<b>${U.rec}</b></div></div>`);
 
   const screens = [list, note, find, chat, $(".fr > img")];
   const mine = { words: $$(".mine p span", list), title: $(".mine b", list), list };
@@ -72,8 +72,16 @@ export function createApp(signal) {
   };
 
   const field = $(".q span", find), rows = $$(".cd", find).map((el) => ({ el, b: $("b", el), p: $("p", el), at: [$("b", el).textContent, $("p", el).textContent] }));
+  X.rest.forEach((note, i) => { rows[i].raw = note[3]; });
   let typed = -1;
   const mark = (s, q) => { const i = q ? s.toLowerCase().indexOf(q) : -1; return i < 0 ? s : `${s.slice(0, i)}<mark>${s.slice(i, i + q.length)}</mark>${s.slice(i + q.length)}`; };
+  /** As in the app: a word that is missing from the summary shows its place in the transcript. */
+  const excerpt = ({ at: [, sum], raw = "" }, q) => {
+    const i = raw.toLowerCase().indexOf(q);
+    if (!q || i < 0 || sum.toLowerCase().includes(q)) return sum;
+    const from = raw.lastIndexOf(" ", Math.max(0, i - 12)) + 1;
+    return `${from ? "…" : ""}${raw.slice(from)}`;
+  };
   const search = (v) => {
     find.classList.toggle("dn", v > 0.66);
     const n = Math.round(span(v, 0.12, 0.5) * X.find.length);
@@ -84,9 +92,9 @@ export function createApp(signal) {
     const q = X.find.slice(0, n); field.textContent = q || U.hint; field.classList.toggle("no", !q);
     let k = 0;
     for (const r of rows) { // the app looks through titles, summaries and transcripts
-      const hit = !q || r.at.some((s) => s.toLowerCase().includes(q));
+      const hit = !q || [...r.at, r.raw ?? ""].some((s) => s.toLowerCase().includes(q));
       r.el.classList.toggle("out", !hit); if (hit) r.el.style.setProperty("--i", k++);
-      r.b.innerHTML = mark(r.at[0], q); r.p.innerHTML = mark(r.at[1], q);
+      r.b.innerHTML = mark(r.at[0], q); r.p.innerHTML = mark(excerpt(r, q), q);
     }
   };
 

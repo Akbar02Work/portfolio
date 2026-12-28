@@ -12,7 +12,7 @@
     : typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 
   root.classList.toggle("dark", isDark);
-  root.style.colorScheme = isDark ? "dark" : "light";
+  root.style.colorScheme = isDark ? "dark" : "only light"; // as in src/hooks/useTheme.tsx
   root.style.backgroundColor = isDark ? "#0A0A0A" : "#FAFAF8";
 
   var base = script && script.getAttribute("data-locale-redirect");

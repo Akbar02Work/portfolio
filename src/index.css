@@ -103,6 +103,7 @@
   h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
   p, blockquote, li { hanging-punctuation: first last; }
   :where(button, a) { -webkit-tap-highlight-color: transparent; }
+  :where(button, a, [role="button"], label, summary) { touch-action: manipulation; } /* two quick taps are two presses, not a zoom of the page */
   :where(button, a):focus { outline: none; box-shadow: none; }
   :where(button, a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 }
@@ -156,14 +157,22 @@
 @supports (-webkit-touch-callout: none) {
   @media (pointer: coarse) {
     body:not([data-scroll-locked])::after, .site-modal::after { content: none; }
-    body::before {
-      content: ""; position: fixed; left: 0; right: 0; bottom: 100%; height: 100vh;
-      background-color: hsl(var(--background)); pointer-events: none; z-index: 2147483647;
-    }
   }
 }
 
 .site-navbar { padding: var(--safe-top) var(--safe-right) 0 var(--safe-left); }
+/* Safari on an iPhone fills the strip under the clock with the colour of a fixed header. So there the header is an ordinary block held in place by the scroll position (--page-run: public/door/place.js), a sheet of frosted glass that goes on under the clock. The same in public/creative/css/core.css. */
+@supports (-webkit-touch-callout: none) and (display: grid-lanes) {
+  @media (scripting: enabled) {
+    /* Without "from" Safari drops the header when a colour around it changes. */
+    @keyframes hold { from { transform: translateY(0); } to { transform: translateY(calc(var(--page-run, 100svh) - 100svh)); } }
+    body { view-timeline: --page block; }
+    .site-navbar.site-navbar { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: hold linear both; animation-timeline: --page; animation-range: exit-crossing 0% exit-crossing calc(100% - 100svh); }
+    .site-navbar.fixed { position: absolute; }
+    .site-navbar.sticky { position: relative; }
+    .site-navbar::before { content: ""; position: absolute; z-index: -1; inset: -160px 0 0; background: hsl(var(--background) / 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; }
+  }
+}
 /* The height and its breakpoints repeat .nav in public/creative/css/core.css: the switches keep their place between the versions. */
 .site-navbar-row { height: 62px; }
 @media (max-width: 760px), (max-height: 620px) { .site-navbar-row { height: 54px; } .mobile-menu-header { height: calc(54px + var(--safe-top)); } }
@@ -176,6 +185,13 @@ body[data-scroll-locked] .site-navbar.fixed { padding-right: calc(var(--safe-rig
   margin: 0; overflow: hidden; border: 0; color: inherit;
 }
 .site-modal::backdrop { background: transparent; }
+.site-modal:focus { outline: none; }
+/* There a window lies on the page where it stands (--at: public/door/place.js), and its shade goes on under the clock and the toolbar. */
+@supports (-webkit-touch-callout: none) and (display: grid-lanes) {
+  .site-modal:not(.mobile-menu-panel) { position: absolute; inset: calc(var(--at, 0px) - 160px) 0 auto; height: calc(100dvh + 320px); overflow: visible; border: solid transparent; border-width: 160px 0; }
+  .site-modal:not(.mobile-menu-panel)::backdrop { display: none; } /* it is fixed and would bring the strips back */
+  @media (max-width: 767px) { .site-modal > [data-state] { box-shadow: 0 160px hsl(var(--background)); } }
+}
 /* Hold the last frame of the exit until the dialog unmounts, or it flashes back for a frame. */
 .site-modal[data-state="closed"], .site-modal > [data-state="closed"] { animation-fill-mode: forwards; }
 html[data-mobile-menu-open] #root { opacity: 0; }
