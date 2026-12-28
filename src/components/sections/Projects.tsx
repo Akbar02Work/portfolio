@@ -15,8 +15,18 @@ export const Projects = ({ projects }: { projects: ProjectSummary[] }) => {
             <LocalizedText scramble>{(copy) => copy.projects.eyebrow}</LocalizedText>
           </p>
           <h2 className="sr-only"><LocalizedText>{(copy) => copy.projects.title}</LocalizedText></h2>
-          <p className="max-w-[35ch] text-display-role text-balance text-gray-900 dark:text-white">
-            <LocalizedText>{(copy) => copy.projects.intro}</LocalizedText>
+          <p className="max-w-[38ch] text-display-role text-gray-900 dark:text-white">
+            <LocalizedText>
+              {({ projects }) => (
+                <>
+                  <span className="block text-balance">{projects.intro}</span>
+                  <span className="block text-balance mt-2 sm:mt-0">
+                    {projects.introLead}{" "}
+                    <span className="text-volt-ink dark:text-volt">{projects.introAccent}</span>
+                  </span>
+                </>
+              )}
+            </LocalizedText>
           </p>
         </header>
         <div>

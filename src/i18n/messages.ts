@@ -18,7 +18,9 @@ const en = {
   projects: {
     eyebrow: "01 / Projects",
     title: "Selected Projects",
-    intro: "Hi, I’m Akbar. I’m 22. I build Android apps. Here are my projects.",
+    intro: "I’m Akbar. 22yo, building Android apps",
+    introLead: "Here are my",
+    introAccent: "projects",
     openCase: "Open case study",
     openCaseAria: (title: string) => `Open ${title} case study`,
   },
@@ -137,7 +139,9 @@ const ru: Messages = {
   projects: {
     eyebrow: "01 / Проекты",
     title: "Избранные проекты",
-    intro: "Привет, я Акбар. Мне 22. Я разрабатываю Android-приложения. А здесь покажу свои проекты.",
+    intro: "Я Акбар. Мне 22, делаю Android‑приложения",
+    introLead: "А здесь покажу свои",
+    introAccent: "проекты",
     openCase: "Открыть кейс",
     openCaseAria: (title) => `Открыть кейс ${title}`,
   },
