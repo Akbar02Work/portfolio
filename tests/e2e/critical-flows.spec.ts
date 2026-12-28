@@ -133,7 +133,7 @@ test("hero contact dialog opens, reveals and copies the phone, and returns focus
   const trigger = page.locator("#home").getByRole("button", { name: "Contact" });
   await trigger.click();
 
-  const dialog = page.getByRole("dialog", { name: "Let's talk" });
+  const dialog = page.getByRole("dialog", { name: "Let’s talk" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("link", { name: /telegram/i })).toHaveAttribute("href", "https://t.me/Akbar02Work");
   await expect(dialog).not.toContainText("694");
@@ -161,7 +161,7 @@ test("the page behind the contact dialog stays put when the scrollbar takes up s
       const edges = () => page.locator("main, .site-navbar-row").evaluateAll((all) => all.map((el) => { const { left, right } = el.getBoundingClientRect(); return [left, right]; }));
       const before = await edges();
       await page.locator(".site-navbar").getByRole("button", { name: "Contact" }).click();
-      await expect(page.getByRole("dialog", { name: "Let's talk" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Let’s talk" })).toBeVisible();
       expect(await edges(), path).toEqual(before);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);

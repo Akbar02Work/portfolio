@@ -34,7 +34,7 @@ test("Escape closes one layer of the phone menu and hands focus back to its open
 
     if (key === "ArrowUp") {
       await menu.getByRole("button", { name: "Contact" }).press("Enter");
-      const contacts = page.getByRole("dialog", { name: "Let's talk" });
+      const contacts = page.getByRole("dialog", { name: "Let’s talk" });
       await expect(contacts.getByRole("link", { name: "Copy Telegram link" })).toBeFocused();
     }
     await page.keyboard.press("Escape");

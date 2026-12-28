@@ -9,7 +9,7 @@ const cardCopy: Record<Locale, Partial<Record<string, { lead: string; summary: s
     },
     lumingo: {
       lead: "I want to open my study plan and know what to do today.",
-      summary: "I’m building Lumingo for the web and Android, with AI helping me write and review code. Lumi helps you fit a language lesson into the time you have today.",
+      summary: "I’m building Lumingo for the web and Android, with AI helping me write and review code. Lumi, the AI assistant, helps you fit a language lesson into the time you have today.",
     },
   },
   ru: {
@@ -19,7 +19,7 @@ const cardCopy: Record<Locale, Partial<Record<string, { lead: string; summary: s
     },
     lumingo: {
       lead: "Хочу открыть план занятий и сразу понять, что учить сегодня.",
-      summary: "Я делаю веб-версию и приложение для Android. Пишу и проверяю код вместе с AI. А Люми помогает подобрать занятие по языку на то время, которое у вас есть сегодня.",
+      summary: "Я делаю веб-версию и приложение для Android. Пишу и проверяю код вместе с AI. А AI-помощник Люми помогает подобрать занятие по языку на то время, которое у вас есть сегодня.",
     },
   },
 };

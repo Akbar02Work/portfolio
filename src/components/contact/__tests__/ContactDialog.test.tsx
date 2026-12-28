@@ -61,7 +61,7 @@ describe("ContactDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Contact" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Show and copy phone number" })));
 
-    expect(screen.getByRole("alert").textContent).toContain("Couldn't copy the number");
+    expect(screen.getByRole("alert").textContent).toContain("Couldn’t copy the number");
     expect(screen.queryByRole("status")).toBeNull();
     const call = screen.getByRole("link", { name: "Call" });
     expect(call.getAttribute("href")).toMatch(/^tel:\+/);

@@ -38,7 +38,7 @@ const en = {
   },
   contact: {
     eyebrow: "Contact",
-    title: "Let's talk",
+    title: "Let’s talk",
     location: "Tashkent · UTC+5",
     email: "Email", phone: "Phone", showNumber: "Show number",
     openMail: "Open email app", call: "Call", close: "Close",
@@ -54,11 +54,11 @@ const en = {
     linkOpenAria: (label: string) => `Open ${label}`,
     linkCopied: (label: string) => `${label} link copied`,
     linkOpenHint: (label: string) => `Press again to open ${label}.`,
-    linkCopyFailed: "Couldn't copy the link. Please try again.",
+    linkCopyFailed: "Couldn’t copy the link. Please try again.",
     emailOpenHint: "Press the email again to open your email app.",
     phoneOpenHint: "Press the number again to open your phone app.",
-    phoneCopyFailed: "Couldn't copy the number. Select it and copy it manually.",
-    emailCopyFailed: "Couldn't copy the email. Select it and copy it manually.",
+    phoneCopyFailed: "Couldn’t copy the number. Select it and copy it manually.",
+    emailCopyFailed: "Couldn’t copy the email. Select it and copy it manually.",
   },
   project: {
     back: "Back to projects", backShort: "Back",
@@ -96,7 +96,7 @@ const en = {
   notFound: {
     eyebrow: "// error — page not found",
     triedBefore: "I tried really hard to find",
-    triedAfter: "but couldn't...",
+    triedAfter: "but couldn’t...",
     hint: "Maybe check the server above or head back home?",
     returnHome: "Return Home",
   },
