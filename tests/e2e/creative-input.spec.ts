@@ -15,7 +15,7 @@ async function visibleFocus(page: Page, selector: string) {
 for (const path of ["", "voicenotes"]) {
   test(`Creative keyboard route in both directions on /${path}`, async ({ page }) => {
     const stops = path
-      ? [".story .hear", ".story .gh", ".pl.a", ".pl.b", ...Array.from({ length: 9 }, (_, i) => `.sws button:nth-child(${i + 1})`), ".disc"]
+      ? [".story .hear", ".story .gh", ".pl.a", ".pl.b", ...Array.from({ length: 9 }, (_, i) => `.sws button:nth-child(${i + 1})`), ".sws .pipette", ".disc"]
       : Array.from({ length: 5 }, (_, i) => [`footer li:nth-child(${i + 1}) .main`, `footer li:nth-child(${i + 1}) .cp`]).flat();
     await page.goto(`/creative/${path}`);
     await expect(page.locator(path ? ".story" : "footer")).toHaveAttribute("data-ready", "");
