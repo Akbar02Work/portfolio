@@ -68,9 +68,9 @@ export const Hero = () => {
 
           <div className="flex-1 flex justify-center md:justify-end relative">
             <div className="hero-portrait relative">
-              <div data-door-arch aria-hidden="true" className="absolute inset-x-0 top-16 bottom-0 rounded-t-full bg-gradient-to-b from-volt/25 via-volt/10 to-transparent dark:from-white/[0.07] dark:via-white/[0.03] pointer-events-none" />
-              {/* public/door: the arch turns yellow and opens Creative */}
-              <div aria-hidden="true" className="door-glow" />
+              <div data-door-arch aria-hidden="true" className="absolute inset-x-0 top-16 bottom-0 rounded-t-full bg-gradient-to-b from-volt/25 via-volt/10 to-transparent dark:from-white/[0.07] dark:via-white/[0.03] pointer-events-none">
+                <div className="door-glow" />
+              </div>
               {imageError ? (
                 <div className="relative w-full aspect-[586/934] rounded-t-full flex items-center justify-center pointer-events-none select-none"><User className="w-16 h-16 text-neutral-400 dark:text-neutral-600" strokeWidth={1} /></div>
               ) : (
