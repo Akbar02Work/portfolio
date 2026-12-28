@@ -75,8 +75,8 @@ export const Hero = () => {
                 <div className="relative w-full aspect-[586/934] rounded-t-full flex items-center justify-center pointer-events-none select-none"><User className="w-16 h-16 text-neutral-400 dark:text-neutral-600" strokeWidth={1} /></div>
               ) : (
                 <picture data-door-man>
-                  <source srcSet={heroPortraitSrcSet("webp", businessAsset)} sizes={HERO_PORTRAIT_SIZES} type="image/webp" />
-                  <img loading="lazy" ref={eagerPictureRef} sizes={HERO_PORTRAIT_SIZES} srcSet={heroPortraitSrcSet("png", businessAsset)} src={businessAsset("/avatar.png")} alt={t.hero.portraitAlt} width={586} height={934} {...{ fetchpriority: "high" }} decoding="async" draggable={false} onError={() => setImageError(true)} className="relative z-10 w-full h-auto object-contain pointer-events-none select-none" />
+                  <source srcSet={heroPortraitSrcSet("avif", businessAsset)} sizes={HERO_PORTRAIT_SIZES} type="image/avif" />
+                  <img loading="lazy" ref={eagerPictureRef} sizes={HERO_PORTRAIT_SIZES} srcSet={heroPortraitSrcSet("webp", businessAsset)} src={businessAsset("creative/img/portrait.webp")} alt={t.hero.portraitAlt} width={586} height={934} {...{ fetchpriority: "high" }} decoding="async" draggable={false} onError={() => setImageError(true)} className="relative z-10 w-full h-auto object-contain pointer-events-none select-none" />
                 </picture>
               )}
               <a href={getCreativeUrl("/", locale)} onClick={() => rememberLocale(locale)} aria-label={`${t.version.label}: ${t.version.creative}`} className="door-link">

@@ -46,8 +46,10 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 .door::view-transition-group(door-man){z-index:2}
 .door::view-transition-group(door-copy){z-index:3}
 .door::view-transition-group(door-nav){z-index:4}
-.door::view-transition-image-pair(door-man){-webkit-mask:linear-gradient(#000 82%,#0000);mask:linear-gradient(#000 82%,#0000)}
-.door::view-transition-old(door-man),.door::view-transition-new(door-man){height:100%;width:100%;animation-duration:.5s}
+.door-in::view-transition-image-pair(door-man){-webkit-mask:linear-gradient(#000 82%,#0000);mask:linear-gradient(#000 82%,#0000)}
+/* Move one portrait. Business already masks its lower edge. */
+.door::view-transition-old(door-man){display:none}
+.door::view-transition-new(door-man){height:100%;width:100%;animation:none}
 
 /* in: the page spreads from the door in one colour, what is on it comes a moment later */
 .door-in::view-transition-new(root){animation:door-spread var(--door-time) var(--door-ease) both,door-show .14s both}
@@ -69,7 +71,6 @@ html.dark:has(.door-link:is(:hover,:focus-visible)) [data-version-switch] a{colo
 .door-wait::view-transition-image-pair(root){animation-play-state:paused}
 /* coming from another scene there is no portrait to bring along: it rises from the edge of the window in front of the closing arch */
 .door-rise::view-transition-image-pair(door-man){animation:door-rise .9s .3s cubic-bezier(.16,1,.3,1) both}
-.door-rise::view-transition-new(door-man){animation:none}
 .door-out:not(.door-wait) [data-door-icon]{animation:door-pop .34s calc(var(--door-time) - .04s) cubic-bezier(.3,1.5,.5,1) both}
 
 /* The words of the switch stay, the plate slides under them once the wave has passed. */

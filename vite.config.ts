@@ -75,7 +75,7 @@ export default defineConfig(async ({ mode, command }) => {
       title: messages[locale].seo.homeTitle,
       description: messages[locale].seo.homeDescription,
       image: OG_IMAGE[locale],
-      preloadImage: { src: assetUrl("avatar.webp"), type: "image/webp", srcSet: heroPortraitSrcSet("webp", assetUrl), sizes: HERO_PORTRAIT_SIZES },
+      preloadImage: { src: assetUrl("creative/img/portrait-780.avif"), type: "image/avif", srcSet: heroPortraitSrcSet("avif", assetUrl), sizes: HERO_PORTRAIT_SIZES },
     },
     ...projectsCatalogByLocale[locale].map((project): PrerenderRoute => ({
       ...localeFields(locale, `/projects/${project.slug}`),
