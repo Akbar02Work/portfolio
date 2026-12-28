@@ -129,7 +129,11 @@ a.btn[target="_blank"]::after{rotate:-45deg}
 [data-i=android]{--i:url(../img/ic/android.svg)}[data-i=web]{--i:url(../img/ic/web.svg)}[data-i=ios]{--i:url(../img/ic/ios.svg)}[data-i=play]{--i:url(../img/ic/play.svg)}[data-i=app-store]{--i:url(../img/ic/app-store.svg)}[data-i=github]{--i:url(../img/ic/github.svg)}[data-i=telegram]{--i:url(../img/ic/telegram.svg)}[data-i=mail]{--i:url(../img/ic/mail.svg)}[data-i=phone]{--i:url(../img/ic/phone.svg)}[data-i=linkedin]{--i:url(../img/ic/linkedin.svg)}
 @media(max-width:760px){.bar-w{height:54px}.nav::before{--melt:16px}.wd,.ok span{font-size:min(72cqh,11.8vw)}.hd{font-size:clamp(13px,3.9vw,17px)}.pf{padding:8px 14px 8px 10px;font-size:14px}.pf b{font-size:16px}.pf::before{width:26px;height:26px}}
 @media(max-width:359px){.cp{gap:.3em}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+/* The only animation on .nav and .st is hold: it keeps them still while the page scrolls. */
+@media(prefers-reduced-motion:reduce){
+*,*::before,*::after{transition:none!important}
+:not(.nav,.st),*::before,*::after{animation:none!important}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 /* The next project comes up from below like the next page of a book, the page it was chosen on gives way. Both move as finished pictures, by transforms alone:
    nothing is measured or stretched on the way, and a scene that starts under them cannot hold them up. The bar stays above. */
 .project-transition .nav{view-transition-name:project-nav}
