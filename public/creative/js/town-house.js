@@ -1,18 +1,18 @@
 // Everything that is built onto a wall: openings, windows, shutters, balconies, doors, shop fronts, awnings and roofs. The wall is z = 0, x runs to the right, things stand out towards the viewer.
-import { C, GLASS, INK, LAMP, ROOM, arch, dice, mix, rect, round, tone } from "./town-kit.js";
+import { C, DOOR, GLASS, INK, LAMP, ROOM, arch, dice, mix, rect, round, tone } from "./town-kit.js";
 
 /** `print(name, [x, y, z], width, { own, tall, night })` puts a drawing from the sheet on a wall, `sign(text, ...)` a word that explains itself under the pointer. */
 export const mason = (t, print, sign) => {
   const { box, pull, tube, turned, ball, face, plate, trace, stroke, rim } = t;
 
   /* ---------- The wall and its openings ---------- */
-  /** A wall with real holes: { x0, x1, y0, y1, d: how deep, rise: how far the top is curved, reveal: paint of the inner sides }. */
+  /** A wall with real holes: { x0, x1, y0, y1, d: how deep, rise: how far the top is curved, reveal: paint of the inner sides, lit: the hole is a shop and its lamps are on at night }. */
   const wall = (x0, x1, y0, y1, holes, c) => t.bare(() => {
     const cuts = (a, b, p, q) => [...new Set([a, b, ...holes.flatMap((h) => [h[p], h[q]])].map((v) => +v.toFixed(4)))].filter((v) => v >= a && v <= b).sort((u, v) => u - v), X = cuts(x0, x1, "x0", "x1"), Y = cuts(y0, y1, "y0", "y1"), out = [0, 0, 1];
     for (let i = 0; i + 1 < X.length; i++) for (let j = 0; j + 1 < Y.length; j++) { const u = (X[i] + X[i + 1]) / 2, v = (Y[j] + Y[j + 1]) / 2; if (!holes.some((h) => u > h.x0 && u < h.x1 && v > h.y0 && v < h.y1)) face([[X[i], Y[j], 0], [X[i + 1], Y[j], 0], [X[i + 1], Y[j + 1], 0], [X[i], Y[j + 1], 0]], out, c); }
-    for (const { x0: a, x1: b, y0: e, y1: f, d, rise = 0, reveal = c } of holes) {
-      const s = f - rise; face([[a, e, 0], [b, e, 0], [b, e, -d], [a, e, -d]], [0, 1, 0], reveal); face([[a, e, 0], [a, s, 0], [a, s, -d], [a, e, -d]], [1, 0, 0], reveal); face([[b, e, 0], [b, s, 0], [b, s, -d], [b, e, -d]], [-1, 0, 0], reveal);
-      if (!rise) { face([[a, f, 0], [b, f, 0], [b, f, -d], [a, f, -d]], [0, -1, 0], reveal); continue; }
+    for (const { x0: a, x1: b, y0: e, y1: f, d, rise = 0, reveal = c, lit } of holes) {
+      const s = f - rise, inside = lit === undefined ? (fn) => fn() : (fn) => t.indoors(fn, lit); inside(() => { face([[a, e, 0], [b, e, 0], [b, e, -d], [a, e, -d]], [0, 1, 0], reveal); face([[a, e, 0], [a, s, 0], [a, s, -d], [a, e, -d]], [1, 0, 0], reveal); face([[b, e, 0], [b, s, 0], [b, s, -d], [b, e, -d]], [-1, 0, 0], reveal); });
+      if (!rise) { inside(() => face([[a, f, 0], [b, f, 0], [b, f, -d], [a, f, -d]], [0, -1, 0], reveal)); continue; }
       const top = round(12, (b - a) / 2, rise, (a + b) / 2, s, 0, Math.PI), half = 6;
       for (const [k, from, to] of [[b, 0, half], [a, half, 12]]) for (let i = from; i < to; i++) face([[k, f, 0], [...top[i], 0], [...top[i + 1], 0]], out, c);
       for (let i = 0; i < 12; i++) { const p = top[i], q = top[i + 1], n = [(a + b) / 2 - (p[0] + q[0]) / 2, s - (p[1] + q[1]) / 2, 0], l = Math.hypot(...n) || 1; face([[...p, 0], [...q, 0], [...q, -d], [...p, -d]], n.map((v) => v / l), reveal); }
@@ -162,12 +162,12 @@ export const mason = (t, print, sign) => {
   const goose = (x, y, c = INK) => { t.bare(() => tube([[x, y, 0.1], [x, y + 0.24, 0.16], [x, y + 0.34, 0.36], [x, y + 0.27, 0.55]], 0.018, INK, { n: 5 })); t.pen(0.5, () => { t.at([x, y + 0.24, 0.58], { rx: 0.5 }, () => { turned(0, 0, [[0.15, -0.12], [0.13, -0.09], [0.05, 0.02], [0, 0.04]], c, { n: 10 }); t.bare(() => ball(0, -0.12, 0, 0.065, C.glow, { n: 7, rows: 5, k: LAMP })); }); }); };
 
   /* ---------- Shop fronts: a wooden frame in one large opening, a room behind it ---------- */
-  /** `s`: { wood, board, ink, sign, awn, side: where the door is, room, back: the drawing on the far wall, goods(x0, x1, y, z) }. */
+  /** `s`: { wood, board, ink, sign, awn, side: where the door is, room, back: the drawing on the far wall, late: is it open at night, goods(x0, x1, y, z) }. */
   const shop = (x0, x1, s) => {
-    const { wood, side = -1, room = C.cream } = s, H = 3.08, D = 1.05, w = 1.12, dx = side < 0 ? x0 + 0.12 : x1 - 0.12 - w, wx0 = side < 0 ? dx + w + 0.14 : x0 + 0.12, wx1 = side < 0 ? x1 - 0.12 : dx - 0.14, light = tone(wood, 1.18), dark = tone(wood, 0.62), foot = 0.62, beam = 2.42;
+    const { wood, side = -1, room = C.cream, late = true } = s, H = 3.08, D = 1.05, w = 1.12, dx = side < 0 ? x0 + 0.12 : x1 - 0.12 - w, wx0 = side < 0 ? dx + w + 0.14 : x0 + 0.12, wx1 = side < 0 ? x1 - 0.12 : dx - 0.14, light = tone(wood, 1.18), dark = tone(wood, 0.62), foot = 0.62, beam = 2.42;
     // the room
-    t.light(0.06, () => t.quiet(() => { face([[x0, 0, -D], [x1, 0, -D], [x1, H, -D], [x0, H, -D]], [0, 0, 1], room, ROOM); face([[x0, 0.1, -D], [x1, 0.1, -D], [x1, 0.1, 0], [x0, 0.1, 0]], [0, 1, 0], C.wood2, ROOM); }));
-    if (s.back) print(s.back, [(wx0 + wx1) / 2, foot + 0.12 + ((wx1 - wx0) * 0.5) / 2, -D + 0.02], wx1 - wx0 - 0.1, { own: 0.86, ratio: 2 });
+    t.light(late ? 0.06 : -0.5, () => t.quiet(() => { face([[x0, 0, -D], [x1, 0, -D], [x1, H, -D], [x0, H, -D]], [0, 0, 1], room, ROOM); face([[x0, 0.1, -D], [x1, 0.1, -D], [x1, 0.1, 0], [x0, 0.1, 0]], [0, 1, 0], C.wood2, ROOM); }));
+    if (s.back) print(s.back, [(x0 + x1) / 2, (0.1 + H) / 2, -D + 0.02], x1 - x0, { own: late ? 0.86 : 0.75, tall: H - 0.1 });
     // the frame
     t.bare(() => {
       for (const [a, b] of [[x0, x0 + 0.12], [x1 - 0.12, x1], side < 0 ? [dx + w, wx0] : [wx1, dx]]) box(a, b, 0, H, -0.16, 0.05, wood); box(x0, x1, H - 0.12, H, -0.16, 0.05, wood); box(wx0, wx1, beam, beam + 0.08, -0.12, 0.02, wood);
@@ -177,9 +177,9 @@ export const mason = (t, print, sign) => {
     t.pen(0.6, () => box(wx0 - 0.03, wx1 + 0.03, foot, foot + 0.08, -0.5, 0.1, light));
     { const n = Math.max(1, Math.round((wx1 - wx0) / 0.95)); for (let i = 0; i < n; i++) { const a = mix(wx0, wx1, i / n) + 0.09, b = mix(wx0, wx1, (i + 1) / n) - 0.09; t.quiet(() => face([[a, 0.17, 0.024], [b, 0.17, 0.024], [b, foot - 0.12, 0.024], [a, foot - 0.12, 0.024]], [0, 0, 1], light)); stroke("z", rect(a, b, 0.17, foot - 0.12), 0.03, 0.18, { loop: true, c: dark }); } }
     stroke("z", rect(wx0, wx1, foot + 0.08, H - 0.12), 0.024, 0.2, { loop: true }); stroke("z", [[x0, 0], [x0, H], [x1, H], [x1, 0]], 0.056, 0.55);
-    s.goods?.(wx0 + 0.08, wx1 - 0.08, foot + 0.08, -0.32); print("glass", [(wx0 + wx1) / 2, (foot + 0.08 + beam) / 2, -0.09], wx1 - wx0, { own: 0.5, tall: beam - foot - 0.08 });
+    t.indoors(() => s.goods?.(wx0 + 0.08, wx1 - 0.08, foot + 0.08, -0.32), late); print("glass", [(wx0 + wx1) / 2, (foot + 0.08 + beam) / 2, -0.09], wx1 - wx0, { own: 0.6, tall: beam - foot - 0.08 });
     // the door: glazed, a little ajar in the shade of its niche
-    t.at([side < 0 ? dx : dx + w, 0.1, -0.2], { ry: side < 0 ? 0.12 : -0.12 }, () => { const a = side < 0 ? 0 : -w, b = a + w, e = beam - 0.1; t.pen(0.6, () => t.bare(() => { rim("z", rect(a, b, 0, e), rect(a + 0.13, b - 0.13, 0.62, e - 0.14), -0.05, 0, wood, { back: true }); })); t.quiet(() => { face([[a + 0.15, 0.12, 0.005], [b - 0.15, 0.12, 0.005], [b - 0.15, 0.5, 0.005], [a + 0.15, 0.5, 0.005]], [0, 0, 1], light); t.light(0.3, () => face([[a + 0.12, 0.6, -0.03], [b - 0.12, 0.6, -0.03], [b - 0.12, e - 0.12, -0.03], [a + 0.12, e - 0.12, -0.03]], [0, 0, 1], C.glass, GLASS)); }); stroke("z", rect(a + 0.15, b - 0.15, 0.12, 0.5), 0.01, 0.18, { loop: true, c: dark }); stroke("z", rect(a + 0.13, b - 0.13, 0.62, e - 0.14), 0.01, 0.2, { loop: true }); stroke("z", rect(a, b, 0, e), 0.01, 0.25, { loop: true }); t.pen(0.4, () => tube([[side < 0 ? b - 0.07 : a + 0.07, 0.86, 0.04], [side < 0 ? b - 0.07 : a + 0.07, 1.24, 0.04]], 0.022, C.brass, { n: 6, caps: true })); print("open", [(a + b) / 2, 1.55, 0.03], 0.62, { own: 0.3 }); });
+    t.at([side < 0 ? dx : dx + w, 0.1, -0.2], { ry: side < 0 ? 0.12 : -0.12 }, () => { const a = side < 0 ? 0 : -w, b = a + w, e = beam - 0.1; t.pen(0.6, () => t.bare(() => { rim("z", rect(a, b, 0, e), rect(a + 0.13, b - 0.13, 0.62, e - 0.14), -0.05, 0, wood, { back: true }); })); t.quiet(() => { face([[a + 0.15, 0.12, 0.005], [b - 0.15, 0.12, 0.005], [b - 0.15, 0.5, 0.005], [a + 0.15, 0.5, 0.005]], [0, 0, 1], light); t.light(late ? 0.06 : -0.5, () => face([[a + 0.12, 0.6, -0.03], [b - 0.12, 0.6, -0.03], [b - 0.12, e - 0.12, -0.03], [a + 0.12, e - 0.12, -0.03]], [0, 0, 1], room, DOOR)); }); stroke("z", rect(a + 0.15, b - 0.15, 0.12, 0.5), 0.01, 0.18, { loop: true, c: dark }); stroke("z", rect(a + 0.13, b - 0.13, 0.62, e - 0.14), 0.01, 0.2, { loop: true }); stroke("z", rect(a, b, 0, e), 0.01, 0.25, { loop: true }); t.pen(0.4, () => tube([[side < 0 ? b - 0.07 : a + 0.07, 0.86, 0.04], [side < 0 ? b - 0.07 : a + 0.07, 1.24, 0.04]], 0.022, C.brass, { n: 6, caps: true })); print("open", [(a + b) / 2, 1.55, 0.03], 0.62, { own: 0.3 }); if (!late) print("closed", [(a + b) / 2, 1.55, 0.036], 0.62, { own: -0.5 }); });
     t.pen(0.7, () => box(dx - 0.1, dx + w + 0.1, 0, 0.1, -0.2, 0.34, C.stone)); t.quiet(() => { face([[dx + 0.12, 0.105, 0.28], [dx + w - 0.12, 0.105, 0.28], [dx + w - 0.12, 0.105, -0.05], [dx + 0.12, 0.105, -0.05]], [0, 1, 0], tone(C.terra, 0.7)); });
     // pilasters and the board over them
     for (const a of [x0 - 0.13, x1 + 0.13]) t.pen(0.7, () => { box(a - 0.12, a + 0.12, 0, 3.14, 0, 0.12, light); box(a - 0.15, a + 0.15, 0, 0.34, 0, 0.17, wood); box(a - 0.15, a + 0.15, 2.94, 3.14, 0, 0.18, wood); });

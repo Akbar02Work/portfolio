@@ -10,7 +10,7 @@ export const C = {
 /** The same paint, darker (k < 1) or closer to white (k > 1). */
 export const tone = (h, k) => "#" + [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16); return Math.round(k < 1 ? v * k : v + (255 - v) * (k - 1)).toString(16).padStart(2, "0"); }).join("");
 const PLAIN = 0;
-export const GLASS = 1, LAMP = 2, SEA = 3, LINE = 4, ROOM = 5; // what a surface is made of; the shader reads it from the fourth colour byte
+export const GLASS = 1, LAMP = 2, SEA = 3, LINE = 4, ROOM = 5, GOODS = 6, DOOR = 7; // what a surface is made of; the shader reads it from the fourth colour byte
 export const GROW = 2.5; // the longest outline step that fits a byte
 const TAU = Math.PI * 2, COLOURS = new Map();
 const rgb = (h) => { let c = COLOURS.get(h); if (!c) { const v = parseInt(h.slice(1), 16); COLOURS.set(h, c = [v >> 16, (v >> 8) & 255, v & 255]); } return c; };
@@ -71,7 +71,7 @@ export const kit = (capacity = 1 << 16, layout) => {
   };
   allocate(capacity);
   // m: where things stand now, three rows of a turn and then the shift
-  let m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], size = 1, pen = 1, wind = null, light = 0, fine = 0, airy = false, mode = "ink", now = null, wall = null, warp = null;
+  let m = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], size = 1, pen = 1, wind = null, light = 0, fine = 0, airy = false, indoors = false, mode = "ink", now = null, wall = null, warp = null;
   const chunks = [];
   /* A chunk is what is shown or skipped as a whole. `solid` is drawn and casts a shadow, `quiet` is only drawn, `edge` is the ink outline, `line` holds pen lines. Each has three lists: always shown, only from nearby, only from afar. */
   // The worker writes straight into draw order. Letter outlines and unbuilt
@@ -100,6 +100,7 @@ export const kit = (capacity = 1 << 16, layout) => {
   const put = (x, y, z, a, b, c, d, e, f, col, k) => {
     if (n * 6 === P.length) allocate(n * 2);
     if (warp) [x, y, z] = warp(x, y, z);
+    if (indoors && k === PLAIN) k = GOODS;
     const i = n * 6, j = n * 24, o = j + 20, q = 127 / size, g = (pen * 127) / GROW / size;
     let X = m[0] * x + m[1] * y + m[2] * z + m[9], Y = m[3] * x + m[4] * y + m[5] * z + m[10], Z = m[6] * x + m[7] * y + m[8] * z + m[11], u = m[0] * d + m[1] * e + m[2] * f, v = m[3] * d + m[4] * e + m[5] * f, w = m[6] * d + m[7] * e + m[8] * f;
     if (wall && (mode === "ink" || mode === "hull")) { const [r, s] = wall, h = r[0] * X + r[1] * Y + r[2] * Z - s; if (h > -0.08 && h < 0.03) { const l = Math.max(0, 0.005 - h), k = Math.min(0, r[0] * u + r[1] * v + r[2] * w); X += r[0] * l; Y += r[1] * l; Z += r[2] * l; u -= r[0] * k; v -= r[1] * k; w -= r[2] * k; } }
@@ -107,7 +108,7 @@ export const kit = (capacity = 1 << 16, layout) => {
     A[j] = byte((m[0] * a + m[1] * b + m[2] * c) * q); A[j + 1] = byte((m[3] * a + m[4] * b + m[5] * c) * q); A[j + 2] = byte((m[6] * a + m[7] * b + m[8] * c) * q); A[j + 3] = fine === 1 ? 127 : 0;
     A[j + 4] = byte(u * g); A[j + 5] = byte(v * g); A[j + 6] = byte(w * g);
     // The shader shares one byte between the night lighting of glass/interiors and wind on other materials.
-    A[j + 7] = k === GLASS || k === ROOM ? light : wind ? byte(wind(x, y, z) * 127) : 0;
+    A[j + 7] = k === GLASS || k >= ROOM ? light : wind ? byte(wind(x, y, z) * 127) : 0;
     const h = rgb(col); C[o] = h[0]; C[o + 1] = h[1]; C[o + 2] = h[2]; C[o + 3] = k;
     const { lo, hi } = now; if (X < lo[0]) lo[0] = X; if (X > hi[0]) hi[0] = X; if (Y < lo[1]) lo[1] = Y; if (Y > hi[1]) hi[1] = Y; if (Z < lo[2]) lo[2] = Z; if (Z > hi[2]) hi[2] = Z;
     return n++;
@@ -238,6 +239,8 @@ export const kit = (capacity = 1 << 16, layout) => {
     /** `f(x, y, z)` moves every point of the shapes made inside: nothing that grows is quite round. */
     warp(f, fn) { const was = warp; warp = f; fn(); warp = was; },
     light(value, fn) { const was = light; light = byte(value * 127); fn(); light = was; },
+    /** Things that stand in a shop: at night the lamps of the room light them, not the street. A shop that is not `lit` stays dark. */
+    indoors(fn, lit = true) { const was = indoors; indoors = true; t.light(lit ? 0.06 : -0.5, fn); indoors = was; },
     /** `f(x, y, z)`, 0..1: how much of the wind every point of the shape takes. */
     wind(f, fn) { const was = wind; wind = f; fn(); wind = was; },
     /** Shapes made inside `fn` stand at a place of their own; `ry`, `rx`, `rz` turn them, `s` scales them. */

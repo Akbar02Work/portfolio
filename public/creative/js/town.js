@@ -1,6 +1,6 @@
 // The town of the Lumingo page on a canvas (WebGL 2): paper-flat colour, ink outlines, hard shadows. What stands in it is built in town-build.js.
 import { arrived, breathe, clamp } from "./core.js";
-import { GLASS, GROW, INK, LAMP, LINE, ROOM, SEA, cross, dot, kit, norm, unit } from "./town-kit.js";
+import { C, DOOR, GLASS, GOODS, GROW, INK, LAMP, LINE, ROOM, SEA, cross, dot, kit, norm, unit } from "./town-kit.js";
 import { WORDS, lettering } from "./town-lesson.js";
 import { PIER, TABLE, orbit, stir } from "./town-plan.js";
 import { paper } from "./town-print.js";
@@ -38,21 +38,25 @@ float pen(float w){ return clamp(px * w * dots * 1.25, .04, .34); }`;
 // in `sun` the blurred edge of a shadow is tightened again: hard, and without steps
 const LIGHT = `uniform vec3 L, light, shade, haze, eye; uniform highp sampler2DShadow SM; uniform float night, grain;
 float sun(vec3 s){ if (any(greaterThan(abs(s.xy - .5), vec2(.495)))) return 1.; vec2 t = vec2(grain * .75, grain * .25); float a = textureLod(SM, vec3(s.xy + t.xy, s.z), 0.) + textureLod(SM, vec3(s.xy + vec2(-t.y, t.x), s.z), 0.) + textureLod(SM, vec3(s.xy - t.xy, s.z), 0.) + textureLod(SM, vec3(s.xy + vec2(t.y, -t.x), s.z), 0.); return smoothstep(.1, .9, a * .25); }
+const vec3 warm = vec3(1.08, .9, .62);
+float lamps(float q){ return smoothstep(q * .7 + .12, q * .7 + .2, night) * step(.02, q); } // when the light behind a window goes on
+vec3 shut(vec3 o, vec3 c){ return mix(o, c * shade * .55, smoothstep(.15, .6, night)); } // a shop that has closed for the night
 vec3 air(vec3 c, vec3 w){ return mix(c, haze, .62 * smoothstep(38., 190., distance(eye, w))); }`;
 const SOLID = [`#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec4 f; layout(location=3) in vec4 c;
 uniform mat4 SP; ${MOVE} out vec3 N, W, S; flat out vec4 K; flat out float Q;
-void main(){ int k = int(c.a * 255. + .5); vec4 w = M * vec4(p, 1.); bool own = k == ${GLASS} || k == ${ROOM}; N = normalize(mat3(M) * n.xyz); S = (SP * vec4(w.xyz + N * .05, 1.)).xyz * .5 + .5; if (!own) w.xyz = blow(w.xyz, f.w); gl_Position = VP * w; K = c; Q = f.w; W = w.xyz; }`, `#version 300 es
+void main(){ int k = int(c.a * 255. + .5); vec4 w = M * vec4(p, 1.); bool own = k == ${GLASS} || k >= ${ROOM}; N = normalize(mat3(M) * n.xyz); S = (SP * vec4(w.xyz + N * .05, 1.)).xyz * .5 + .5; if (!own) w.xyz = blow(w.xyz, f.w); gl_Position = VP * w; K = c; Q = f.w; W = w.xyz; }`, `#version 300 es
 precision highp float; in vec3 N, W, S; flat in vec4 K; flat in float Q; out vec4 O; uniform float time; uniform vec3 sea, disc; uniform vec4 orb; uniform vec2 view; ${LIGHT}
-void main(){ int k = int(K.a * 255. + .5); vec3 n = normalize(N), c = K.rgb, warm = vec3(1.08, .9, .62);
+void main(){ int k = int(K.a * 255. + .5); vec3 n = normalize(N), c = K.rgb, room = c; if (k == ${DOOR}) c = vec3(${unit(C.glass).map((v) => v.toFixed(3))});
   float d = dot(n, L), e0 = fwidth(d), e1 = e0 < 1e-5 ? .04 : min(e0, .05), lit = smoothstep(.26 - e1, .26 + e1, d); if (lit > 0.) lit *= sun(S); // a curved shape turns away from the sun along a sharp line, a flat one all at once and slowly
   if (k == ${SEA}) { lit = .55 + .45 * lit; vec2 q = W.xz * vec2(.16, .5); float a = sin(q.x + sin(q.y * 1.7) * 1.4 + time * .35) + sin(q.y * 2.6 + time * .5) * .5, e = fwidth(a), foam = smoothstep(1.28 - e, 1.28 + e, a); c = mix(sea, vec3(1), foam * .4);
     if (orb.w > 0.) { float r = log2(max(2., distance(eye.xz, W.xz))) * 15., x = (gl_FragCoord.x / view.x * 2. - 1. - orb.x) * orb.z; for (int j = 0; j < 2; j++) { float u = r + float(j) * .5, i = floor(u), h = fract(sin(i * 12.9898 + float(j) * 4.7) * 43758.5453), v = x - (h - .5) * (j == 0 ? .06 : .2), w = (j == 0 ? .03 + .1 * fract(h * 57.) : .012 + .04 * fract(h * 91.)) * (.75 + .25 * sin(time * 1.4 + i * 2.1)), b = v * v / w / w + pow((fract(u) - .5) / .26, 2.), g = min(fwidth(b), .5); c = mix(c, disc, orb.w * (1. - smoothstep(1. - g, 1. + g, b))); } } }
   vec3 o = c * mix(shade, light, lit) * (.94 + .06 * n.y);
-  if (k == ${GLASS}) { float phase = (W.x + W.y) * .42, blur = max(fwidth(phase) * .5, .001);
+  if (k == ${GLASS} || k == ${DOOR}) { float phase = (W.x + W.y) * .42, blur = max(fwidth(phase) * .5, .001);
     float stripe = 1. - smoothstep(.19 - blur, .19 + blur, abs(fract(phase - .31) - .5));
-    float on = smoothstep(Q * .7 + .12, Q * .7 + .2, night) * step(.02, Q); o = mix(o + .13 * stripe * (1. - night), vec3(1., .82, .36), on); }
-  if (k == ${ROOM}) { o = mix(o, c * vec3(1., .97, .9), .5 * (1. - night)); float on = smoothstep(Q * .7 + .12, Q * .7 + .2, night) * step(.02, Q); o = mix(o, c * warm, on); }
+    o = mix(o + .13 * stripe * (1. - night), k == ${DOOR} ? room * warm + .05 * stripe : vec3(1., .82, .36), lamps(Q)); }
+  if (k == ${ROOM}) { o = mix(o, c * vec3(1., .97, .9), .5 * (1. - night)); o = Q < 0. ? shut(o, c) : mix(o, c * warm, lamps(Q)); }
+  if (k == ${GOODS}) o = Q < 0. ? shut(o, c * 1.15) : mix(o, c * warm * (.88 + .12 * n.y), lamps(Q)); // a little shade keeps their shape
   if (k == ${LAMP}) o = mix(o, vec3(1., .92, .6), smoothstep(.08, .4, night));
   O = vec4(air(o, W), 1.); }`];
 const EDGE = [`#version 300 es
@@ -66,13 +70,14 @@ layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) i
 void main(){ vec4 w = M * vec4(p, 1.); w.xyz = blow(w.xyz, f.w); gl_Position = VP * w; float u = px * gl_Position.w, l = length(f.xyz), h = l * ${GROW.toFixed(1)} * pen(gl_Position.w), thin = min(1., h / (u * .6)); if (l > .004) w.xyz += normalize(mat3(M) * f.xyz) * max(h, u * .6); A = (l > .004 ? thin : 1.) * mix(1., 1. - smoothstep(${(NEAR * 0.7).toFixed(4)}, ${NEAR.toFixed(4)}, detailPx * gl_Position.w), n.w); K = c.rgb; W = w.xyz; gl_Position = VP * w; gl_Position.z -= 4e-5 * gl_Position.w; }`, `#version 300 es
 precision highp float; in vec3 W; in float A; flat in vec3 K; out vec4 O; uniform vec3 haze, eye, shade, light; uniform float night;
 void main(){ vec3 c = mix(K * mix(shade, light, .6), vec3(.055, .045, .1), night * .5); O = vec4(mix(c, haze, .62 * smoothstep(38., 190., distance(eye, W))), 1.) * A; }`];
-/* Everything drawn on the sheet. `own`: a little light of its own, so that Lumi and the words can be read at night; less than 0: it is only there at night. */
+/* Everything drawn on the sheet. `own`: a little light of its own, so that Lumi and the words can be read at night; less than 0: it is only there at night, -1 shines and -0.5 does not; 0.6: the glass of a shop, for nothing else; above 0.7: the far wall of a shop, 0.75: of one that closes for the night. */
 const PRINT = [`#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec4 n; layout(location=2) in vec2 t; layout(location=3) in float b; uniform mat4 SP; uniform vec4 R; ${MOVE} out vec3 W, S; out vec2 T; flat out float B, D; uniform vec3 L;
 void main(){ vec4 w = M * vec4(p, 1.); vec3 g = normalize(mat3(M) * n.xyz); S = (SP * vec4(w.xyz + g * .07, 1.)).xyz * .5 + .5; w.xyz = blow(w.xyz, b); gl_Position = VP * w; D = dot(g, L); W = w.xyz; T = R.xy + t * R.zw; B = n.w; }`, `#version 300 es
 precision highp float; in vec3 W, S; in vec2 T; flat in float B, D; out vec4 O; uniform sampler2D A; uniform float own; ${LIGHT.replace("uniform vec3 L,", "uniform vec3")}
-void main(){ vec4 c = texture(A, T, -.6); if (c.a < .01) discard; if (B < 0.) { O = c * smoothstep(.15, .6, night); return; }
-  float lit = smoothstep(.22, .3, D); if (lit > 0.) lit *= sun(S); vec3 o = c.rgb * mix(mix(shade, light, lit), vec3(1.), max(clamp(own + B * night, 0., 1.), B > .7 ? .55 : 0.)); O = vec4(air(o / c.a, W) * c.a, c.a); }`];
+void main(){ vec4 c = texture(A, T, -.6); if (c.a < .01) discard; if (B < 0.) { O = c * smoothstep(.15, .6, night); if (B > -.9) O.rgb *= mix(shade, light, .7); return; }
+  bool pane = abs(B - .6) < .02, dark = abs(B - .75) < .02, wall = B > .7; if (pane) c *= 1. - .8 * lamps(.06); // the sky leaves the shop window when the room behind it lights up
+  float lit = smoothstep(.22, .3, D); if (lit > 0.) lit *= sun(S); vec3 o = c.rgb * mix(mix(shade, light, lit), vec3(1.), max(clamp(own + B * night, 0., 1.), wall ? .55 : 0.)); if (wall) o = dark ? shut(o, c.rgb) : mix(o, c.rgb * warm, lamps(.06)); O = vec4(air(o / c.a, W) * c.a, c.a); }`];
 const CAST = [`#version 300 es
 layout(location=0) in vec3 p; uniform mat4 VP, M; void main(){ gl_Position = VP * M * vec4(p, 1.); }`, `#version 300 es
 precision mediump float; void main(){}`];
@@ -315,7 +320,7 @@ export async function town(cv, signal, redraw) {
   }
   count.sign = Q.length; for (const w of WORDS) quad({ ...Z, c: [w.x, w.mid, DEPTH[1]], w: w.w, h: w.w / cells.get(w.id).ratio }, cells.get(w.id), 0.5);
   count.word = Q.length; quad({ ...Z, c: [0, 0.5, 0], w: 1, h: 1 }, { u: 0, v: 0, w: 1, h: 1 });
-  count.cat = Q.length; for (const s of world.prints) if (s.own < 0) quad(s, cells.get(s.name), -1);
+  count.cat = Q.length; for (const s of world.prints) if (s.own < 0) quad(s, cells.get(s.name), s.own);
   count.all = Q.length;
   await pause();
   const flat = gl.createVertexArray(), none = gl.createVertexArray(), qb = new ArrayBuffer(Q.length * 24), qf = new Float32Array(qb), qi = new Int8Array(qb), qs = new Uint16Array(qb);

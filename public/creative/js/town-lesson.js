@@ -32,7 +32,7 @@ const signs = {
   "LIBRERÍA": ["Книги", "Books"], CORREOS: ["Почта", "Post office"], HELADOS: ["Мороженое", "Ice cream"],
   FARMACIA: ["Аптека", "Pharmacy"], CINE: ["Кино", "Cinema"], "CAFÉ LUZ": ["Кафе «Свет»", "Café Light"],
   "PUERTO DE LA LUZ": ["Гавань Света", "Harbour of Light"],
-  ABIERTO: ["Открыто", "Open"], "CALLE DE": ["Улица", "Light"], "LA LUZ": ["Света", "Street"],
+  ABIERTO: ["Открыто", "Open"], CERRADO: ["Закрыто", "Closed"], "CALLE DE": ["Улица", "Light"], "LA LUZ": ["Света", "Street"],
   "EL GATO": ["Кот", "The cat"], "QUE VOLVIÓ": ["вернулся", "came back"], "LA LUNA": ["Луна", "The moon"],
   "MENÚ": ["Меню", "Menu"], "LUMI 15": ["Люми 15", "Lumi 15"], BUENOS: ["Доброе", "Good"],
   "DÍAS": ["Утро", "Morning"], "CAFÉ": ["Кофе", "Coffee"],
