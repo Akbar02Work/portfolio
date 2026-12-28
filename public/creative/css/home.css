@@ -51,7 +51,7 @@ html[data-theme=dark] :is(.scr,.pg){background:#1b1116}html[data-theme=dark] .sb
 .face span{grid-area:1/2;transition:transform .45s var(--soft)}.t2{transform:translateY(300%)}
 .sheet{position:absolute;z-index:-1;left:22px;bottom:12px;width:62px;height:76px;padding:11px 9px;background:var(--paper);border-radius:5px;box-shadow:0 8px 18px #5a3a0055;display:grid;align-content:start;gap:6px;transform:rotate(-4deg);transition:transform .7s var(--soft)}
 .sheet i{height:4px;border-radius:2px;background:color-mix(in srgb,var(--paper) 78%,#000);transform-origin:0 50%;transition:transform .6s var(--soft)}.sheet i:first-child{height:8px;width:62%;background:#c52c5e}.sheet i:nth-child(3){width:82%}.sheet i:last-child{width:55%}
-.cv:is(:hover,:focus-visible) .sheet{transform:translate(14px,-32px) rotate(15deg)}.cv:is(:hover,:focus-visible) .sheet i{animation:type .7s var(--soft) backwards}.sheet i:nth-child(2){animation-delay:.08s!important}.sheet i:nth-child(3){animation-delay:.16s!important}.sheet i:nth-child(4){animation-delay:.24s!important}@keyframes type{from{transform:scaleX(0)}}
+.cv:is(:hover,:focus-visible) .sheet{transform:translate(48px,-32px) rotate(22deg)}.cv:is(:hover,:focus-visible) .sheet i{animation:type .7s var(--soft) backwards}.sheet i:nth-child(2){animation-delay:.08s!important}.sheet i:nth-child(3){animation-delay:.16s!important}.sheet i:nth-child(4){animation-delay:.24s!important}@keyframes type{from{transform:scaleX(0)}}
 .cv.go .sheet{transform:translateY(64px) scale(.7)!important;transition-duration:.5s;transition-timing-function:cubic-bezier(.6,0,.8,.3)}.cv.go .t1{transform:translateY(-300%)}.cv.go .t2{transform:none}.cv:active .face{scale:.97}
 .cap{position:absolute;left:0;right:0;bottom:clamp(24px,5svh,52px);z-index:8;display:flex;justify-content:space-between;align-items:flex-end;gap:24px}.cap p{font-size:clamp(20px,2vw,30px);line-height:1.18;font-weight:600;letter-spacing:-.015em}.cap>div{width:min(25vw,23em)}
 .vn{height:240svh;--floor:#c52c5e;background:var(--floor);color:#fbf3e2;--ink:#fbf3e2;--on:#8f1a42;--pb:#8f1a42;--pc:#fbf3e2}
@@ -107,7 +107,7 @@ footer h2{color:var(--navy-word);position:absolute;left:0;top:0;width:100%;heigh
 .pane .cv{align-self:stretch;display:grid;align-items:end;-webkit-tap-highlight-color:transparent}
 /* the sheet always stands out, as tall as the text beside it; a press only sways it from left to right */
 .pane .cv .sheet{left:50%;top:0;bottom:14px;width:auto;height:auto;aspect-ratio:1/1.34;margin:0;padding:12% 10%;gap:9%;translate:-50% 0;transform:translateX(-7px) rotate(-6deg);transform-origin:50% 100%;transition:transform .9s cubic-bezier(.34,1.45,.5,1)}.pane .cv .sheet i{animation:none}
-@media(hover:hover) and (pointer:fine){.pane .cv:is(:hover,:focus-visible) .sheet{transform:translate(7px,-8px) rotate(12deg)}}
+@media(hover:hover) and (pointer:fine){.pane .cv:is(:hover,:focus-visible) .sheet{transform:translate(16px,-8px) rotate(18deg)}}
 .pane .cv.go .sheet{transform:translateX(7px) rotate(7deg)!important}
 /* The phones and the cards pass behind the caption: they sink into the colour of the page before they reach the words. */
 @media(max-width:539px),(max-width:1000px) and (min-height:551px){.cap::before{content:"";position:absolute;z-index:-1;inset:-44px 0 calc(-1*clamp(18px,4svh,40px) - var(--more) - 4px);background:linear-gradient(#0000,var(--floor) 44px);pointer-events:none}}
