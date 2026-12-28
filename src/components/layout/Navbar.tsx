@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { DesktopNav } from "@/components/layout/navbar/DesktopNav";
-import { VersionSwitch } from "@/components/layout/navbar/VersionSwitch";
 import { getDetailActiveSection, LogoMark, navSectionIds, type NavLinkId } from "@/components/layout/navbar/navigation";
 import { ROUTES } from "@/constants/routes";
 import { OLD_URL } from "@/constants/siteVersions";
@@ -82,8 +81,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
             <LogoMark />
           </Link>
           <DesktopNav activeSection={activeSection} handleNavItemClick={handleNavItemClick} closeMobileMenu={() => setMobileOpen(false)} projects={projects} projectsMenu={projectsMenu} onContactClick={openContact} onContactIntent={() => void loadContactDialog()} />
-          <div className="flex items-center gap-2 min-[901px]:hidden">
-            <VersionSwitch />
+          <div className="flex items-center min-[901px]:hidden">
             <button
               ref={mobileTrigger} type="button" data-mobile-menu-trigger aria-label={t.nav.openMenu} aria-haspopup="dialog" aria-expanded={mobileOpen}
               onPointerEnter={() => void loadMobileMenu()} onFocus={() => void loadMobileMenu()}

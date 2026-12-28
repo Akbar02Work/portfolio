@@ -53,7 +53,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", resolved === "dark");
-    root.style.colorScheme = resolved;
+    root.style.colorScheme = resolved === "dark" ? "dark" : "only light"; // "only": Safari must not darken the light theme by itself
     root.style.backgroundColor = ROOT_BG[resolved];
   }, [resolved]);
 

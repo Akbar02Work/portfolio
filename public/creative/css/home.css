@@ -32,14 +32,22 @@ html[data-theme=dark] :is(.scr,.pg){background:#1b1116}html[data-theme=dark] .sb
 /* what I do on the left, the CV on the right, both on the edges of the header */
 .pane{position:absolute;z-index:6;left:0;right:0;bottom:clamp(24px,4.4svh,48px);padding:0 var(--edge-x);display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
 .pane>*{animation:settle 1s var(--soft) .5s backwards}.pane>.cv{animation-delay:.64s}@keyframes settle{from{opacity:0;transform:translateY(34px)}}
-.big{font-size:clamp(25px,2.7vw,44px);line-height:1.04;letter-spacing:-.03em;font-weight:700;text-wrap:balance}.job{margin-top:14px;font-size:18px;line-height:1.35;font-weight:600}.job span{display:block;white-space:nowrap}
+.big{font-size:clamp(25px,2.7vw,44px);line-height:1.04;letter-spacing:-.03em;font-weight:700;text-wrap:balance}.job{margin-top:14px;font-size:clamp(20px,1.6vw,26px);line-height:1.3;font-weight:600}.job span{display:block;white-space:nowrap}
 .vb{display:block;position:relative;overflow:hidden;width:6.8em;height:1.26em;margin-top:-.04em;white-space:nowrap;-webkit-mask:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask:linear-gradient(transparent,#000 16%,#000 84%,transparent)}.vb i{font-style:normal;position:absolute;left:0;top:.08em}.vb s{display:inline-block;white-space:pre;text-decoration:none}
 
+/* one hint that the page goes on (js/home.js) */
+.nudge{position:absolute;z-index:7;left:50%;bottom:clamp(24px,4.4svh,48px);width:40px;translate:-50% 0;pointer-events:none;color:#fbf3e2;filter:drop-shadow(0 2px 10px #12162e99);animation:nudge 5.4s ease both}.nudge svg{display:block;width:100%;overflow:visible;fill:none;stroke:currentColor;stroke-width:3.500;stroke-linecap:round;stroke-linejoin:round}
+.wheel .move{animation:wheel 1.8s cubic-bezier(.5,0,.3,1) infinite}.wheel .move+.move{animation-delay:.12s}
+.swipe.swipe{width:62px;bottom:calc(9% + 15svh)}.swipe svg{fill:#fbf3e2;stroke:#12162e;stroke-width:1.6;animation:swipe 1.8s cubic-bezier(.5,0,.2,1) infinite}
+@keyframes nudge{0%,100%{opacity:0}8%,90%{opacity:1}}@keyframes wheel{0%{opacity:0;transform:translateY(-5px)}35%{opacity:1}70%,100%{opacity:0;transform:translateY(11px)}}@keyframes swipe{0%{opacity:0;transform:translateY(34px) rotate(6deg)}22%{opacity:1;transform:translateY(34px)}68%{opacity:1;transform:translateY(-52px) rotate(-8deg)}88%,100%{opacity:0;transform:translateY(-52px) rotate(-8deg)}}
+
 /* The scenes are laid out for the smallest window. --more is the strip that opens when the bars of a phone browser fold away: the phones and the cards go on into it, as on the page of AI Voice Notes. */
-:is(.vn,.lu){--more:calc(100lvh - 100svh);overflow:clip}:is(.vn,.lu) .st{overflow:visible;clip-path:inset(0 0 calc(var(--more)*-1))}
+:is(.vn,.lu){--more:calc(100lvh - 100svh + var(--under));overflow:clip}:is(.vn,.lu) .st{overflow:visible;clip-path:inset(calc(var(--over)*-1) 0 calc(var(--more)*-1))}
 /* platforms of a project: a tile is a third of the button below, on every cover alike */
-.dock{display:inline-grid;gap:10px;margin-top:30px!important}.dock .btn{margin:0}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tiles li{position:relative}
+.dock{display:inline-grid;gap:10px;margin-top:30px!important}.dock .btn{margin:0}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px 8px}.tiles li:first-child{grid-column:1/-1}.tiles li{position:relative}
 .tiles [data-i]{display:grid;place-items:center;height:52px;border-radius:14px;background:var(--pb);color:var(--pc);transition:transform .16s cubic-bezier(.2,0,0,1),background-color .2s}.tiles [data-i]::before{content:"";width:26px;height:26px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+/* the web is open already, the stores are still to come: they stay pale */
+.tiles a[data-i]{display:flex;justify-content:center;align-items:center;gap:10px;padding-inline:14px;font-size:17px;text-decoration:none;white-space:nowrap}.tiles b{font-weight:600}.tiles span[data-i]{background:color-mix(in srgb,var(--pb) 20%,transparent);color:var(--ink)}
 .tiles a:active{transform:scale(.96)}@media(hover:hover) and (pointer:fine){.tiles a:hover{background:color-mix(in srgb,var(--pb) 82%,#000)}}
 .dock .pfs{display:grid}.dock .pf{justify-content:center;min-height:52px;padding-block:6px}
 @media(prefers-reduced-motion:no-preference){.cap.wait :is(.soon,.tiles i){opacity:0}.cap.fell :is(.soon,.tiles i){animation:stick .75s cubic-bezier(.4,0,.5,1) .25s both}.cap.fell li+li+li i{animation-delay:.4s}}
@@ -104,7 +112,7 @@ footer h2{color:var(--navy-word);position:absolute;left:0;top:0;width:100%;heigh
 .fan .phone{height:min(65svh,40vw,820px)}.vn .cap>div:first-child{width:min(22vw,23em)}
 .lu .cap>div:first-child{width:min(16.5vw,320px)}.cards{left:51%;gap:min(1.2vw,18px)}.cards>li{width:min(17.4vw,280px)}}
 @media(min-width:1001px) and (max-width:1199px){
-.cap .btn{font-size:15px;padding-inline:12px;gap:6px}.cap p{font-size:18px}
+.cap .btn{font-size:15px;padding-inline:12px;gap:6px}.cap p{font-size:18px}.tiles b span{display:none}
 .cards>li{padding:10px}.hrs{gap:4px;font-size:13px}.hrs b{font-size:31px}.todo button{gap:6px;padding-inline:7px}}
 @media(max-width:1000px) and (min-height:551px){
 .pane .cv{align-self:stretch;display:grid;align-items:end;-webkit-tap-highlight-color:transparent}
@@ -116,12 +124,14 @@ footer h2{color:var(--navy-word);position:absolute;left:0;top:0;width:100%;heigh
 @media(max-width:539px),(max-width:1000px) and (min-height:551px){.cap::before{content:"";position:absolute;z-index:-1;inset:-44px 0 calc(-1*clamp(18px,4svh,40px) - var(--more) - 4px);background:linear-gradient(#0000,var(--floor) 44px);pointer-events:none}}
 /* icons and the project link share one line under the description */
 .cap .dock{display:flex;align-items:end}
-.tiles.tiles{flex:none;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(44px,(100vw - 228px)/3,56px)}.dock .btn{flex:1;max-width:320px;white-space:nowrap}}
+.tiles.tiles{flex:none;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(44px,(100vw - 228px)/3,56px)}.tiles li:first-child{grid-column:auto}
+/* no room for the words beside the globe: the first of them lies on the tile, like "Soon" on the others */
+.tiles a[data-i]{padding:0}.tiles b{position:absolute;left:50%;top:0;translate:-50% -74%;rotate:-4deg;padding:.28em .6em .34em;border-radius:7px;background:var(--pc);color:var(--pb);font-size:13px;line-height:1;font-weight:700}.tiles b span{display:none}.dock .btn{flex:1;max-width:320px;white-space:nowrap}}
 @media(max-width:1000px),(max-height:550px){
 .stage{bottom:9%}.name{top:76px}
 /* The shade hides the lower edge of the portrait. */
 .pane{--fade:110px;bottom:0;padding:var(--fade) var(--edge-x) max(26px,env(safe-area-inset-bottom));align-items:stretch}.pane::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent,var(--hero-low) var(--fade))}
-.job{margin-top:12px;font-size:17px}.big{font-size:clamp(28px,7.6vw,46px)}.face{min-height:52px}
+.job{margin-top:12px;font-size:19px}.big{font-size:clamp(28px,7.6vw,46px)}.face{min-height:52px}
 .cap{width:100%;padding:0 var(--edge-x);bottom:clamp(18px,4svh,40px);gap:12px;flex-wrap:wrap}
 .cap>div:first-child{display:contents}.cap p{width:100%;text-wrap:balance}.cap .dock.dock{width:100%;margin-top:14px!important}
 .lu{--deck:min(300px,100% - 40px);--deck-top:36svh}
@@ -137,7 +147,7 @@ footer h2{color:var(--navy-word);position:absolute;left:0;top:0;width:100%;heigh
 @media(max-width:1000px) and (max-height:820px){
 .lu .cap p{font-size:18px}}
 @media(max-width:1000px) and (max-height:720px),(max-height:550px){
-.stage{bottom:10%}.pane{--fade:80px;padding-bottom:18px}.pane .big{font-size:clamp(23px,6.6vw,32px)}.job{margin-top:8px;font-size:16px}
+.stage{bottom:10%}.pane{--fade:80px;padding-bottom:18px}.pane .big{font-size:clamp(23px,6.6vw,32px)}.job{margin-top:8px;font-size:17px}
 .cards{--peek:36px}.cards>li{min-height:206px;padding:11px 12px 12px;font-size:15px}.why,.todo ul{gap:5px}.why{margin-top:8px}}
 @media(max-width:420px),(max-height:620px){
 .cap{gap:8px}.cap p{font-size:17px}
@@ -145,6 +155,7 @@ footer h2{color:var(--navy-word);position:absolute;left:0;top:0;width:100%;heigh
 .tiles [data-i]{height:44px}.tiles [data-i]::before{width:22px;height:22px}
 .cap .pf{gap:6px;padding:5px 9px;min-height:44px}.cap .pf b{font-size:14px}.cap .pf::before{width:22px;height:22px}
 .tiles i,.cap .soon{font-size:11px;padding-inline:5px}}
+@media(max-width:420px) and (min-height:551px){.tiles b{font-size:11px;padding-inline:5px}}
 @media(max-width:389px){.dock .btn::after{display:none}}
 @media(max-width:359px){.cap{padding-inline:12px}.pane .job{font-size:14px}.dock .btn.btn{padding-inline:6px;font-size:14px}}
 @media(max-height:620px){
@@ -179,7 +190,7 @@ footer h2{color:var(--navy-word);position:absolute;left:0;top:0;width:100%;heigh
 }
 @media(min-width:640px) and (max-height:319px){.lu{--deck-top:54px}.cards{--peek:19px}.cards>li{padding-block:3px 8px;min-height:160px}.why button,.todo button{min-height:27px}.todo>b{margin-block:3px}}
 @media(min-width:1001px) and (min-height:551px) and (max-height:700px){
-.lu h2{top:22svh;font-size:min(16.6vw,23svh)}.cat{width:13svh}.lu .cat .hi.fl{bottom:14%;right:100%}}
+.lu h2{top:24.5svh;font-size:min(16.6vw,23svh)}.cat{width:13svh}.lu .cat .hi.fl{bottom:14%;right:100%}}
 @media(max-width:1000px) and (min-height:551px) and (max-height:720px){
 .lu .cat .hi.fl{font-size:14px;padding:6px 10px}}
 @media(min-width:1001px) and (min-height:551px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){

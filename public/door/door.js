@@ -1,5 +1,5 @@
 // The door between the versions. It stands where both pages have the same thing: on the first page the arch behind the portrait,
-// and when it is not on the screen or the page has none, the switch in the header.
+// and when it is not on the screen or the page has none, the switch in the header, on a phone the button of the menu that holds it.
 // In: the next page spreads from the door. Out: Creative dissolves into the colour of its scene, and that plain colour draws together into the door.
 // Loaded by both versions before the first paint; the drawing itself is in door.css.
 {
@@ -19,7 +19,8 @@
       const arch = (n) => outline(x - r * n, y - r * n, x + r * n, y + (a.bottom - y) * n, `${r * n}px ${r * n}px 0px 0px`);
       return { door: "arch", shut: arch(1), open: arch(k), grow: `${k}`, axis: `${r}px`, foot: `${a.bottom}px`, soft: `${a.height * 0.45}px` };
     }
-    const s = [...document.querySelectorAll("[data-version-switch] a, .vs a")].find((el) => el.offsetParent)?.getBoundingClientRect();
+    const seen = (list) => [...document.querySelectorAll(list)].find((el) => el.offsetParent);
+    const s = (seen("[data-version-switch] a, .vs a") ?? seen("[data-mobile-menu-trigger], .nav .burger"))?.getBoundingClientRect();
     if (!s) return {};
     const x = (s.left + s.right) / 2, y = (s.top + s.bottom) / 2, h = s.height / 2, far = 1.03 * Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
     return { door: "switch", shut: outline(s.left, s.top, s.right, s.bottom, `${h}px`), open: outline(x - far, y - far, x + far, y + far, `${far}px`) };
@@ -30,7 +31,7 @@
   };
   // An open dialog lies over the header and the portrait: then the page moves as one sheet.
   const cover = () => $("dialog[open],[role=dialog]");
-  const colour = () => { const over = cover(); return over ? getComputedStyle(over).backgroundColor : getComputedStyle($(".nav") ?? root, "::before").backgroundColor; };
+  const colour = () => { const over = cover(); return over ? getComputedStyle(over).backgroundColor : getComputedStyle(root).getPropertyValue("--page").trim() || getComputedStyle($(".nav") ?? root, "::before").backgroundColor; }; // the header itself is see-through on an iPhone
 
   const last = () => {
     try {

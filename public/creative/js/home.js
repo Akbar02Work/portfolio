@@ -141,6 +141,23 @@ if (fine) {
   }
 }
 
+/* Nothing on the cover says that the page goes on. Whoever lingers there is shown it once: a mouse with a turning wheel, on a touch screen a finger that swipes. */
+setTimeout(() => {
+  const KEY = "studio-nudge";
+  try { if (sessionStorage.getItem(KEY)) return; } catch { return; }
+  if (calm || scrollY > 8 || !visible()) return;
+  try { sessionStorage.setItem(KEY, "1"); } catch { return; }
+  const nudge = document.createElement("span");
+  nudge.className = `nudge ${fine ? "wheel" : "swipe"}`; nudge.ariaHidden = "true";
+  nudge.innerHTML = fine
+    ? '<svg viewBox="0 0 40 84"><rect x="3" y="3" width="34" height="56" rx="17"/><path class="move" d="M20 16v9"/><path class="move" d="m11 68 9 9 9-9"/></svg>'
+    : '<svg class="move" viewBox="0 0 24 24"><path d="M22 14a8 8 0 0 1-8 8h-2c-2.8 0-4.500-.860-5.990-2.340l-3.600-3.600a2 2 0 0 1 2.830-2.820L6 14V4a2 2 0 0 1 4 0v5a2 2 0 0 1 4 1 2 2 0 0 1 4 1 2 2 0 0 1 4 0z"/><path d="M10 9v2M14 10v1M18 11v1"/></svg>';
+  const gone = () => { nudge.remove(); removeEventListener("scroll", gone); };
+  nudge.addEventListener("animationend", (e) => { if (e.target === nudge) gone(); });
+  addEventListener("scroll", gone, { passive: true });
+  hero.append(nudge);
+}, 3200);
+
 // The "Soon" stickers fall on their tiles when the caption comes into view.
 for (const cap of $$(".cap")) {
   cap.classList.add("wait");
@@ -170,7 +187,7 @@ whileVisible(hero, (active) => {
   }
 });
 
-/* The finished note slides over the recording, then its parts settle one after another. */
+/* The finished note slides over the one that is still being written, then its parts settle one after another. */
 const BANDS = [[0, 0.105], [0.105, 0.18], [0.18, 0.317], [0.317, 0.52], [0.52, 1]], MARKS = [[0.352, 0.404, 0.455], [0.088, 0.433, 0.31]];
 const develop = (phone) => {
   const [rec, note] = $$("img", phone), page = document.createElement("div");
@@ -300,10 +317,11 @@ export function startFan(frameBudget, phone) {
       const bottom = innerWidth > 1000 || side ? tall - 20 : $(".cap", sec).offsetTop - 18;
       const top = side ? 62 : bottom - h;
       const font = parseFloat(getComputedStyle(title).fontSize);
-      const slack = Math.max(0, top - 74 - font * 0.78);
+      const roof = innerWidth > 1000 ? 98 : 74; // the bar and the strip where it melts
+      const slack = Math.max(0, top - roof - font * 0.78);
       center = (top + bottom - tall) / 2 - (side ? 0 : slack * 0.25);
-      titleY = side ? 66 - tall * 0.4 : (64 + top - tall) / 2 - slack * 0.12;
-      scale = side ? 0.4 : Math.min(1, Math.max(40, top - 74) / (font * 0.78));
+      titleY = side ? 66 - tall * 0.4 : (roof - 10 + top - tall) / 2 - slack * 0.12;
+      scale = side ? 0.4 : Math.min(1, Math.max(40, top - roof) / (font * 0.78));
     } });
   });
 }
@@ -370,7 +388,8 @@ enhance(".lu", (signal) => {
     const sink = j > 0 && j <= L.length ? dip * tops[j - 1][1] : 0, x = lerp(a[0], b[0], m) - w / 2;
     const base = lerp(a[1], b[1], m) - w * 0.86 + sink;
     const roof = stacked ? 74 : 54; // under the bar; on small screens the bubble rises above her head and needs room as well
-    const y = Math.max(roof, base - Math.sin(m * Math.PI) * clamp(base - roof, 0, H * 0.13));
+    // In the air the bubble above her head stays clear of the bar too.
+    const y = Math.max(roof, base - Math.sin(m * Math.PI) * clamp(base - (stacked ? roof : 132), 0, H * 0.13));
     cat.style.transform = `translate(${x}px,${y}px) rotate(${j === n - 1 ? m * 360 : Math.sin(m * Math.PI) * (stacked ? 5 : 14)}deg) scale(${1 + dip * 0.3},${1 - dip * 0.5})`;
     hey.classList.toggle("fl", x > innerWidth * (innerWidth > 1000 ? 0.7 : 0.44));
     const word = f >= 1 ? n : j;
@@ -380,9 +399,10 @@ enhance(".lu", (signal) => {
     const done = u >= n - 0.02;
     if (kick !== +done) { kick = +done; img.src = POSES[+done]; }
     if (done && !begun) { begun = true; tick(tasks[0], true); }
-    const ready = p > 0.44;
+    const ready = p > 0.3;
     if (!picked && why[0].ariaPressed !== String(ready)) why[0].ariaPressed = String(ready);
-    const rise = cards.map((_, i) => out(span(p, 0.26 + i * 0.17, 0.46 + i * 0.17))), inPile = rise.filter(Boolean).length;
+    // The first one comes at once, the last one is there before she lands on it.
+    const rise = cards.map((_, i) => out(span(p, 0.03 + i * 0.24, 0.26 + i * 0.24))), inPile = rise.filter(Boolean).length;
     // The next card always lands on top, whatever was pulled out before it. A choice made at the end stays.
     if (landed !== inPile) { landed = inPile; order = [0, 1, 2]; settle(); }
     cards.forEach((card, i) => {
@@ -390,10 +410,9 @@ enhance(".lu", (signal) => {
       card.style.transform = `translateY(${(1 - t) * 90}svh) rotate(${lerp(i % 2 ? 24 : -24, [-2, 1.5, -1][i], t)}deg)`;
       if (card.inert !== !t) card.inert = !t;
     });
-    const h = ease(span(p, 0.5, 0.72));
-    const count = String(Math.round(h * 157));
+    const h = ease(span(p, 0.38, 0.62)), sum = Math.round(lerp(10, 157, h)), count = String(sum);
     if (hours.textContent !== count) hours.textContent = count;
-    cards[1].style.setProperty("--v", h * 0.872); cards[1].classList.toggle("on", h > 0.97);
+    cards[1].style.setProperty("--v", sum / 180); cards[1].classList.toggle("on", h > 0.97);
   };
   const { redraw } = scrub(sec, draw, { measure: build, signal });
   warmTitle(sec, h2, redraw, signal);
@@ -440,7 +459,8 @@ enhance(".ab", (signal) => {
     const m = q.nextElementSibling;
     m.hidden = true;
     let i = 0;
-    m.innerHTML = m.textContent.replace(/[^\s]+/g, (w) => `<i style="--i:${i++}">${w}</i>`);
+    // The mark it begins with stays plain text: a box of its own could start a line without the word before it.
+    m.innerHTML = m.textContent.replace(/^[,;.]|[^\s]+/g, (w) => (/^[,;.]$/.test(w) ? w : `<i style="--i:${i++}">${w}</i>`));
     q.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); q.click(); } };
     q.onclick = () => {
       const open = m.hidden;

@@ -40,7 +40,7 @@ export const aboutContent: Record<Locale, AboutContent> = {
     ],
     education: [
       { period: "2025 — сейчас", role: "Магистратура", place: "БГУИР" },
-      { period: "2021 — 2025", role: "Бакалавриат", place: "ТАТУ → БГУИР" },
+      { period: "2021 — 2025", role: "Бакалавриат", place: "ТУИТ → БГУИР" },
     ],
     meta: ["Ташкент", "UTC+5"],
   },

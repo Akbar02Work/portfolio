@@ -1,5 +1,5 @@
 // The phone menu: the same button and the same contents as in Business (src/components/layout/navbar/MobileMenu.tsx), drawn as coloured stripes like the contacts.
-import { $, $$, calm, syncOverlay } from "./core.js";
+import { $, $$, calm, quietFocus, syncOverlay } from "./core.js";
 import { settings, tr } from "./lang.js";
 
 const open = $(".nav .burger"), nav = $(".nav"), narrow = matchMedia("(max-width:900px)");
@@ -55,22 +55,30 @@ const shut = (action = null) => {
   grow.onfinish = grow.oncancel = finish;
   grow.updatePlaybackRate(-1.6); grow.play();
 };
+const grown = () => { menu.style.clipPath = ""; };
+/* A press while it is still closing: it turns round, or the press would be lost. */
+const reopen = () => {
+  pending = null; closing = false;
+  menu.classList.add("shown");
+  grow.onfinish = grown; grow.oncancel = null;
+  grow.updatePlaybackRate(1); grow.play();
+};
 open.onclick = () => {
   if (menu.open || contacts.open) return;
   unfold(false);
-  menu.showModal();
+  menu.showModal(); quietFocus(menu);
   open.setAttribute("aria-expanded", "true");
   syncOverlay();
   void menu.offsetWidth; // the lines of the button turn into a cross from here
   menu.classList.add("shown");
   if (calm) return;
   const r = open.getBoundingClientRect(), at = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
-  grow = menu.animate({ clipPath: [`circle(0px at ${at})`, `circle(${Math.hypot(innerWidth, innerHeight)}px at ${at})`] }, { duration: 520, easing: "cubic-bezier(.6,0,.2,1)", fill: "both" });
-  grow.onfinish = () => { menu.style.clipPath = ""; };
+  grow = menu.animate({ clipPath: [`circle(0px at ${at})`, `circle(${Math.hypot(innerWidth, innerHeight + 160)}px at ${at})`] }, { duration: 520, easing: "cubic-bezier(.6,0,.2,1)", fill: "both" });
+  grow.onfinish = grown;
   $$("li:not(.sub) b", menu).forEach((b, i) => b.animate({ transform: ["translateY(130%) rotate(9deg)", "translateY(-7%) rotate(-2deg)", "none"] }, { duration: 560, delay: 150 + i * 60, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" }));
 };
 menu.addEventListener("close", () => { if (!menu.open) finish(); });
-$(".burger", menu).onclick = () => shut();
+$(".burger", menu).onclick = () => (closing ? reopen() : shut());
 menu.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
 narrow.addEventListener("change", finish);
 addEventListener("pageshow", (e) => { if (e.persisted) { pending = null; finish(); } });

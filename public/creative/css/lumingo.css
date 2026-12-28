@@ -21,7 +21,7 @@ p{text-wrap:pretty}h1,h2,h3{font-family:var(--big);font-weight:900;letter-spacin
 .btn:active{transform:translateY(5px);box-shadow:none}
 
 /* the town: a canvas under everything, the words of the page lie over it */
-.town{height:800svh;background:linear-gradient(var(--page,#ffcf87) var(--mid,50svh),var(--sea,#a9cbff) 0)}.town .st{min-height:0;height:100dvh}.town canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}.ready canvas{opacity:1}
+.town{height:800svh;background:linear-gradient(var(--page,#ffcf87) var(--mid,50svh),var(--sea,#a9cbff) 0)}.town .st{min-height:0;height:100dvh}@supports(-webkit-touch-callout:none) and (display:grid-lanes){.town{--more:calc(100lvh - 100svh + var(--under));overflow:clip}.town .st{height:100svh;overflow:visible}}.town canvas{position:absolute;left:0;top:calc(var(--over)*-1);width:100%;height:calc(100% + var(--over) + var(--more,0px));opacity:0;transition:opacity .5s}.ready canvas{opacity:1}
 /* the first frame of the walk as a picture, from the same camera: it is here before the scripts, the canvas fades in over it. The camera keeps its height in any window, so the picture does too. The folder is the language of the signs, the one being learned. */
 .town .st{--first:url(../img/town/en/first-wide.webp);background:var(--first) center/auto 100% no-repeat}html[lang=en] .town .st{--first:url(../img/town/ru/first-wide.webp)}
 @media(max-width:1000px) and (min-height:621px),(max-width:539px){.town .st{--first:url(../img/town/en/first-tall.webp)}html[lang=en] .town .st{--first:url(../img/town/ru/first-tall.webp)}}
@@ -41,11 +41,12 @@ html:not([data-bar]){--bar:#24101a}html[data-theme=dark] .town[data-page^="#"]{-
   content:"";position:absolute;z-index:-1;inset:-30% -10vw -10svh;
   background:linear-gradient(transparent,#a9cbff 43%);
 }
-.intro{isolation:isolate;position:absolute;left:clamp(20px,4vw,56px);right:clamp(20px,4vw,56px);bottom:clamp(24px,5.5svh,60px);display:grid;grid-template-columns:auto minmax(260px,25em);justify-content:space-between;align-items:end;gap:24px 48px;transform:translateY(60px);pointer-events:none}
+.intro{isolation:isolate;position:absolute;left:var(--edge-x);right:var(--edge-x);bottom:clamp(24px,5.5svh,60px);display:grid;grid-template-columns:auto minmax(260px,25em);justify-content:space-between;align-items:end;gap:24px 48px;transform:translateY(60px);pointer-events:none}
 /* night in the dark theme (js/theme.js) */
 .st.dark .intro{color:#fff3e6}.st.dark .intro::before{background:linear-gradient(transparent,var(--sea) 43%)}
-.intro h1{font-size:min(5.2vw,9.3svh)}.intro p{font-size:clamp(17px,1.5vw,23px);line-height:1.38;font-weight:600}
-.card{position:absolute;left:clamp(20px,4vw,56px);top:47%;translate:0 -50%;width:min(430px,38vw);padding:clamp(22px,2.2vw,34px);background:var(--card);color:var(--text);border:4px solid var(--line);border-radius:28px;box-shadow:0 10px 0 var(--line);transform:translateX(-60px) rotate(-3deg)}
+.intro h1{font-size:min(5.2vw,9.3svh,80px)}.intro p{font-size:clamp(17px,1.5vw,23px);line-height:1.38;font-weight:600}.intro small{display:block;margin-top:.5em;font-size:max(14px,.78em)}
+.card{position:absolute;left:var(--edge-x);top:47%;translate:0 -50%;width:min(430px,38vw);padding:clamp(22px,2.2vw,34px);background:var(--card);color:var(--text);border:4px solid var(--line);border-radius:28px;box-shadow:0 10px 0 var(--line);transform:translateX(-60px) rotate(-3deg)}
+.ask{top:39%}/* over the word PLEASE of the town */
 .card h2{color:var(--title);font-size:clamp(28px,2.9vw,46px)}.card p{margin-top:14px;font-size:clamp(17px,1.35vw,21px);line-height:1.42;font-weight:500}
 .intro .next{justify-self:start;pointer-events:auto}.intro:has(.next:not([hidden])){row-gap:16px}.intro .next[hidden],.again[hidden]{display:none}@media(min-width:1001px){.intro .next{grid-column:2}.intro:has(.next:not([hidden])) h1{grid-row:1/3}}
 .again{margin-top:16px;padding:.7em 1.1em;border:3px solid var(--lip);border-radius:14px;background:var(--again);color:var(--press-ink);font:800 17px/1 "Golos Text",sans-serif;min-height:44px}
@@ -107,7 +108,7 @@ html[lang=ru] .plain [aria-controls="unity-in-difference"]::before{clip-path:pol
 .film-preview strong{display:block;color:#ffda90;font-size:1.35em;line-height:1.1;margin-bottom:8px}
 
 .where{background:var(--ground);padding-block:clamp(80px,14svh,170px) clamp(90px,15svh,180px);position:relative;overflow:clip}.where :is(h2,h3){color:var(--title)}.where h2{font-size:clamp(34px,5.4vw,90px);max-width:11em}
-.deps{margin-top:clamp(44px,6vw,90px)}.deps li{display:grid;grid-template-columns:1.1fr 1fr 1.4fr 22.5em;gap:12px clamp(20px,3vw,48px);align-items:center;padding:clamp(22px,2.4vw,36px) 0;border-top:4px solid var(--line)}.deps li:last-child{border-bottom:4px solid var(--line)}.deps li:not(:has(.btn))>p:last-child{grid-column:3/-1}
+.deps{margin-top:clamp(44px,6vw,90px)}.deps li{display:grid;grid-template-columns:1.55fr 1.1fr 1.3fr 22.5em;gap:12px clamp(20px,3vw,48px);align-items:center;padding:clamp(22px,2.4vw,36px) 0;border-top:4px solid var(--line)}.deps li:last-child{border-bottom:4px solid var(--line)}.deps li:not(:has(.btn))>p:last-child{grid-column:3/-1}
 .pi{display:flex;align-items:center;gap:.45em;font-size:clamp(28px,3vw,46px)}.pi::before{width:1em;height:1em;flex:none}.deps p{font-size:18px;line-height:1.45}.deps .stt{font-weight:800;font-size:clamp(18px,1.5vw,22px)}
 /* the way into the product: Lumi looks over its edge */
 .btn.go{position:relative;isolation:isolate;justify-content:space-between;gap:16px;width:100%;min-height:80px;margin-top:34px;padding:0 14px 0 26px;border-width:4px;border-radius:24px;background:var(--go);box-shadow:0 8px 0 var(--lip);font:900 clamp(19px,1.5vw,22px)/1 var(--big);letter-spacing:-.05em;white-space:nowrap}

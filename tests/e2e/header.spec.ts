@@ -26,6 +26,7 @@ test("Escape closes one layer of the phone menu and hands focus back to its open
   const theme = menu.getByRole("button", { name: "Select theme" });
   for (const key of ["ArrowDown", "ArrowUp"]) {
     await trigger.press("Enter");
+    await expect(menu.getByRole("link", { name: "Creative" })).toHaveAttribute("href", /creative\/en$/); // the only way there in the header of a phone
     await theme.press(key);
     await expect(menu.getByRole("menu")).toBeVisible();
     await page.keyboard.press("Escape");

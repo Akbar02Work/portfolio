@@ -1,5 +1,5 @@
 /* The phone menu (js/menu.js): the header stays where it was, under it the stripes of the contact board. */
-dialog.menu{border:0;padding:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden;background:#fbf3e2;color:#24101a;--page:#fbf3e2;font-family:"Sofia Sans",sans-serif;font-weight:500;letter-spacing:0;transition:background-color .35s,color .35s}
+dialog.menu{border:0;padding:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden;background:#fbf3e2;color:#24101a;--page:#fbf3e2;--sky:var(--page);--floor:var(--page);font-family:"Sofia Sans",sans-serif;font-weight:500;letter-spacing:0;transition:background-color .35s,color .35s}
 html[data-theme=dark] dialog.menu{background:#0a0d1e;color:#eadfcd;--page:#0a0d1e}
 dialog.menu[open]{display:flex;flex-direction:column}dialog.menu::backdrop{background:none}
 .menu ul{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:0;list-style:none;overflow:hidden auto;overscroll-behavior:contain}

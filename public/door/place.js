@@ -14,7 +14,7 @@
   const jump = (top) => scrollTo({ top, behavior: "instant" });
 
   /* A place is an element and how far the page has gone through it. In a scene that is pinned to the screen that is the moment of the scene, elsewhere the text a third down the window. */
-  const pinned = (s, r) => r.height > innerHeight * 1.5 && s.firstElementChild && getComputedStyle(s.firstElementChild).position === "sticky";
+  const pinned = (s, r) => r.height > innerHeight * 1.5 && s.firstElementChild && /sticky|hold/.test(getComputedStyle(s.firstElementChild).position + getComputedStyle(s.firstElementChild).animationName); // hold: css/core.css
   const find = () => {
     if (scrollY < 4) return null;
     for (const s of document.querySelectorAll("section")) {
@@ -33,6 +33,24 @@
     const r = el.getBoundingClientRect(), top = scrollY + r.top;
     jump(pin ? top + (el.scene ? el.scene.to(p) : p) * (r.height - innerHeight) : top + p * r.height + gap - innerHeight * LINE);
   };
+
+  /* ---------- What stays on the screen of an iPhone ---------- */
+  // There the scroll itself holds the bar and the pinned scenes (creative/css/core.css, src/index.css) and has to know how far each of them goes.
+  // Safari reckons with the old page until one of these numbers changes, so every new height of the page changes them all, if only by a hair.
+  if (CSS.supports("(-webkit-touch-callout:none) and (display:grid-lanes)")) {
+    const root = document.documentElement; let hair = 0;
+    new ResizeObserver(() => {
+      if (!document.body) return;
+      hair = hair ? 0 : 0.01;
+      root.style.setProperty("--page-run", `${document.body.offsetHeight + hair}px`);
+      for (const st of document.querySelectorAll(".st")) st.style.setProperty("--run", `${st.parentElement.offsetHeight - st.offsetHeight + hair}px`);
+      root.dataset.held = "";
+    }).observe(root);
+    // A window over the page is an ordinary block there as well, put where the page stands.
+    const lay = (dialog) => dialog?.style.setProperty("--at", `${scrollY}px`);
+    document.addEventListener("beforetoggle", (e) => { if (e.newState === "open" && e.target.matches("dialog")) lay(e.target); }, true);
+    addEventListener("scroll", () => lay(document.querySelector("dialog[open]")), { passive: true });
+  }
 
   /* ---------- The window gets another width ---------- */
   let spot = null, width = innerWidth, timer = 0, held = null, noted = 0;

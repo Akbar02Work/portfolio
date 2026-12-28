@@ -11,13 +11,13 @@ test("the HTML fallback and both languages resolve to existing screens", () => {
   for (const page of ["index", "voicenotes", "lumingo"]) {
     const { document } = new JSDOM(readFileSync(new URL(page + ".html", base), "utf8")).window;
     const screens = [...document.querySelectorAll("img[data-screen]")];
-    assert.equal(screens.length, { index: 4, voicenotes: 1, lumingo: 6 }[page]);
+    assert.equal(screens.length, { index: 4, voicenotes: 1, lumingo: 4 }[page]);
     screens.forEach((img, i) => {
       const key = img.dataset.screen;
       assert.equal(screenURL(key, "ru", false), img.getAttribute("src"));
       assert.equal(screenURL(key, "en", false), key);
-      if (page === "lumingo") assert.equal(key, `img/lumingo-${i + 1}-m-en.webp`);
-      const devices = page === "lumingo" && i < 3 ? ["phone", "laptop"] : ["phone"];
+      if (page === "lumingo") assert.equal(key, `img/lumingo-${[1, 2, 4, 5][i]}-m-en.webp`);
+      const devices = page === "lumingo" && i < 2 ? ["phone", "laptop"] : ["phone"];
       for (const device of devices) for (const locale of ["ru", "en"]) for (const dark of [true, false]) {
         const url = screenURL(key, locale, dark, device);
         assert.ok(statSync(new URL(url, base)).size > 0, url);
