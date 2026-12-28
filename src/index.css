@@ -145,8 +145,11 @@
   }
   .copy-swap__face[data-active="false"] { opacity: 0; filter: blur(8px); pointer-events: none; }
   .copy-swap__face[data-active="true"] { opacity: 1; filter: blur(0); }
-  .copy-swap--footer .copy-swap__face { transition-duration: 0.7s; }
-  .copy-swap--footer .copy-swap__face[data-active="false"] { filter: blur(3px); }
+  /* The whole address leaves upwards, then the confirmation rises into its place. */
+  .copy-swap--footer .copy-swap__face { transition: opacity 0.5s, filter 0.5s, transform 0.6s; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  .copy-swap--footer .copy-swap__face[data-active="true"] { transition-delay: 0.1s; }
+  .copy-swap--footer .copy-swap__face[data-active="false"] { transition-duration: 0.25s; transform: translateY(-0.45em); }
+  .copy-swap--footer .copy-swap__face:last-child[data-active="false"] { transform: translateY(0.45em); }
 }
 
 @supports (-webkit-touch-callout: none) {
@@ -219,7 +222,7 @@ html.instant-styles *::after { transition: none !important; }
   .locale-text__scramble, .page-transition-overlay { display: none; }
   .hero-reveal, .hero-stroke-path, .marquee-track, .logo-cursor { animation: none; }
   .hero-stroke-path { opacity: 1 !important; stroke-dashoffset: 0 !important; }
-  .copy-swap__face, .copy-swap--footer .copy-swap__face { transition: opacity 0.2s linear; filter: none !important; }
+  .copy-swap__face, .copy-swap--footer .copy-swap__face { transition: opacity 0.2s linear !important; filter: none !important; transform: none !important; }
   .mobile-menu-item { animation-name: mobile-menu-fade; animation-duration: 300ms; animation-delay: 0ms !important; }
 }
 

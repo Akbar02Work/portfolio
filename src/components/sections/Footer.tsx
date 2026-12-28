@@ -23,21 +23,29 @@ export const Footer = () => {
     void copy("email", EMAIL);
   };
 
-  const icon = "w-[0.6em] h-[0.6em] text-volt-ink dark:text-volt";
+  const icon = "shrink-0 w-[0.6em] h-[0.6em] translate-y-[0.06em] md:translate-y-[0.08em] text-volt-ink dark:text-volt";
+  const IdleIcon = emailCopied && !emailChecked ? ArrowUpRight : Copy;
   return (
     <AnimatedSection delay={120}>
       <footer id="contact" data-chapter={t.nav.contact} className="bg-background border-t border-neutral-200 dark:border-neutral-800">
         <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12 py-10 md:py-12">
-          <a href={EMAIL_HREF} onClick={onEmailClick} aria-label={emailCopied ? t.contact.emailAria(EMAIL) : t.contact.emailCopyAria(EMAIL)} className="group inline-flex flex-wrap items-baseline font-semibold text-gray-900 dark:text-white hover:text-volt-ink dark:hover:text-volt transition-colors duration-200 text-[clamp(1.75rem,6vw,4.5rem)] leading-[1.05] tracking-tight">
-            <span className="whitespace-nowrap">{EMAIL_USER}</span>
-            <span className="inline-flex items-center gap-2 md:gap-4 whitespace-nowrap">
-              {EMAIL_DOMAIN}
-              <CopySwap
-                active={emailChecked} className="copy-swap--footer translate-y-[0.06em] md:translate-y-[0.08em]"
-                idle={emailCopied && !emailChecked ? <ArrowUpRight className={icon} strokeWidth={2} aria-hidden="true" /> : <Copy className={icon} strokeWidth={2} aria-hidden="true" />}
-                done={<CircleCheck className={icon} strokeWidth={2} aria-hidden="true" />}
-              />
-            </span>
+          <a href={EMAIL_HREF} onClick={onEmailClick} aria-label={emailCopied ? t.contact.emailAria(EMAIL) : t.contact.emailCopyAria(EMAIL)} className="group inline-flex font-semibold text-gray-900 dark:text-white hover:text-volt-ink dark:hover:text-volt transition-colors duration-200 text-[clamp(1.75rem,6vw,4.5rem)] leading-[1.05] tracking-tight">
+            <CopySwap
+              active={emailChecked} className="copy-swap--footer"
+              idle={
+                <span className="inline-flex flex-wrap items-baseline">
+                  <span className="whitespace-nowrap">{EMAIL_USER}</span>
+                  <span className="inline-flex items-center gap-2 md:gap-4 whitespace-nowrap">
+                    {EMAIL_DOMAIN}<IdleIcon className={icon} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                </span>
+              }
+              done={
+                <span className="inline-flex items-center gap-2 md:gap-4 whitespace-nowrap" data-nosnippet="">
+                  {t.contact.copied}<CircleCheck className={icon} strokeWidth={2} aria-hidden="true" />
+                </span>
+              }
+            />
           </a>
           <span className="sr-only" aria-live="polite">{emailChecked ? t.contact.emailCopied : ""}</span>
           {failedKey === "email" && <CopyFailure message={t.contact.emailCopyFailed} href={EMAIL_HREF} action={t.contact.openMail} />}
