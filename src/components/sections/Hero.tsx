@@ -22,7 +22,7 @@ export const Hero = () => {
   return (
     <section id="home" data-chapter={t.nav.home} className="hero-section relative overflow-hidden dark:bg-background">
       <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background pointer-events-none" />
-      <div className="hero-content w-full max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12 relative z-10 py-20 md:py-0">
+      <div className="hero-content w-full max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 relative z-10 py-20 md:py-0">
         <div className="flex flex-col md:flex-row items-center justify-between gap-8 md:gap-12">
           <div className="flex-1 space-y-7 text-center md:text-left">
             <div className="hero-reveal" style={{ animationDelay: "0ms" }}>

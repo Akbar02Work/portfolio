@@ -34,7 +34,7 @@ dialog:is(.menu,.ct){position:absolute;inset:var(--at,0px) auto auto 0;box-shado
 .skip{position:fixed;left:12px;top:8px;z-index:40;padding:12px 18px;border-radius:12px;background:var(--bar);color:var(--page);font-size:16px;font-weight:600}.skip:not(:focus){clip-path:inset(50%);pointer-events:none}main:focus{outline:none}
 /* the bar: always there, quiet; it blurs what passes under it and takes the ink of the section below (js: core.js) */
 html{--bar:#fef7e8;scroll-padding-top:0;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--bar) 45%,transparent) transparent}html[data-theme=dark]{--bar:#eadfcd}html[data-bar=dark]{--bar:#24101a}html[data-bar]{background-color:var(--page)}
-.bar-w{display:flex;flex:none;justify-content:space-between;align-items:center;height:62px;font-size:15px;font-weight:500}.nav{position:fixed;left:0;right:0;top:0;z-index:30;color:var(--bar);transition:color .35s}
+.bar-w{display:flex;flex:none;justify-content:space-between;align-items:center;height:3.875rem;font-size:.9375rem;font-weight:500}.nav{position:fixed;left:0;right:0;top:0;z-index:30;color:var(--bar);transition:color .35s}
 /* the bar is solid in the colour of the scene, whatever passes under it is gone before it meets the words; as much room under the buttons as over them, only then it melts. At the very top of a page and in a pinned scene there is nothing to hide */
 .nav::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw) calc(var(--melt)*-1);--melt:24px;background:var(--page,#0000);transition:background-color .35s,opacity .25s;-webkit-mask-image:linear-gradient(#000 calc(100% - var(--melt)),#0000);mask-image:linear-gradient(#000 calc(100% - var(--melt)),#0000);pointer-events:none}
 html[data-top] .nav::before{opacity:0}@media(max-height:620px){.bar-w{height:54px}.nav::before{--melt:16px}}
@@ -43,29 +43,29 @@ html[data-top] .nav::before{opacity:0}@media(max-height:620px){.bar-w{height:54p
 .nav a{white-space:nowrap}
 @font-face{font-family:"Geist Mono";font-weight:600 700;font-display:swap;src:url(../fonts/nav-latin.woff2) format("woff2")}
 @font-face{font-family:"Geist Mono";font-weight:600 700;font-display:swap;src:url(../fonts/nav-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-.aka{padding:10px 0;font:700 clamp(13px,calc(9vw - 15.6px),18px)/1.5 "Geist Mono",ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}.nav .aka:hover{text-decoration:none}.aka i{font-style:normal}.aka b{animation:logo-blink 4s steps(1,end) infinite}@keyframes logo-blink{75%{opacity:0}}
+.aka{padding:10px 0;font:700 clamp(13px,calc(9vw - 15.6px),1.125rem)/1.5 "Geist Mono",ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;white-space:nowrap}.nav .aka:hover{text-decoration:none}.aka i{font-style:normal}.aka b{animation:logo-blink 4s steps(1,end) infinite}@keyframes logo-blink{75%{opacity:0}}
 .bar-w>div{display:flex;align-items:center}
 /* This is the header of the Business version (src/components/layout/navbar): the same edges, widths and gaps, so nothing moves when the version changes. */
-:root{--side:24px;--edge-x:max(50% - 688px + var(--side),var(--side))}.bar-w{width:auto;max-width:none;margin:0;padding:0 var(--edge-x)}/* every text of the pages starts and ends on the edges of the header */
-@media(min-width:640px){:root{--side:32px}}@media(min-width:1024px){:root{--side:48px}}
-.nav div>a,.nav .btn{width:var(--about);padding:10px 0;text-align:center;text-decoration:none}.nav .btn{width:var(--contact)}.nav .more{width:var(--projects)}.nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}/* zoom scales the sizes too: 45.34 is 34px on the screen, 16 is 12 */
-.nav .lng{zoom:.75;height:45.34px;margin-left:16px;--lc:var(--page)}
-.vs{flex:none;display:inline-flex;gap:2px;height:34px;margin-left:24px;padding:3px;border-radius:17px;background:color-mix(in srgb,currentColor 13%,transparent)}
-.vs>*{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;width:76px;border-radius:14px;text-decoration:none;transition:background-color .2s}
+:root{--side:24px;--edge-x:max(50% - var(--page-width)/2 + var(--side),var(--side))}.bar-w{width:auto;max-width:none;margin:0;padding:0 var(--edge-x)}/* every text of the pages starts and ends on the edges of the header */
+@media(min-width:640px){:root{--side:32px}}@media(min-width:1024px){:root{--side:3rem}}
+.nav div>a,.nav .btn{width:var(--about);padding:10px 0;text-align:center;text-decoration:none}.nav .btn{width:var(--contact)}.nav .more{width:var(--projects)}.nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}/* The language bubble already uses .75 zoom. Match the size of the two Business segments including their border. */
+.nav .lng{zoom:.75;width:calc((5.125rem + 2px)/.75);height:calc((2rem + 2px)/.75);margin-left:1rem;--lc:var(--page)}
+.vs{flex:none;display:inline-flex;gap:.125rem;height:calc(2rem + 2px);margin-left:1.5rem;padding:calc(.125rem + 1px);border-radius:1.125rem;background:color-mix(in srgb,currentColor 13%,transparent)}
+.vs>*{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;width:4.75rem;border-radius:.875rem;text-decoration:none;transition:background-color .2s}
 /* the lettering of the switch in Business: between the versions the words stay and only the plate slides (public/door) */
-.vs{font:600 10.4px/1.5 "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+.vs{font:600 .65rem/1.5 "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
 .vs a:hover{background:color-mix(in srgb,currentColor 18%,transparent)}.nav .vs a:hover{text-decoration:none}
 /* the plate takes the ink of the bar, the word on it the colour of the section below, like the language bubble */
 /* light lettering on a coloured page: the pill goes darker than the page (on an almost black one lighter), so the words keep their contrast */
 @supports(color:oklch(from red l c h)){html[data-bar=light] .nav :is(.vs,.lng){background:oklch(from var(--page) calc(l - .06 + .15*clamp(0,(.36 - l)*100,1)) c h)}}
 .vs i{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:currentColor}.vs [aria-current] span{color:var(--page)}
-.nav div>a,.nav .btn{margin-left:4px}@media(min-width:1024px){.nav div>a,.nav .btn{margin-left:16px}}@media(min-width:1280px){.nav div>a,.nav .btn{margin-left:24px}}
+.nav div>a,.nav .btn{margin-left:4px}@media(min-width:1024px){.nav div>a,.nav .btn{margin-left:16px}}@media(min-width:1280px){.nav div>a,.nav .btn{margin-left:1.5rem}}
 /* the theme (js/theme.js): a button that drops three stripes, a row of icons in the phone menu */
-.look{position:relative;flex:none;margin-left:12px}.theme{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;transition:background-color .2s}.theme:hover{background:color-mix(in srgb,currentColor 13%,transparent)}
-.look svg,.looks svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.look .looks{position:absolute;right:0;top:calc(100% + 10px);width:204px;border-radius:20px;overflow:hidden;font-family:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif;box-shadow:0 14px 34px #0005;visibility:hidden;opacity:0;scale:.3;transform-origin:calc(100% - 20px) -10px;transition:scale .2s cubic-bezier(.5,0,.8,.4),opacity .15s .05s,visibility 0s .2s}
+.look{position:relative;flex:none;margin-left:.75rem}.theme{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;transition:background-color .2s}.theme:hover{background:color-mix(in srgb,currentColor 13%,transparent)}
+.look svg,.looks svg{flex:none;width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.look .looks{position:absolute;right:0;top:calc(100% + 10px);width:12.75rem;border-radius:1.25rem;overflow:hidden;font-family:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif;box-shadow:0 14px 34px #0005;visibility:hidden;opacity:0;scale:.3;transform-origin:calc(100% - 20px) -10px;transition:scale .2s cubic-bezier(.5,0,.8,.4),opacity .15s .05s,visibility 0s .2s}
 .look.open .looks{visibility:visible;opacity:1;scale:1;transition:scale .42s cubic-bezier(.3,1.5,.5,1),opacity .1s,visibility 0s}
-.look .looks button{display:flex;align-items:center;gap:12px;width:100%;height:54px;padding:0 16px;background:var(--b);color:var(--c);text-align:left}.look .looks b{font-size:30px;font-weight:900;line-height:1;letter-spacing:-.01em;transition:translate .35s cubic-bezier(.3,1.5,.5,1)}
+.look .looks button{display:flex;align-items:center;gap:12px;width:100%;height:3.375rem;padding:0 1rem;background:var(--b);color:var(--c);text-align:left}.look .looks b{font-size:1.875rem;font-weight:900;line-height:1;letter-spacing:-.01em;transition:translate .35s cubic-bezier(.3,1.5,.5,1)}
 .look .looks button:focus-visible{outline-offset:-5px;border-radius:20px}@media(hover:hover){.look .looks button:hover b{translate:5px 0}}
 .look .looks [aria-pressed=true]::after{content:"";width:20px;height:20px;margin-left:auto;background:currentColor;-webkit-mask:url(../img/ic/check.svg) center/contain no-repeat;mask:url(../img/ic/check.svg) center/contain no-repeat}
 .k-light{--b:#f0b941;--c:#12162e}.k-dark{--b:#12162e;--c:#fbf3e2}.k-system{--b:#2f6fa5;--c:#fbf3e2}
@@ -76,14 +76,14 @@ html[data-theme=dark] .k-light{--b:#4f3300;--c:#ffc94d}html[data-theme=dark] .k-
 .shown .burger path:nth-child(1){transform:rotate(45deg) translateY(7px)}.shown .burger path:nth-child(2){opacity:0;transform:scaleX(.2)}.shown .burger path:nth-child(3){transform:rotate(-45deg) translateY(-7px)}
 @media(max-width:900px){.nav div>a,.nav .btn,.nav .lng,.nav .look,.vs [aria-current]{display:none}.burger{display:grid}.vs{margin-left:0}.vs>*{width:66px}.boot .nav .vs,.nav[data-menu] .vs{display:none}}
 .lng{min-height:44px;font-weight:600}body{transition:opacity .22s}.off body{opacity:0}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:14px;font-size:18px;font-weight:600;text-decoration:none;background:var(--ink);color:var(--on);transition:transform .16s cubic-bezier(.2,0,0,1)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3.25rem;padding:0 1.625rem;border-radius:.875rem;font-size:1.125rem;font-weight:600;text-decoration:none;background:var(--ink);color:var(--on);transition:transform .16s cubic-bezier(.2,0,0,1)}
 .btn:active{transform:scale(.96)}.nav .btn{min-height:34px;font-size:inherit;font-weight:500;border:0;border-radius:6px;box-shadow:none;color:inherit;background:none}.nav .btn:active{transform:none}.nav .btn:hover{transform:none;box-shadow:none;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .lnk{display:inline-flex;align-items:center;min-height:52px;font-size:18px;font-weight:600;text-underline-offset:6px;text-decoration-thickness:2px}
 .pin{position:relative}.st{position:sticky;top:0;height:100svh;min-height:560px;overflow:clip}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .base.w{display:flex;justify-content:space-between;align-items:center}
 /* the way back up: a word and an arrow in the yellow of the first screen */
-button.up{display:flex;align-items:center;gap:.4em;min-height:44px;color:var(--up);font-size:17px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+button.up{display:flex;align-items:center;gap:.4em;min-height:44px;color:var(--up);font-size:1.0625rem;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 button.up::after{content:"";flex:none;width:1.15em;height:1.15em;background:currentColor;-webkit-mask:url(../img/ic/up.svg) center/contain no-repeat;mask:url(../img/ic/up.svg) center/contain no-repeat;transition:translate .35s cubic-bezier(.16,1,.3,1)}
 button.up:active::after{translate:0 -5px}@media(hover:hover) and (pointer:fine){button.up:hover::after{translate:0 -5px}}
 .base .by{font-weight:500;opacity:.75;white-space:nowrap}
@@ -99,7 +99,7 @@ html[data-theme=dark] .board li:nth-child(1){--b:#0a3357;--c:#6cbcff}html[data-t
 .wd{font:900 78cqh/.8 "Sofia Sans Extra Condensed","Arial Narrow",sans-serif;letter-spacing:-.015em;white-space:nowrap;transform-origin:0 50%;will-change:transform}
 .wd i{display:inline-block;width:.6em;height:.6em;margin-right:.2em;vertical-align:.02em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 /* the stripe under the address opens the service, only the address itself copies */
-.hd{position:absolute;right:var(--edge-x);top:0;bottom:0;display:flex;align-items:center;gap:14px;pointer-events:none;white-space:nowrap;font-size:clamp(16px,1.7vw,25px);line-height:1.35;font-weight:600}
+.hd{position:absolute;right:var(--edge-x);top:0;bottom:0;display:flex;align-items:center;gap:14px;pointer-events:none;white-space:nowrap;font-size:clamp(16px,1.7vw,1.5625rem);line-height:1.35;font-weight:600}
 .cp{pointer-events:auto;display:flex;align-items:center;gap:.45em;min-height:48px;margin-right:-14px;padding:0 14px;border-radius:14px;transition:background-color .2s}
 .cp i{flex:none;width:1.05em;height:1.05em;background:currentColor;-webkit-mask:url(../img/ic/copy.svg) center/contain no-repeat;mask:url(../img/ic/copy.svg) center/contain no-repeat}
 /* with a mouse the icon comes out when the stripe is under the pointer, on a touch screen it is always there */
@@ -113,15 +113,15 @@ html[data-theme=dark] .board li:nth-child(1){--b:#0a3357;--c:#6cbcff}html[data-t
 .copied .ok.success span::before{transform:none}
 .copied .ok{clip-path:circle(150vw at var(--x) var(--y))}.copied .ok span{transform:none}
 dialog.ct{--sky:var(--navy);--floor:#fbf3e2;border:0;padding:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:var(--navy);color:var(--navy-ink);overflow:hidden;font-family:"Sofia Sans",sans-serif;letter-spacing:0}dialog.ct[open]{display:flex;flex-direction:column}dialog.ct::backdrop{background:none}
-.ct header{display:flex;justify-content:space-between;align-items:center;padding:clamp(14px,2.4svh,28px) var(--edge-x)}.ct h2{color:var(--navy-word);font:900 clamp(52px,9svh,104px)/.8 "Sofia Sans Extra Condensed",sans-serif;letter-spacing:-.015em}
-.ct .x{min-height:52px;padding:0 26px;border-radius:14px;background:var(--navy-ink);color:var(--navy);font-size:18px;font-weight:600}html[data-theme=dark] .ct .x{background:#2f3b8f;color:#eef0ff}.ct .board{flex:1;min-height:0}
+.ct header{display:flex;justify-content:space-between;align-items:center;padding:clamp(14px,2.4svh,28px) var(--edge-x)}.ct h2{color:var(--navy-word);font:900 clamp(52px,9svh,6.5rem)/.8 "Sofia Sans Extra Condensed",sans-serif;letter-spacing:-.015em}
+.ct .x{min-height:3.25rem;padding:0 1.625rem;border-radius:.875rem;background:var(--navy-ink);color:var(--navy);font-size:1.125rem;font-weight:600}html[data-theme=dark] .ct .x{background:#2f3b8f;color:#eef0ff}.ct .board{flex:1;min-height:0}
 /* platforms */
-.pfs{display:flex;flex-wrap:wrap;gap:10px}.pf{position:relative;display:flex;gap:12px;align-items:center;padding:10px 18px 10px 14px;border-radius:14px;background:var(--pb,#fbf3e2);color:var(--pc,#12162e);font-size:15px;line-height:1.15;text-align:left}.pf b{font-size:18px;white-space:nowrap}
+.pfs{display:flex;flex-wrap:wrap;gap:10px}.pf{position:relative;display:flex;gap:12px;align-items:center;padding:10px 18px 10px 14px;border-radius:14px;background:var(--pb,#fbf3e2);color:var(--pc,#12162e);font-size:.9375rem;line-height:1.15;text-align:left}.pf b{font-size:1.125rem;white-space:nowrap}
 /* "Soon" is a sticker: it falls on the corner of its tile and settles */
-.soon{position:absolute;right:-7px;top:0;translate:0 -60%;rotate:5deg;padding:.3em .62em .38em;border-radius:7px;background:var(--pc,#12162e);color:var(--pb,#fbf3e2);font-size:13px;font-style:normal;font-weight:700;line-height:1;white-space:nowrap}
+.soon{position:absolute;right:-7px;top:0;translate:0 -60%;rotate:5deg;padding:.3em .62em .38em;border-radius:7px;background:var(--pc,#12162e);color:var(--pb,#fbf3e2);font-size:.8125rem;font-style:normal;font-weight:700;line-height:1;white-space:nowrap}
 @keyframes stick{0%{opacity:0;transform:translate(16px,-70px) rotate(32deg) scale(1.4)}40%{opacity:1}58%{transform:translateY(3px) rotate(-7deg) scale(.93)}78%{transform:translateY(-1px) rotate(3deg) scale(1.03)}to{transform:none}}
 .pf::before,.pi::before,.gh::before,.cv .face::before,a.btn::after{content:"";background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-.pf::before,.pi::before{flex:none;grid-row:1/3;width:30px;height:30px}
+.pf::before,.pi::before{flex:none;grid-row:1/3;width:1.875rem;height:1.875rem}
 a.btn{gap:.55em;padding-inline:1.05em}.nav a.btn::after{content:none}
 a.btn::after{--i:url(../img/ic/arrow.svg);flex:none;width:1.15em;height:1.15em;transition:translate .2s cubic-bezier(.2,0,0,1)}
 a.btn[target="_blank"]::after{rotate:-45deg}

@@ -9,7 +9,7 @@ export const Projects = ({ projects }: { projects: ProjectSummary[] }) => {
   return (
   <AnimatedSection delay={200}>
     <section id="projects" data-chapter={t.nav.projects} className="pt-24 pb-12 bg-background">
-      <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12">
+      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         <header className="mb-6 md:mb-10">
           <p className="font-mono text-caption uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400 mb-4">
             <LocalizedText scramble>{(copy) => copy.projects.eyebrow}</LocalizedText>

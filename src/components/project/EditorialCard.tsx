@@ -50,9 +50,9 @@ const EditorialCard = ({ project, index }: { project: ProjectSummary; index: num
 
         <div className={`relative md:col-span-6 ${reversed ? "md:order-1" : ""} ${project.slug === "voicenotes" ? "-mt-6 md:-mt-16 lg:-mt-24" : ""}`}>
           <ViewTransitionLink to={href} className={MEDIA_LINK} aria-label={t.projects.openCaseAria(project.title)}>
-            {project.promo ? <ProjectPromoMedia promo={project.promo} sizes="(min-width: 768px) 256px, 208px" className="w-52 md:w-64 md:left-[8%]" /> : project.cover ? (
+            {project.promo ? <ProjectPromoMedia promo={project.promo} sizes="auto, (min-width: 1440px) min(18vw, 416px), (min-width: 768px) 256px, 208px" className="w-52 md:w-64 md:left-[8%]" /> : project.cover ? (
               <img src={businessAsset(project.cover)} srcSet={previewSrcSet(project.cover)}
-                sizes="auto, (min-width: 1376px) 608px, (min-width: 1024px) calc(50vw - 80px), (min-width: 768px) calc(50vw - 64px), (min-width: 640px) calc(100vw - 64px), calc(100vw - 48px)"
+                sizes="auto, (min-width: 1440px) min(45vw, 1220px), (min-width: 1376px) 608px, (min-width: 1024px) calc(50vw - 80px), (min-width: 768px) calc(50vw - 64px), (min-width: 640px) calc(100vw - 64px), calc(100vw - 48px)"
                 alt={project.media.alt} loading="lazy" decoding="async" width={1280} height={800}
                 className="w-full rounded-2xl border border-neutral-200 shadow-xl dark:border-neutral-700" />
             ) : (

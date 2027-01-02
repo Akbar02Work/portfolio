@@ -5,14 +5,29 @@
 @property --door-colour{syntax:"<color>";inherits:false;initial-value:#dba63a}
 html.dark{--door-to:#222b8e}
 
+/* Both versions share one frame. Beyond 1440 × 800 the shorter allowance
+   limits growth, so an ultrawide window still leaves room above the fold.
+   The header, type and controls use rem. The frame gets extra width too. */
+:root{--desktop-room:0px;--page-width:calc(86rem + var(--desktop-room)*.225)}
+@media(min-width:1440px) and (min-height:800px){
+  :root{
+    --desktop-room:min(100vw - 1440px,210svh - 1680px,2000px);
+    font-size:calc(100% + var(--desktop-room)*.005)
+  }
+}
+
 /* The same desktop slots in both versions, even while the two fonts load. */
-.site-navbar,.nav{--projects:108px;--about:86px;--contact:92px}
+.site-navbar,.nav{--projects:6.75rem;--about:5.375rem;--contact:5.75rem}
 .site-navbar [data-nav-section=projects]{min-width:var(--projects);justify-content:center}
 .site-navbar [data-nav-section=about]{min-width:var(--about)}
 .site-navbar li>button[aria-haspopup=dialog]{min-width:var(--contact)}
 
-/* The portrait moves between layouts at one scale. */
-:root{--portrait-height:min(92svh,54vw,calc(400px * 934 / 586))}
+/* The portrait moves between layouts at one scale. Keep sizes and the
+   preload in heroPortrait.ts and creative/index.html in sync. */
+:root{
+  --portrait-width:clamp(400px,min(47.5svh,40vw - 176px,20vw + 167px),840px);
+  --portrait-height:min(92svh,54vw,calc(var(--portrait-width)*934/586))
+}
 @media(max-width:1000px),(max-height:550px){
   :root{--portrait-height:min(64svh,calc((100vw - 48px) * 934 / 586),calc(400px * 934 / 586))}
 }

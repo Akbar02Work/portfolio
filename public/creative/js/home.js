@@ -317,7 +317,7 @@ export function startFan(frameBudget, phone) {
       const bottom = innerWidth > 1000 || side ? tall - 20 : $(".cap", sec).offsetTop - 18;
       const top = side ? 62 : bottom - h;
       const font = parseFloat(getComputedStyle(title).fontSize);
-      const roof = innerWidth > 1000 ? 98 : 74; // the bar and the strip where it melts
+      const roof = innerWidth > 1000 ? $(".nav").offsetHeight + 36 : 74; // the bar and the strip where it melts
       const slack = Math.max(0, top - roof - font * 0.78);
       center = (top + bottom - tall) / 2 - (side ? 0 : slack * 0.25);
       titleY = side ? 66 - tall * 0.4 : (roof - 10 + top - tall) / 2 - slack * 0.12;
