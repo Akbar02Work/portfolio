@@ -137,7 +137,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
             else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
           }}
           className="flex [&[tabindex]]:cursor-grab gap-7 md:gap-10 overflow-x-auto overscroll-x-contain py-4 outline-none data-[dragging=true]:cursor-grabbing [&[data-dragging=true]_*]:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt-ink dark:focus-visible:outline-volt [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={hydrated ? { paddingInline: `max(1.5rem, calc(50% - ${wide ? "25.6rem" : "8rem"}))` } : { justifyContent: "center" }}
+          style={hydrated ? { paddingInline: `max(1.5rem, calc(50% - ${wide ? "min(25.6rem, 50svh)" : "8rem"}))` } : { justifyContent: "center" }}
         >
           {Array.from({ length: hydrated ? total * loopCopies : 1 }, (_, index) => {
             const loopIndex = hydrated ? index : middleStart, realIndex = loopIndex % total;
@@ -158,7 +158,7 @@ const ProjectGallery = ({ project }: { project: Project }) => {
                   "relative flex shrink-0 select-none flex-col gap-4 transition-[opacity,transform] duration-300 ease-out",
                   hydrated && "cursor-pointer",
                   // As tall as the phone from md up, so the page below stays put when the device changes.
-                  phone ? "w-52 sm:w-56 md:w-[82vw] md:max-w-[51.2rem]" : wide ? "w-[82vw] max-w-[51.2rem]" : "w-52 sm:w-56 md:w-64",
+                  phone ? "w-52 sm:w-56 md:w-[82vw] md:max-w-[min(51.2rem,100svh)]" : wide ? "w-[82vw] max-w-[min(51.2rem,100svh)]" : "w-52 sm:w-56 md:w-64",
                   isActive ? "z-[1] opacity-100" : "opacity-75 scale-[0.94] hover:opacity-100 motion-reduce:scale-100",
                 )}
               >

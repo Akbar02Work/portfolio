@@ -5,14 +5,17 @@
 @property --door-colour{syntax:"<color>";inherits:false;initial-value:#dba63a}
 html.dark{--door-to:#222b8e}
 
+/* Smoothly scale both versions above a 1500px desktop while capping by height on ultrawide displays. */
+:root{font-size:clamp(100%,calc(100% + (min(100vw,175svh) - 1500px) * 0.0055),165%)}
+
 /* The same desktop slots in both versions, even while the two fonts load. */
-.site-navbar,.nav{--projects:108px;--about:86px;--contact:92px}
+.site-navbar,.nav{--projects:6.75rem;--about:5.375rem;--contact:5.75rem}
 .site-navbar [data-nav-section=projects]{min-width:var(--projects);justify-content:center}
 .site-navbar [data-nav-section=about]{min-width:var(--about)}
 .site-navbar li>button[aria-haspopup=dialog]{min-width:var(--contact)}
 
 /* The portrait moves between layouts at one scale. */
-:root{--portrait-height:min(92svh,54vw,calc(400px * 934 / 586))}
+:root{--portrait-height:min(80svh,46vw,calc(28.5rem * 934 / 586))}
 @media(max-width:1000px),(max-height:550px){
   :root{--portrait-height:min(64svh,calc((100vw - 48px) * 934 / 586),calc(400px * 934 / 586))}
 }

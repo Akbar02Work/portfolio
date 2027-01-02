@@ -111,6 +111,9 @@
 @layer utilities {
   .hero-section { min-height: 100dvh; padding-top: calc(5rem + var(--safe-top)); display: flex; flex-direction: column; justify-content: center; }
   @supports not (min-height: 100dvh) { .hero-section { min-height: 100vh; } }
+  @media (min-width: 768px) and (min-height: 620px) {
+    .hero-section { min-height: calc(100svh - 3.625rem - 2px); padding-top: calc(3.875rem + var(--safe-top)); }
+  }
   .hero-content { display: flex; flex-direction: column; justify-content: center; flex: 1; }
 
   @keyframes hero-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
@@ -174,7 +177,7 @@
   }
 }
 /* The height and its breakpoints repeat .nav in public/creative/css/core.css: the switches keep their place between the versions. */
-.site-navbar-row { height: 62px; }
+.site-navbar-row { height: 3.875rem; }
 @media (max-width: 760px), (max-height: 620px) { .site-navbar-row { height: 54px; } .mobile-menu-header { height: calc(54px + var(--safe-top)); } }
 main, footer { padding-left: var(--safe-left); padding-right: var(--safe-right); }
 html:has(body[data-scroll-locked]), body[data-scroll-locked] { overflow: hidden; }

@@ -87,7 +87,7 @@ export const LanguageSwitch = ({ onSwitch }: { onSwitch?: () => void }) => {
               if (isActive) { e.preventDefault(); return; }
               rememberLocale(target); onSwitch?.();
             }}
-            className={cn("relative z-10 flex h-7 w-[38px] shrink-0 items-center justify-center rounded-md font-semibold text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white", NAV_FOCUS, isActive ? "cursor-default" : "cursor-pointer")}
+            className={cn("relative z-10 flex h-7 w-[2.375rem] shrink-0 items-center justify-center rounded-md font-semibold text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white", NAV_FOCUS, isActive ? "cursor-default" : "cursor-pointer")}
           >
             {label.short}
             <span aria-hidden="true" data-indicator-label="" className={cn("pointer-events-none absolute inset-0 flex items-center justify-center text-gray-900 dark:text-white", isActive ? "[clip-path:inset(0)]" : "[clip-path:inset(0_100%_0_0)]")}>

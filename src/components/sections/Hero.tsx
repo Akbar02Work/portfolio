@@ -42,7 +42,7 @@ export const Hero = () => {
               </h1>
             </div>
             <div className="hero-reveal" style={{ animationDelay: "120ms" }}>
-              <p className="text-body-lg text-gray-600 dark:text-slate-300 max-w-md mx-auto md:mx-0"><LocalizedText>{(c) => c.hero.description}</LocalizedText></p>
+              <p className="text-body-lg text-gray-600 dark:text-slate-300 max-w-md md:max-w-[33rem] mx-auto md:mx-0"><LocalizedText>{(c) => c.hero.description}</LocalizedText></p>
             </div>
             <div className="hero-reveal" style={{ animationDelay: "200ms" }}>
               <div className="flex flex-wrap justify-center md:justify-start gap-3 pt-2">

@@ -317,7 +317,8 @@ export function startFan(frameBudget, phone) {
       const bottom = innerWidth > 1000 || side ? tall - 20 : $(".cap", sec).offsetTop - 18;
       const top = side ? 62 : bottom - h;
       const font = parseFloat(getComputedStyle(title).fontSize);
-      const roof = innerWidth > 1000 ? 98 : 74; // the bar and the strip where it melts
+      const bar = $(".nav")?.offsetHeight || 62;
+      const roof = innerWidth > 1000 ? bar + 36 * (bar / 62) : 74; // the bar and the strip where it melts
       const slack = Math.max(0, top - roof - font * 0.78);
       center = (top + bottom - tall) / 2 - (side ? 0 : slack * 0.25);
       titleY = side ? 66 - tall * 0.4 : (roof - 10 + top - tall) / 2 - slack * 0.12;
@@ -387,9 +388,10 @@ enhance(".lu", (signal) => {
     });
     const sink = j > 0 && j <= L.length ? dip * tops[j - 1][1] : 0, x = lerp(a[0], b[0], m) - w / 2;
     const base = lerp(a[1], b[1], m) - w * 0.86 + sink;
-    const roof = stacked ? 74 : 54; // under the bar; on small screens the bubble rises above her head and needs room as well
+    const bar = $(".nav")?.offsetHeight || 62;
+    const roof = stacked ? 74 : bar - 8; // under the bar; on small screens the bubble rises above her head and needs room as well
     // In the air the bubble above her head stays clear of the bar too.
-    const y = Math.max(roof, base - Math.sin(m * Math.PI) * clamp(base - (stacked ? roof : 132), 0, H * 0.13));
+    const y = Math.max(roof, base - Math.sin(m * Math.PI) * clamp(base - (stacked ? roof : bar + 70), 0, H * 0.13));
     cat.style.transform = `translate(${x}px,${y}px) rotate(${j === n - 1 ? m * 360 : Math.sin(m * Math.PI) * (stacked ? 5 : 14)}deg) scale(${1 + dip * 0.3},${1 - dip * 0.5})`;
     hey.classList.toggle("fl", x > innerWidth * (innerWidth > 1000 ? 0.7 : 0.44));
     const word = f >= 1 ? n : j;
@@ -434,7 +436,7 @@ enhance(".lu", (signal) => {
     if (calm) { greet(hey, ++k + 2); return; }
     flying = true; hey.classList.remove("on");
     const duration = 820, spot = said;
-    img.animate(jump(clamp((cat.getBoundingClientRect().top - 54) / catWidth, 0.3, 0.75)), { duration }); // not under the bar
+    img.animate(jump(clamp((cat.getBoundingClientRect().top - (($(".nav")?.offsetHeight || 62) - 8)) / catWidth, 0.3, 0.75)), { duration }); // not under the bar
     setTimeout(() => { flying = false; if (!flip && said === spot) greet(hey, ++k + 2); }, duration * LAND); // scrolled on meanwhile: the scene speaks for itself
   };
 });
@@ -479,16 +481,17 @@ enhance(".ab", (signal) => {
 /* ---------- Footer: the headline makes room for the contact stripes ---------- */
 enhance("footer", (signal) => {
   const f = $("footer"), h2 = $("footer h2"), L = split(h2), rows = board($(".rows"));
-  let wordW, H, gap, font, pad;
+  let wordW, H, gap, font, pad, bar = 54;
   const measure = () => {
     H = f.firstElementChild.clientHeight; pad = $(".base", f).offsetLeft;
-    gap = $(".rows", f).offsetTop - 54;
+    bar = ($(".nav")?.offsetHeight || 62) - 8;
+    gap = $(".rows", f).offsetTop - bar;
     font = parseFloat(getComputedStyle(h2).fontSize);
     wordW = L.reduce((a, l) => a + l.offsetWidth, 0);
   };
   const { redraw } = scrub(f, (p) => {
     const t = ease(span(p, 0.06, 0.42)), wide = innerWidth > 1000, s = Math.min(wide ? 0.235 : 0.42, (gap - 10) / (font * 0.78)), W = innerWidth;
-    h2.style.transform = `translate(${lerp(0, pad - ((W - wordW) / 2) * s, t)}px,${lerp(0, 54 + gap / 2 - (H / 2) * s, t)}px) scale(${lerp(1, s, t)})`;
+    h2.style.transform = `translate(${lerp(0, pad - ((W - wordW) / 2) * s, t)}px,${lerp(0, bar + gap / 2 - (H / 2) * s, t)}px) scale(${lerp(1, s, t)})`;
     rows.forEach((r, i) => { const q = 1 - (1 - span(p, 0.26 + i * 0.07, 0.7 + i * 0.07)) ** 3; r.style.translate = `${(i % 2 ? 101 : -101) * (1 - q)}% 0`; });
   }, { measure, soft: 60, signal });
   $(".rows", f).addEventListener("focusin", (e) => {

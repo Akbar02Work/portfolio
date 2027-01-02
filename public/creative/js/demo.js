@@ -83,7 +83,8 @@ enhance(".show", (signal) => {
     if (near) loadDevices();
     pc = desk.matches && !failed && (!near || !lap || lap.wake()); show.classList.toggle("pc", pc);
     W = st.clientWidth; H = st.clientHeight; lw = lumi.offsetWidth;
-    if (pc) { pw = Math.min(W * 0.46, H * 0.8, 1040); cx = W * 0.6; cy = H * 0.55; lap?.size(pw); }
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+    if (pc) { pw = Math.min(W * 0.46, H * 0.8, 1040 * rem); cx = W * 0.6; cy = H * 0.55; lap?.size(pw); }
     shell?.size(); F = { w: rig.offsetWidth, x: rig.offsetLeft, y: rig.offsetTop }; if (!pc) { pw = F.w; cx = F.x; cy = F.y; }
     if (near && !pc) shell?.wake();
     const wide = side.matches, top = title.offsetTop + title.offsetHeight + lw * 0.86;
@@ -97,15 +98,17 @@ enhance(".show", (signal) => {
       [-0.18, 0.98, -12, 0], [-0.17, 1.02, -3, 0],
     ];
     const edge = parseFloat(getComputedStyle($(".bar-w")).paddingLeft); // the words keep to the edges of the header
-    const phoneTop = lw * 0.86 + (wide ? 52 : Math.max(...texts.map((li) => li.offsetTop + li.offsetHeight)) + 10); // under the words, or under the links of the bar
+    const stageW = Math.min(W, W - 2 * edge + 96 * rem);
+    const bar = ($(".nav")?.offsetHeight || 62) - 4;
+    const phoneTop = lw * 0.86 + (wide ? bar - 6 : Math.max(...texts.map((li) => li.offsetTop + li.offsetHeight)) + 10); // under the words, or under the links of the bar
     texts.forEach((li, i) => {
       const [offset, scale, yaw, pitch] = views[i], dir = Math.sign(offset);
-      const room = Math.min(W * 0.32, 575), half = pw * scale * 0.55; // the words and half of the laptop with its tilt
-      const middle = Math.max(W * (0.5 + offset), edge + room + 40 + half), left = dir > 0 ? edge : Math.min(W * 0.59, W - edge - room);
-      li.style.left = pc ? `${left}px` : ""; li.style.width = pc ? `${Math.min(W * 0.35, (dir > 0 ? middle - half - 40 : W - edge) - left)}px` : "";
+      const room = Math.min(W * 0.32, 575 * rem), gap = 40 * rem, half = pw * scale * 0.55; // the words and half of the laptop with its tilt
+      const middle = Math.max(W * 0.5 + stageW * offset, edge + room + gap + half), left = dir > 0 ? edge : Math.min(W * 0.5 + stageW * 0.09, W - edge - room);
+      li.style.left = pc ? `${left}px` : ""; li.style.width = pc ? `${Math.min(W * 0.35, (dir > 0 ? middle - half - gap : W - edge) - left)}px` : "";
       if (pc && i >= SWAP) { // Lumi sits on the phone under the links of the bar
-        const s = Math.min(1, (H * 0.96 - 58 - lw * 0.8) / (F.w * 2.058));
-        POSE.push({ x: Math.max(W * (0.5 + dir * 0.21), edge + F.w * s * 0.5) - F.x, y: 58 + lw * 0.8 + F.w * 1.029 * s - F.y, s, ry: yaw, rx: 0, rz: 0, seat: -0.2 }); return;
+        const s = Math.min(1, (H * 0.96 - bar - lw * 0.8) / (F.w * 2.058));
+        POSE.push({ x: Math.max(W * 0.5 + stageW * dir * 0.21, edge + F.w * s * 0.5) - F.x, y: bar + lw * 0.8 + F.w * 1.029 * s - F.y, s, ry: yaw, rx: 0, rz: 0, seat: -0.2 }); return;
       }
       const x = pc ? middle - cx : wide ? 0 : pw * offset * 0.23;
       const y = pc ? 0 : phoneTop + tall / 2 - cy;

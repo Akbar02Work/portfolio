@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "./fixtures";
 
-test("the header fits every width in both versions and languages", async ({ page }) => {
+test("the header fits both languages and scales with the cover on large desktops", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   for (const path of ["/", "/ru", "/creative/en", "/creative/"]) {
     await page.goto(path);
     await page.evaluate((l) => localStorage.setItem("locale", l), path === "/ru" || path === "/creative/" ? "ru" : "en");
@@ -13,6 +14,29 @@ test("the header fits every width in both versions and languages", async ({ page
         const outside = [...header.querySelectorAll("a, button")].map((el) => el.getBoundingClientRect()).some((r) => r.width && (r.left < 0 || r.right > innerWidth));
         return { sideways: document.documentElement.scrollWidth > innerWidth, outside };
       }), { message: `${path} at ${width}px` }).toEqual({ sideways: false, outside: false });
+    }
+
+    if (path === "/ru" || path === "/creative/") {
+      const cover = () => page.evaluate(() => {
+        const header = document.querySelector(".nav, .site-navbar-row")!;
+        const logo = document.querySelector(".aka, .site-navbar-row > a")!.getBoundingClientRect();
+        const portrait = document.querySelector("main picture img")!.getBoundingClientRect();
+        const outside = [...header.querySelectorAll("a, button")].map((el) => el.getBoundingClientRect()).some((r) => r.width && (r.left < 0 || r.right > innerWidth));
+        return { span: innerWidth - 2 * logo.left, portrait: portrait.width, sideways: document.documentElement.scrollWidth > innerWidth, outside };
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const laptop = await cover();
+      await page.setViewportSize({ width: 2560, height: 1440 });
+      const desktop = await cover();
+      expect(desktop.sideways).toBe(false);
+      expect(desktop.outside).toBe(false);
+      expect(desktop.span).toBeGreaterThan(laptop.span);
+      expect(desktop.portrait).toBeGreaterThan(laptop.portrait);
+      await expect(page.locator("main a[download]").first()).toBeInViewport({ ratio: 1 });
+      if (path === "/ru") {
+        await page.setViewportSize({ width: 1710, height: 1050 });
+        await expect(page.locator("section.marquee")).toBeInViewport({ ratio: 1 });
+      }
     }
   }
 });
