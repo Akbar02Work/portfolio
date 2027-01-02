@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 
-test("the header fits both languages and grows with the portrait on large desktops", async ({ page }) => {
+test("the header fits both languages, grows with the portrait on large desktops and leaves the stack on the first screen", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const path of ["/", "/ru", "/creative/en", "/creative/"]) {
     await page.goto(path);
@@ -29,6 +29,10 @@ test("the header fits both languages and grows with the portrait on large deskto
       expect(desktop.span).toBeGreaterThan(laptop.span);
       expect(desktop.portrait).toBeGreaterThan(laptop.portrait);
       await expect(page.locator("main a[download]").first()).toBeInViewport({ ratio: 1 });
+      if (path === "/ru") {
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await expect(page.locator("section.marquee")).toBeInViewport({ ratio: 0.9 });
+      }
     }
   }
 });

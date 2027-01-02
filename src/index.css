@@ -112,9 +112,11 @@
   .hero-section { min-height: 100dvh; padding-top: calc(5rem + var(--safe-top)); display: flex; flex-direction: column; justify-content: center; }
   @supports not (min-height: 100dvh) { .hero-section { min-height: 100vh; } }
   .hero-content { display: flex; flex-direction: column; justify-content: center; flex: 1; }
+  @media (min-width: 768px) and (min-height: 760px) {
+    /* The strip of TechStack (3.625rem and two borders) closes the first screen. In a lower window the portrait needs its place. */
+    .hero-section { min-height: calc(100svh - 3.625rem - 2px); padding-top: calc(3.875rem + var(--safe-top)); }
+  }
   @media (min-width: 1440px) {
-    /* Reveal the stack gradually on tall desktops, without a jump at 1440px. */
-    .hero-section { min-height: min(100dvh, max(66vw, 1050px, 100dvh - var(--desktop-room) * 2.25)); }
     .hero-content .text-display-hero {
       font-size: min(8vw + var(--desktop-room) * .08, 9rem + var(--desktop-room) * .013, max(8rem, 15.25svh));
     }
