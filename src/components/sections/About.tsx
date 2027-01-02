@@ -27,7 +27,7 @@ export const About = () => {
   return (
     <AnimatedSection delay={150}>
       <section id="about" data-chapter={t.nav.about} className="pt-10 pb-16 md:pt-12 md:pb-20 bg-background border-t border-neutral-200 dark:border-neutral-800">
-        <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12">
+        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
           <header className="mb-10 md:mb-14">
             <p className={`${MONO} mb-4`}><LocalizedText scramble>{(c) => c.about.eyebrow}</LocalizedText></p>
             <h2 className="text-heading-1 text-gray-900 dark:text-white"><LocalizedText>{(c) => c.about.title}</LocalizedText></h2>

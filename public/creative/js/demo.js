@@ -82,8 +82,15 @@ enhance(".show", (signal) => {
     extra = desk.matches ? SLOW : 0; show.style.height = `${((N + REST + extra) * STEP + 1) * 100}svh`;
     if (near) loadDevices();
     pc = desk.matches && !failed && (!near || !lap || lap.wake()); show.classList.toggle("pc", pc);
-    W = st.clientWidth; H = st.clientHeight; lw = lumi.offsetWidth;
-    if (pc) { pw = Math.min(W * 0.46, H * 0.8, 1040); cx = W * 0.6; cy = H * 0.55; lap?.size(pw); }
+    W = st.clientWidth; H = st.clientHeight;
+    const pageScale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+    if (pc) {
+      // The laptop and its rider grow together, up to the source screen's width.
+      pw = Math.min(W * 0.46, H * 0.8, 1040 * pageScale, 1600);
+      st.style.setProperty("--lw", `${pw}px`);
+      cx = W * 0.6; cy = H * 0.55; lap?.size(pw);
+    }
+    lw = lumi.offsetWidth;
     shell?.size(); F = { w: rig.offsetWidth, x: rig.offsetLeft, y: rig.offsetTop }; if (!pc) { pw = F.w; cx = F.x; cy = F.y; }
     if (near && !pc) shell?.wake();
     const wide = side.matches, top = title.offsetTop + title.offsetHeight + lw * 0.86;
@@ -100,12 +107,12 @@ enhance(".show", (signal) => {
     const phoneTop = lw * 0.86 + (wide ? 52 : Math.max(...texts.map((li) => li.offsetTop + li.offsetHeight)) + 10); // under the words, or under the links of the bar
     texts.forEach((li, i) => {
       const [offset, scale, yaw, pitch] = views[i], dir = Math.sign(offset);
-      const room = Math.min(W * 0.32, 575), half = pw * scale * 0.55; // the words and half of the laptop with its tilt
+      const room = Math.min(W * 0.32, 575 * pageScale), half = pw * scale * 0.55; // the words and half of the laptop with its tilt
       const middle = Math.max(W * (0.5 + offset), edge + room + 40 + half), left = dir > 0 ? edge : Math.min(W * 0.59, W - edge - room);
       li.style.left = pc ? `${left}px` : ""; li.style.width = pc ? `${Math.min(W * 0.35, (dir > 0 ? middle - half - 40 : W - edge) - left)}px` : "";
       if (pc && i >= SWAP) { // Lumi sits on the phone under the links of the bar
-        const s = Math.min(1, (H * 0.96 - 58 - lw * 0.8) / (F.w * 2.058));
-        POSE.push({ x: Math.max(W * (0.5 + dir * 0.21), edge + F.w * s * 0.5) - F.x, y: 58 + lw * 0.8 + F.w * 1.029 * s - F.y, s, ry: yaw, rx: 0, rz: 0, seat: -0.2 }); return;
+        const underBar = 58 * pageScale + lw * 0.8, s = Math.min(1, (H * 0.96 - underBar) / (F.w * 2.058));
+        POSE.push({ x: Math.max(W * (0.5 + dir * 0.21), edge + F.w * s * 0.5) - F.x, y: underBar + F.w * 1.029 * s - F.y, s, ry: yaw, rx: 0, rz: 0, seat: -0.2 }); return;
       }
       const x = pc ? middle - cx : wide ? 0 : pw * offset * 0.23;
       const y = pc ? 0 : phoneTop + tall / 2 - cy;

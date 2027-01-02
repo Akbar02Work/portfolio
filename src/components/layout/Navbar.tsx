@@ -75,7 +75,7 @@ export const Navbar = ({ variant = "home" }: { variant?: "home" | "detail" }) =>
 
   return (
     <nav className={`${isHome ? "fixed" : "sticky"} site-navbar w-full z-50 top-0 start-0 bg-background min-[901px]:bg-background/80 min-[901px]:backdrop-blur-md border-b border-gray-200 dark:border-gray-800`}>
-      <div className="max-w-[86rem] mx-auto px-6 sm:px-8 lg:px-12">
+      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         <div className="site-navbar-row relative flex items-center justify-between">
           <Link to={homePath} state={{ scrollTo: "home" }} onClick={handleLogoClick} className="relative z-10 flex items-center space-x-3">
             <LogoMark />

@@ -13,11 +13,11 @@ const through = (page: Page, selector: string) => page.locator(selector).first()
 const top = (page: Page) => page.evaluate(() => Math.round(scrollY));
 const click = (page: Page, selector: string) => page.locator(selector).first().evaluate((el: HTMLElement) => el.click());
 
-test("turning a phone keeps the scene", async ({ page }) => {
+test("turning a phone or resizing only the height of a wide window keeps the scene", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/creative/voicenotes");
   await go(page, ".story", 0.6);
-  for (const [width, height] of [[844, 390], [390, 844]]) {
+  for (const [width, height] of [[844, 390], [390, 844], [1920, 1080], [1920, 860]]) {
     await resizeAndSettle(page, width, height);
     await expect.poll(async () => Math.abs(await through(page, ".story") - 0.6)).toBeLessThan(0.01);
   }

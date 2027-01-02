@@ -4,7 +4,7 @@ import { rememberLocale, useI18n } from "@/i18n/useI18n";
 import { NAV_FOCUS, SWITCH_FRAME } from "./navigation";
 
 /** Same size, place and lettering as in public/creative (css/core.css, `.vs`): between the versions only the plate slides (public/door). */
-const SEGMENT = "h-7 w-[66px] min-[901px]:w-[76px] items-center justify-center rounded-md font-semibold";
+const SEGMENT = "h-7 w-[66px] min-[901px]:w-[4.75rem] items-center justify-center rounded-md font-semibold";
 
 export const VersionSwitch = () => {
   const { locale, t } = useI18n();

@@ -15,7 +15,7 @@ export const GLASS_MENU =
   "rounded-2xl border border-gray-200/80 dark:border-gray-800/80 bg-white/80 dark:bg-black/80 shadow-2xl shadow-black/10 dark:shadow-black/40 transition-[opacity,transform] duration-200 ease-out overflow-hidden before:content-[''] before:absolute before:left-0 before:h-6 before:w-full before:bg-white/80 dark:before:bg-black/80";
 
 export const LogoMark = () => (
-  <span className="self-center font-mono font-bold tracking-wider whitespace-nowrap uppercase text-gray-900 dark:text-white text-[length:clamp(13px,calc(9vw-15.6px),18px)]">
+  <span className="self-center font-mono font-bold tracking-wider whitespace-nowrap uppercase text-gray-900 dark:text-white text-[length:clamp(13px,calc(9vw-15.6px),1.125rem)]">
     &lt;Aka<span className="logo-cursor">_</span>/Portfolio/&gt;
   </span>
 );

@@ -1,4 +1,4 @@
-// Keeps the reader's place, the same way in Business and in Creative: when a phone is turned or a window changes its width,
+// Keeps the reader's place, the same way in Business and in Creative: when a phone is turned or a window changes size,
 // and when a link leads from a project to the list of projects. The switch between the versions opens the same page there from its start (door.js).
 // Back and reload are the browser's own work. Loaded by both versions before the first paint, ahead of door.js.
 {
@@ -52,16 +52,19 @@
     addEventListener("scroll", () => lay(document.querySelector("dialog[open]")), { passive: true });
   }
 
-  /* ---------- The window gets another width ---------- */
-  let spot = null, width = innerWidth, timer = 0, held = null, noted = 0;
-  const note = () => { if (innerWidth !== width || held) return false; spot = find(); noted = performance.now(); return true; };
+  /* ---------- The window changes size ---------- */
+  let spot = null, width = innerWidth, height = innerHeight, timer = 0, held = null, noted = 0;
+  // Height changes the whole layout on wide desktops (door.css). On a phone
+  // the toolbar coming and going during a swipe must never start a restore.
+  const resized = () => width !== innerWidth || (innerWidth >= 1440 && height !== innerHeight);
+  const note = () => { if (resized() || held) return false; spot = find(); noted = performance.now(); return true; };
   addEventListener("scroll", () => {
     if (performance.now() - noted > 250) note(); // a phone may be turned while the page still glides
     clearTimeout(timer); timer = setTimeout(() => { if (note()) save(); }, 120);
   }, { passive: true });
   addEventListener("resize", () => {
-    if (innerWidth === width) return; // only the toolbar of a phone came or went
-    clearTimeout(timer); width = innerWidth;
+    if (!resized()) return;
+    clearTimeout(timer); width = innerWidth; height = innerHeight;
     const turn = held = spot?.el.isConnected ? { ...spot } : null;
     if (!turn) return;
     const again = () => { if (held === turn && turn.el.isConnected) put(turn); };
@@ -72,9 +75,9 @@
   let touched = false;
   const interrupt = () => {
     touched = true;
-    // The viewport can already have its new width before our resize event.
+    // The viewport can already have its new size before our resize event.
     // In that gap even a not-yet-started restore must yield to the reader.
-    if (!held && width === innerWidth) return;
+    if (!held && !resized()) return;
     held = spot = null;
     requestAnimationFrame(note);
   };
@@ -105,7 +108,7 @@
   };
   window.portfolioPlace = {
     back: (id) => back(document.getElementById(id)),
-    get restoring() { return Boolean(held) || width !== innerWidth; },
+    get restoring() { return Boolean(held) || resized(); },
   };
 
   addEventListener("click", (e) => {
